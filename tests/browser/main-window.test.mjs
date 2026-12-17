@@ -323,21 +323,44 @@ test("table default widths, keyboard resizing and automatic width adjustment rem
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("all2uri.output-table-column-widths.v2")).name < 248));
 });
 
+test("empty toolbar actions explain missing data only after selection", async t => {
+  const page = await app(t);
+  const toast = page.locator("#toast");
+  await page.locator("#clean-nodes-button").click();
+  assert.equal(await page.locator("#toast.visible").count(), 0);
+  await page.locator("#clean-configured").click();
+  assert.match(await toast.textContent(), /没有可清洗的节点/);
+  await page.locator("#batch-rename-button").click();
+  assert.match(await toast.textContent(), /没有可重命名的节点/);
+  for (const [menu, item, message] of [
+    ["clean-nodes-button", "#clean-menu-items [role=menuitem]:last-child", /没有可清洗的节点/],
+    ["link-test-menu-trigger", "[data-node-test-kind=tcping]", /没有可测试的节点/],
+    ["ip-test-menu-trigger", "[data-node-test-kind=unlock]", /没有可测试的节点/],
+    ["export-menu-trigger", "#copy-button", /节点 URI/],
+    ["export-menu-trigger", "#save-button", /节点 URI/],
+    ["export-menu-trigger", "#export-table-button", /没有可导出的节点/],
+    ["export-menu-trigger", "#export-table-png-button", /没有可导出的节点/],
+    ["export-menu-trigger", "#export-run-log-button", /暂无可导出的运行日志/],
+    ["export-menu-trigger", "#export-lossy-log-button", /暂无可导出的有损转换日志/],
+  ]) {
+    await page.locator("#" + menu).click();
+    await page.locator(item).click();
+    assert.match(await toast.textContent(), message);
+  }
+});
+
 test("toolbar menus run each probe independently and preserve every export and log action", async t => {
   const page = await app(t);
   const linkTrigger = page.locator("#link-test-menu-trigger");
   await linkTrigger.click();
   assert.equal(await linkTrigger.getAttribute("aria-expanded"), "true");
   assert.equal(await page.locator("#link-test-menu-items").isVisible(), true);
-  assert.equal(await page.locator("#link-test-menu-items [role=menuitem]:not(:disabled)").count(), 0);
   await page.keyboard.press("Escape");
   assert.equal(await linkTrigger.getAttribute("aria-expanded"), "false");
   assert.ok(await linkTrigger.evaluate(element => element === document.activeElement));
 
   const exportTrigger = page.locator("#export-menu-trigger");
   await exportTrigger.click();
-  for (const id of ["copy-button", "save-button", "export-table-button", "export-table-png-button", "export-run-log-button", "export-lossy-log-button"])
-    assert.equal(await page.locator(`#${id}`).isDisabled(), true, id);
   await page.keyboard.press("Escape");
   assert.equal(await exportTrigger.getAttribute("aria-expanded"), "false");
 
@@ -417,7 +440,9 @@ test("toolbar menus run each probe independently and preserve every export and l
   assert.ok(await page.locator("#log-list .log-line").count() > 0);
   await page.locator("#clear-log-button").click();
   assert.equal(await page.locator("#log-list .log-line").count(), 0);
-  assert.equal(await page.locator("#export-run-log-button").isDisabled(), true);
+  await exportTrigger.click();
+  await page.locator("#export-run-log-button").click();
+  assert.equal(await page.locator("#toast").textContent(), "暂无可导出的运行日志");
   await page.locator("#log-summary").click();
   assert.equal(await logPanel.evaluate(details => details.open), false);
 

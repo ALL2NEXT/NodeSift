@@ -154,13 +154,17 @@ export function mountNodeMaintenance(
   }
 
   function refreshButtons(): void {
-    const disabled = getOutputEntries().length === 0 || cleaningIsBlocked();
-    dom.cleanNodesButton.disabled = disabled;
+    dom.cleanNodesButton.disabled = cleaningIsBlocked();
   }
 
   function cleanNodes(rules: NodeCleaningRules): void {
     if (cleaningIsBlocked()) {
       showToast("请等待当前转换、地区识别或节点测试完成", true);
+      return;
+    }
+    const entries = getOutputEntries();
+    if (!entries.length) {
+      showToast("当前列表没有可清洗的节点，请先导入节点或调整筛选条件", true);
       return;
     }
     const error = cleaningRulesError(rules);
@@ -171,7 +175,7 @@ export function mountNodeMaintenance(
 
     const deletedIds = new Set<string>();
     const details: string[] = [];
-    let remaining = [...getOutputEntries()];
+    let remaining = [...entries];
 
     if (rules.protocolsEnabled || rules.regionsEnabled) {
       const ids = cleaningListRowIds(remaining, getCountryCode, rules);

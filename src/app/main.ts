@@ -46,6 +46,7 @@ function mountApp() {
     onRendered: refreshResultControls,
   });
   const testing: ReturnType<typeof mountTesting> = mountTesting({
+    showToast: status.showToast,
     getEntries: output.getOutputEntries,
     onResultsChanged: (id, kinds) => {
       output.scheduleRender();

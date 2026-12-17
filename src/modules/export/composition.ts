@@ -7,14 +7,10 @@ export function mountExport(options: Omit<OutputActionsDependencies, "setExportI
   mountDropdownMenu(document.getElementById("export-menu")!);
   let exporting = false;
   function refreshButtons() {
-    const entries = options.getOutputEntries();
-    const hasUris = entries.some(entry => !!entry.uri?.trim());
-    dom.copyButton.disabled = !hasUris;
-    dom.saveButton.disabled = !hasUris;
-    dom.exportTableButton.disabled = exporting || !entries.length;
-    dom.exportTablePngButton.disabled = exporting || !entries.length;
-    dom.exportRunLogButton.disabled = exporting || !options.getRunLogContent().trim();
-    dom.exportLossyLogButton.disabled = exporting || !entries.some(entry => entry.conversionStatus === "lossy");
+    dom.exportTableButton.disabled = exporting;
+    dom.exportTablePngButton.disabled = exporting;
+    dom.exportRunLogButton.disabled = exporting;
+    dom.exportLossyLogButton.disabled = exporting;
   }
   const actions = createOutputActions({
     ...options,

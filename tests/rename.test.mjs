@@ -286,7 +286,9 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
   });
 
   assert.equal(preview.textContent, "中国香港 → 美国");
-  assert.equal(button.disabled, true);
+  assert.equal(button.disabled, false);
+  button.dispatchEvent(new Event("click"));
+  assert.equal(renders, 0);
   assert.equal(simplifyDirectNodes.checked, false);
   for (const input of Object.values(inputs)) assert.equal(input.checked, false);
 

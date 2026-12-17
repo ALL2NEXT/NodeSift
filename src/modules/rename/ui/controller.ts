@@ -36,7 +36,7 @@ export function mountRenameController({
   }
 
   function refresh(): void {
-    dom.button.disabled = getOutputEntries().length === 0 || isBusy();
+    dom.button.disabled = isBusy();
   }
 
   function updateSettings(next: RenameSettings): void {
@@ -67,7 +67,10 @@ export function mountRenameController({
       return;
     }
     const entries = getOutputEntries();
-    if (entries.length === 0) return;
+    if (!entries.length) {
+      showToast("当前列表没有可重命名的节点，请先导入节点或调整筛选条件", true);
+      return;
+    }
     const renamed = renameNodes({ entries, settings, nodes, testing, regions, encode, isConversionRunning });
     if (renamed === 0) {
       showToast("当前节点列表中的名称没有变化", true);

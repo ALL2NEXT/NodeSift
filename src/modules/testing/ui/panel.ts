@@ -9,6 +9,7 @@ import { UNLOCK_SERVICES, type TestSettings } from "../domain/settings.ts";
 import { bindTestSettings } from "./settings.ts";
 
 export interface NodeTestUiOptions {
+  showToast: (message: string, isError?: boolean) => void;
   getEntries: () => readonly NodeTestEntry[];
   onResultsChanged: (entryId?: string, kinds?: readonly NodeTestKind[]) => void;
   onTestStarted: (label: string) => void;
@@ -38,14 +39,17 @@ export function initNodeTestUi(
   function refreshButtons(total = options.getEntries().length): void {
     for (const button of kindButtons) {
       const kind = button.dataset.nodeTestKind as NodeTestKind | undefined;
-      button.disabled = total === 0 || scheduler.isRunning() ||
-        !kind || !testEnabled(kind, settings);
+      button.disabled = scheduler.isRunning() || !kind || !testEnabled(kind, settings);
     }
     settingControls.refreshEstimates(total);
   }
 
   async function run(kind: NodeTestKind): Promise<void> {
     const entries = options.getEntries();
+    if (!entries.length) {
+      options.showToast("当前列表没有可测试的节点，请先导入节点或调整筛选条件", true);
+      return;
+    }
     const label = kindLabel(kind);
     const result = await scheduler.run([kind], entries, settings, {
       onStarted() {

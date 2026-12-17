@@ -58,7 +58,7 @@ export function createOutputActions({
   }
 
   async function copyUris(uris: string[]) {
-    if (uris.length === 0) return;
+    if (!uris.length) return showToast("当前列表没有可导出的节点 URI", true);
     try {
       await copyText(uris.join("\n"));
       showToast(`已复制 ${uris.length} 个节点 URI`);
@@ -72,7 +72,7 @@ export function createOutputActions({
   }
 
   async function saveUris(uris: string[], fileName: string) {
-    if (uris.length === 0) return;
+    if (!uris.length) return showToast("当前列表没有可导出的节点 URI", true);
     try {
       const path = await save({
         defaultPath: defaultSaveName(fileName),
@@ -95,7 +95,7 @@ export function createOutputActions({
 
   async function saveRunLog() {
     const content = getRunLogContent();
-    if (!content.trim()) return;
+    if (!content.trim()) return showToast("暂无可导出的运行日志", true);
 
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, "0");
@@ -117,7 +117,7 @@ export function createOutputActions({
   }
 
   async function saveOutputTableAsExcel() {
-    if (getOutputEntries().length === 0) return;
+    if (!getOutputEntries().length) return showToast("当前列表没有可导出的节点，请先导入节点或调整筛选条件", true);
 
     try {
       const path = await save({
@@ -149,7 +149,7 @@ export function createOutputActions({
   }
 
   async function saveOutputTableAsPng() {
-    if (getOutputEntries().length === 0) return;
+    if (!getOutputEntries().length) return showToast("当前列表没有可导出的节点，请先导入节点或调整筛选条件", true);
 
     try {
       const path = await save({
@@ -186,7 +186,7 @@ export function createOutputActions({
     const entries = getOutputEntries().filter(
       (entry) => entry.conversionStatus === "lossy",
     );
-    if (entries.length === 0) return;
+    if (!entries.length) return showToast("暂无可导出的有损转换日志", true);
 
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, "0");
