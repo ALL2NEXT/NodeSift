@@ -4,23 +4,28 @@
   </header>
 
   <div class="settings-page-groups">
+    <section class="settings-page-group" data-settings-group aria-labelledby="clean-batch-title">
+      <h3 class="settings-group-title" id="clean-batch-title" data-settings-search>批量清洗</h3>
+      <fieldset class="settings-fieldset settings-options" id="clean-batch-options" aria-labelledby="clean-batch-title"></fieldset>
+    </section>
+
     <section class="settings-page-group" data-settings-group aria-labelledby="clean-list-group-title">
       <h3 class="settings-group-title" id="clean-list-group-title" data-settings-search>名单清洗</h3>
       <div class="settings-setting-list">
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-protocols-enabled-title" for="clean-protocols-enabled" data-settings-search>协议名单</label>
+            <span class="settings-setting-name" data-settings-search>协议名单</span>
             <output class="settings-summary" id="clean-protocols-summary" aria-label="已选择协议数"></output>
           </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-protocols-enabled" type="checkbox" role="switch" aria-labelledby="clean-protocols-enabled-title" aria-controls="clean-protocol-options" /></span>
+          <span class="settings-setting-placeholder" aria-hidden="true"></span>
           <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-protocols" data-settings-editor-title="协议名单参数">参数</button>
         </div>
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-regions-enabled-title" for="clean-regions-enabled" data-settings-search>地区名单</label>
+            <span class="settings-setting-name" data-settings-search>地区名单</span>
             <output class="settings-summary" id="clean-regions-summary" aria-label="已选择地区数"></output>
           </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-regions-enabled" type="checkbox" role="switch" aria-labelledby="clean-regions-enabled-title" aria-controls="clean-region-options" /></span>
+          <span class="settings-setting-placeholder" aria-hidden="true"></span>
           <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-regions" data-settings-editor-title="地区名单参数">参数</button>
         </div>
         <div class="settings-inline-setting" id="clean-list-mode" data-settings-search="名单模式">
@@ -34,48 +39,35 @@
       <div class="settings-setting-list">
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-failed-tcping-title" for="clean-failed-tcping-enabled" data-settings-search>TCPing 不合格清洗</label>
+            <span class="settings-setting-name" data-settings-search>TCPing 不合格清洗</span>
             <output class="settings-summary" id="clean-tcping-summary"></output>
           </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-failed-tcping-enabled" type="checkbox" role="switch" aria-labelledby="clean-failed-tcping-title" /></span>
+          <span class="settings-setting-placeholder" aria-hidden="true"></span>
           <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-tcping-threshold" data-settings-editor-title="TCPing 阈值">阈值</button>
         </div>
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-failed-loss-title" for="clean-failed-loss-enabled" data-settings-search>丢包率不合格清洗</label>
+            <span class="settings-setting-name" data-settings-search>丢包率不合格清洗</span>
             <output class="settings-summary" id="clean-loss-summary"></output>
           </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-failed-loss-enabled" type="checkbox" role="switch" aria-labelledby="clean-failed-loss-title" /></span>
+          <span class="settings-setting-placeholder" aria-hidden="true"></span>
           <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-loss-threshold" data-settings-editor-title="丢包率阈值">阈值</button>
         </div>
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-failed-url204-title" for="clean-failed-url204-enabled" data-settings-search>204 URL 不合格清洗</label>
+            <span class="settings-setting-name" data-settings-search>204 URL 不合格清洗</span>
             <output class="settings-summary" id="clean-url204-summary"></output>
           </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-failed-url204-enabled" type="checkbox" role="switch" aria-labelledby="clean-failed-url204-title" /></span>
+          <span class="settings-setting-placeholder" aria-hidden="true"></span>
           <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-url204-threshold" data-settings-editor-title="204 URL 阈值">阈值</button>
         </div>
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-failed-bandwidth-title" for="clean-failed-bandwidth-enabled" data-settings-search>带宽不合格清洗</label>
+            <span class="settings-setting-name" data-settings-search>带宽不合格清洗</span>
             <output class="settings-summary" id="clean-bandwidth-summary"></output>
           </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-failed-bandwidth-enabled" type="checkbox" role="switch" aria-labelledby="clean-failed-bandwidth-title" /></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-bandwidth-threshold" data-settings-editor-title="带宽阈值">阈值</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="settings-page-group" data-settings-group aria-labelledby="clean-duplicates-group-title">
-      <h3 class="settings-group-title" id="clean-duplicates-group-title" data-settings-search>重复节点清洗</h3>
-      <div class="settings-setting-list">
-        <div class="settings-setting-row">
-          <div class="settings-setting-copy">
-            <label class="settings-setting-name" id="clean-duplicates-title" for="clean-duplicates-enabled" data-settings-search>删除重复节点</label>
-          </div>
-          <span class="settings-setting-control"><input class="settings-switch" id="clean-duplicates-enabled" type="checkbox" role="switch" aria-labelledby="clean-duplicates-title" /></span>
           <span class="settings-setting-placeholder" aria-hidden="true"></span>
+          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-bandwidth-threshold" data-settings-editor-title="带宽阈值">阈值</button>
         </div>
       </div>
     </section>

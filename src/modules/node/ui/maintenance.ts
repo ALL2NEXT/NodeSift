@@ -1,5 +1,5 @@
 import { mountDropdownMenu } from "../../../shared/ui/menu.ts";
-import { bindSettingSwitch, createSettingCheckbox, mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
+import { createSettingCheckbox, mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
 import { PROXY_PROTOCOL_OPTIONS } from "../../../shared/model/proxy-protocols.ts";
 import type { NodeTestController } from "../../testing/api.ts";
 import { mountNumberSetting } from "../../../shared/ui/settings-number.ts";
@@ -133,20 +133,20 @@ export function mountNodeMaintenance(
     cleaningRules.mode,
     (mode) => updateRules({ mode }),
   );
-  bindSettingSwitch(dom.cleanProtocolsEnabled, cleaningRules.protocolsEnabled,
-    (protocolsEnabled) => updateRules({ protocolsEnabled }));
-  bindSettingSwitch(dom.cleanRegionsEnabled, cleaningRules.regionsEnabled,
-    (regionsEnabled) => updateRules({ regionsEnabled }));
-  bindSettingSwitch(dom.cleanFailedTcpingEnabled, cleaningRules.failedTcpingEnabled,
-    (failedTcpingEnabled) => updateRules({ failedTcpingEnabled }));
-  bindSettingSwitch(dom.cleanFailedLossEnabled, cleaningRules.failedLossEnabled,
-    (failedLossEnabled) => updateRules({ failedLossEnabled }));
-  bindSettingSwitch(dom.cleanFailedUrl204Enabled, cleaningRules.failedUrl204Enabled,
-    (failedUrl204Enabled) => updateRules({ failedUrl204Enabled }));
-  bindSettingSwitch(dom.cleanFailedBandwidthEnabled, cleaningRules.failedBandwidthEnabled,
-    (failedBandwidthEnabled) => updateRules({ failedBandwidthEnabled }));
-  bindSettingSwitch(dom.cleanDuplicatesEnabled, cleaningRules.duplicatesEnabled,
-    (duplicatesEnabled) => updateRules({ duplicatesEnabled }));
+  const actions = [
+    ["protocolsEnabled", "协议名单"],
+    ["regionsEnabled", "地区名单"],
+    ["failedTcpingEnabled", "TCPing 不合格"],
+    ["failedLossEnabled", "丢包率不合格"],
+    ["failedUrl204Enabled", "204 URL 不合格"],
+    ["failedBandwidthEnabled", "带宽不合格"],
+    ["duplicatesEnabled", "删除重复节点"],
+  ] as const;
+  for (const [key, label] of actions) {
+    const option = createSettingCheckbox(label, cleaningRules[key]);
+    option.input.addEventListener("change", () => updateRules({ [key]: option.input.checked }));
+    dom.cleanBatchOptions.append(option.label);
+  }
   renderSummaries();
 
   function cleaningIsBlocked(): boolean {
@@ -207,15 +207,6 @@ export function mountNodeMaintenance(
 
   mountDropdownMenu(dom.cleanMenu);
   dom.cleanConfigured.addEventListener("click", () => cleanNodes(cleaningRules));
-  const actions = [
-    ["protocolsEnabled", "协议名单"],
-    ["regionsEnabled", "地区名单"],
-    ["failedTcpingEnabled", "TCPing 不合格"],
-    ["failedLossEnabled", "丢包率不合格"],
-    ["failedUrl204Enabled", "204 URL 不合格"],
-    ["failedBandwidthEnabled", "带宽不合格"],
-    ["duplicatesEnabled", "删除重复节点"],
-  ] as const;
   for (const [key, label] of actions) {
     const button = document.createElement("button");
     button.type = "button";

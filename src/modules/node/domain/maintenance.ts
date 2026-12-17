@@ -75,7 +75,7 @@ export function cleaningRulesError(rules: NodeCleaningRules): string | null {
     !rules.regionsEnabled &&
     !hasFailedTestCleanupRule(rules) &&
     !rules.duplicatesEnabled
-  ) return "请先在节点清洗设置中启用至少一项规则";
+  ) return "请在“节点清洗”的“批量清洗”中至少选择一项规则";
   if (rules.protocolsEnabled && !rules.protocols.length)
     return "协议名单已启用，请至少选择一个协议";
   if (rules.regionsEnabled && !rules.regions.length)

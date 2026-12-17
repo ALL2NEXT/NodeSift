@@ -510,7 +510,7 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   await number(page, "clean-url204-threshold", 980);
   await number(page, "clean-bandwidth-threshold", 6);
   await closeEditor(page);
-  await page.getByRole("switch", { name: "TCPing 不合格清洗" }).check();
+  await page.getByRole("checkbox", { name: "TCPing 不合格" }).check();
   await closeSettings(page);
   await page.locator("#clean-nodes-button").click();
   await page.getByRole("menuitem", { name: "删除重复节点" }).click();
@@ -531,10 +531,10 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   assert.equal(await page.locator("#clean-loss-threshold-number").inputValue(), "12");
   assert.equal(await page.locator("#clean-url204-threshold-number").inputValue(), "980");
   assert.equal(await page.locator("#clean-bandwidth-threshold-number").inputValue(), "6");
-  assert.ok(await page.getByRole("switch", { name: "TCPing 不合格清洗" }).isChecked());
-  assert.equal(await page.getByRole("switch", { name: "丢包率不合格清洗" }).isChecked(), false);
-  assert.equal(await page.getByRole("switch", { name: "204 URL 不合格清洗" }).isChecked(), false);
-  assert.equal(await page.getByRole("switch", { name: "带宽不合格清洗" }).isChecked(), false);
+  assert.ok(await page.getByRole("checkbox", { name: "TCPing 不合格" }).isChecked());
+  assert.equal(await page.getByRole("checkbox", { name: "丢包率不合格" }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "204 URL 不合格" }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "带宽不合格" }).isChecked(), false);
   await openSettings(page, "rename");
   assert.ok(await page.getByRole("switch", { name: "自动编号" }).isChecked());
   assert.ok(await page.getByRole("switch", { name: "直连节点命名简化" }).isChecked());
@@ -709,7 +709,9 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   assert.notEqual(await cleaningSummary.textContent(), previousThreshold);
   assert.match((await cleaningSummary.textContent()).replaceAll(",", ""), /1750/);
   await page.locator("#settings-editor-close").click();
-  await page.locator("#clean-protocols-enabled").check();
+  assert.equal(await page.locator("#settings-pane-cleaning [role=switch]").count(), 0);
+  assert.equal(await page.locator("#clean-batch-options input[type=checkbox]").count(), 7);
+  await page.getByRole("checkbox", { name: "协议名单" }).check();
   const protocolSummary = page.locator("#clean-protocols-summary");
   const previousProtocols = await protocolSummary.textContent();
   await page.locator('[data-settings-open-editor="clean-protocols"]').click();
