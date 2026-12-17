@@ -421,7 +421,9 @@ test("toolbar menus run each probe independently and preserve every export and l
   await page.locator("#log-summary").click();
   assert.equal(await logPanel.evaluate(details => details.open), false);
 
-  await page.locator("#clean-nodes-button").click();
+  await page.getByRole("button", { name: "清洗", exact: true }).click();
+  assert.equal(await page.locator("#clean-menu-items [role=menuitem]").count(), 8);
+  await page.getByRole("menuitem", { name: "按设置清洗" }).click();
   assert.ok(await page.locator("#toast").evaluate(element => element.classList.contains("visible")));
 
   await page.locator("#settings-button").click();

@@ -1,3 +1,4 @@
+import { mountDropdownMenu } from "../../../shared/ui/menu.ts";
 import { bindSettingSwitch, createSettingCheckbox, mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
 import { PROXY_PROTOCOL_OPTIONS } from "../../../shared/model/proxy-protocols.ts";
 import type { NodeTestController } from "../../testing/api.ts";
@@ -157,12 +158,12 @@ export function mountNodeMaintenance(
     dom.cleanNodesButton.disabled = disabled;
   }
 
-  function cleanNodes(): void {
+  function cleanNodes(rules: NodeCleaningRules): void {
     if (cleaningIsBlocked()) {
       showToast("请等待当前转换、地区识别或节点测试完成", true);
       return;
     }
-    const error = cleaningRulesError(cleaningRules);
+    const error = cleaningRulesError(rules);
     if (error) {
       showToast(error, true);
       return;
@@ -172,23 +173,23 @@ export function mountNodeMaintenance(
     const details: string[] = [];
     let remaining = [...getOutputEntries()];
 
-    if (cleaningRules.protocolsEnabled || cleaningRules.regionsEnabled) {
-      const ids = cleaningListRowIds(remaining, getCountryCode, cleaningRules);
+    if (rules.protocolsEnabled || rules.regionsEnabled) {
+      const ids = cleaningListRowIds(remaining, getCountryCode, rules);
       ids.forEach((id) => deletedIds.add(id));
       remaining = remaining.filter((entry) => !deletedIds.has(entry.id));
-      details.push(`${cleaningRules.mode === "whitelist" ? "白名单" : "黑名单"} ${ids.length} 个`);
+      details.push(`${rules.mode === "whitelist" ? "白名单" : "黑名单"} ${ids.length} 个`);
     }
 
-    if (hasFailedTestCleanupRule(cleaningRules)) {
+    if (hasFailedTestCleanupRule(rules)) {
       const ids = remaining
-        .filter((entry) => hasFailedTestResult(entry.id, testing.getResult, cleaningSettings, cleaningRules))
+        .filter((entry) => hasFailedTestResult(entry.id, testing.getResult, cleaningSettings, rules))
         .map((entry) => entry.id);
       ids.forEach((id) => deletedIds.add(id));
       remaining = remaining.filter((entry) => !deletedIds.has(entry.id));
       details.push(`测试不合格 ${ids.length} 个`);
     }
 
-    if (cleaningRules.duplicatesEnabled) {
+    if (rules.duplicatesEnabled) {
       const ids = duplicateRowIds(remaining);
       ids.forEach((id) => deletedIds.add(id));
       details.push(`重复节点 ${ids.length} 个`);
@@ -204,6 +205,29 @@ export function mountNodeMaintenance(
     showToast(`清洗完成：${details.join("，")}；共删除 ${deletedIds.size} 个节点`);
   }
 
-  dom.cleanNodesButton.addEventListener("click", cleanNodes);
+  mountDropdownMenu(dom.cleanMenu);
+  dom.cleanConfigured.addEventListener("click", () => cleanNodes(cleaningRules));
+  const actions = [
+    ["protocolsEnabled", "协议名单"],
+    ["regionsEnabled", "地区名单"],
+    ["failedTcpingEnabled", "TCPing 不合格"],
+    ["failedLossEnabled", "丢包率不合格"],
+    ["failedUrl204Enabled", "204 URL 不合格"],
+    ["failedBandwidthEnabled", "带宽不合格"],
+    ["duplicatesEnabled", "删除重复节点"],
+  ] as const;
+  for (const [key, label] of actions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "toolbar-menu-item";
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      const rules = { ...cleaningRules };
+      for (const [flag] of actions) rules[flag] = flag === key;
+      cleanNodes(rules);
+    });
+    dom.cleanMenuItems.append(button);
+  }
   return { refreshButtons };
 }

@@ -513,6 +513,10 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   await page.getByRole("switch", { name: "TCPing 不合格清洗" }).check();
   await closeSettings(page);
   await page.locator("#clean-nodes-button").click();
+  await page.getByRole("menuitem", { name: "删除重复节点" }).click();
+  assert.ok(await page.locator(rows).count() > 0);
+  await page.locator("#clean-nodes-button").click();
+  await page.locator("#clean-configured").click();
   assert.equal(await page.locator(rows).count(), 0);
 
   await page.reload();
