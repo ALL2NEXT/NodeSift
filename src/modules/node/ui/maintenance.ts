@@ -134,12 +134,12 @@ export function mountNodeMaintenance(
     (mode) => updateRules({ mode }),
   );
   const actions = [
-    ["protocolsEnabled", "协议名单"],
-    ["regionsEnabled", "地区名单"],
-    ["failedTcpingEnabled", "TCPing 不合格"],
-    ["failedLossEnabled", "丢包率不合格"],
-    ["failedUrl204Enabled", "204 URL 不合格"],
-    ["failedBandwidthEnabled", "带宽不合格"],
+    ["protocolsEnabled", "按协议删除"],
+    ["regionsEnabled", "按地区删除"],
+    ["failedTcpingEnabled", "删除高 TCPing 延迟节点"],
+    ["failedLossEnabled", "删除高丢包率节点"],
+    ["failedUrl204Enabled", "删除高 URL 延迟节点"],
+    ["failedBandwidthEnabled", "删除低下载速度节点"],
     ["duplicatesEnabled", "删除重复节点"],
   ] as const;
   for (const [key, label] of actions) {
