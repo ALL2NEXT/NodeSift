@@ -28,6 +28,16 @@ export function initNodeTestUi(
   const status = getElement<HTMLSpanElement>("node-test-status");
   const scheduler = createTestScheduler(execute);
   const setStatus = (text: string) => { status.textContent = text; };
+  const progress = new Map<NodeTestKind, { done: number; total: number }>();
+  function reportProgress() {
+    let done = 0;
+    let total = 0;
+    for (const task of progress.values()) {
+      done += task.done;
+      total += task.total;
+    }
+    options.onTestProgress(done, total, "正在执行" + [...progress.keys()].map(kindLabel).join("、"));
+  }
   let settings = initial;
   const settingControls = bindTestSettings(initial, next => {
     settings = next;
@@ -39,7 +49,7 @@ export function initNodeTestUi(
   function refreshButtons(total = options.getEntries().length): void {
     for (const button of kindButtons) {
       const kind = button.dataset.nodeTestKind as NodeTestKind | undefined;
-      button.disabled = scheduler.isRunning() || !kind || !testEnabled(kind, settings);
+      button.disabled = !kind || scheduler.isRunning(kind) || !testEnabled(kind, settings);
     }
     settingControls.refreshEstimates(total);
   }
@@ -58,14 +68,17 @@ export function initNodeTestUi(
         setStatus("");
       },
       onProgress(done, entryId, completedKinds) {
-        options.onTestProgress(done, entries.length, `正在执行${label}`);
+        progress.set(kind, { done, total: entries.length });
+        reportProgress();
         if (entryId !== undefined) options.onResultsChanged(entryId, completedKinds);
       },
     });
     if (!result) return;
     refreshButtons();
-    options.onTestProgress(entries.length, entries.length, `${label}完成`);
-    setStatus(`测试完成：成功 ${result.succeeded}，失败 ${result.failed}，不具备条件 ${result.unavailable}`);
+    progress.delete(kind);
+    if (progress.size) reportProgress();
+    else options.onTestProgress(entries.length, entries.length, `${label}完成`);
+    setStatus(`${label}完成：成功 ${result.succeeded}，失败 ${result.failed}，不具备条件 ${result.unavailable}`);
     options.onResultsChanged();
   }
 
@@ -78,7 +91,13 @@ export function initNodeTestUi(
   return {
     getResult: scheduler.getResult,
     isRunning: scheduler.isRunning,
-    clearResults: scheduler.clearResults,
+    removeResults: scheduler.removeResults,
+    clearResults() {
+      scheduler.clearResults();
+      progress.clear();
+      setStatus("");
+      refreshButtons();
+    },
     refreshButtons,
     getLinkDetectionSettings: () => {
       const { entryIpEnabled, entryRegionEnabled, entryTypeEnabled, exitIpEnabled, exitRegionEnabled, exitTypeEnabled } = settings;

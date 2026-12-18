@@ -19,6 +19,7 @@ export interface RegionView {
     state: RegionSummary["state"];
   };
   getNodeRegionSummary: (id: string, kind: "entry" | "exit") => RegionSummary;
+  isNodeLookupRunning: () => boolean;
   isLookupRunning: () => boolean;
 }
 
@@ -394,6 +395,7 @@ export function createRegionLookup({
   return {
     enrichOutputRegions,
     queueDetectedIpRegionLookups,
+    isNodeLookupRunning: () => regionLookupState === "running",
     isLookupRunning: () => regionLookupState === "running" ||
       detectedIpRegionLookupTask !== null || detectedIpRegionLookupTimer !== null ||
       queuedDetectedIpRegions.size > 0 || pendingDetectedIpRegions.size > 0,

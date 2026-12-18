@@ -7,8 +7,8 @@ import type { RenameSettings } from "../domain/model.ts";
 export interface RenameInputOptions {
   entries: readonly NodeRow[];
   settings: RenameSettings;
-  testing: Pick<NodeTestController, "getResult" | "isRunning">;
-  regions: Pick<RegionView, "getNodeRegionSummary" | "isLookupRunning">;
+  testing: Pick<NodeTestController, "getResult">;
+  regions: Pick<RegionView, "getNodeRegionSummary" | "isNodeLookupRunning">;
 }
 
 export interface RenameOperationOptions extends RenameInputOptions {
@@ -26,6 +26,6 @@ export function buildRenameNames({ entries, settings, testing, regions }: Rename
 }
 
 export function renameNodes(options: RenameOperationOptions): number {
-  if (options.isConversionRunning() || options.testing.isRunning() || options.regions.isLookupRunning()) return 0;
+  if (options.isConversionRunning() || options.regions.isNodeLookupRunning()) return 0;
   return options.nodes.rename(buildRenameNames(options), options.encode);
 }

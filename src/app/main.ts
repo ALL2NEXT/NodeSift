@@ -81,7 +81,7 @@ function mountApp() {
   });
   const maintenance = mountMaintenance({
     nodes, testing, isRunning,
-    isRegionLookupRunning: regions.isLookupRunning,
+    isRegionLookupRunning: regions.isNodeLookupRunning,
     getOutputEntries: output.getOutputEntries,
     getCountryCode: (id) => regions.getCountryCode(id) ?? UNKNOWN_REGION_CODE,
     regionOptions,
@@ -102,11 +102,11 @@ function mountApp() {
     fetcher: subscriptions.fetcher,
     convert: runner.convert,
     onConversionReset() {
+      testing.clearResults();
       nodes.replace([]);
       regions.resetLookupState();
     },
     onConversionResult(rows) {
-      testing.clearResults();
       nodes.replace(rows);
       output.render();
       void regions.enrichOutputRegions();

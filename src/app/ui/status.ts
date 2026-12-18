@@ -63,7 +63,7 @@ export function createStatusUi(
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
     dom.progressBar.style.width = `${percent}%`;
     dom.progressCopy.dataset.state = done < total ? "running" : "done";
-    dom.progressCopy.textContent = `${label} · ${done} / ${total} 个节点 · ${percent}%`;
+    dom.progressCopy.textContent = `${label} · ${done} / ${total} 项测试 · ${percent}%`;
   }
 
   dom.logList.addEventListener("scroll", () => {

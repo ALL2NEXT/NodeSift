@@ -15,7 +15,7 @@ export type ExecuteTest = (request: NodeTestGroupRequest) => Promise<NodeTestGro
 
 export function createTestScheduler(execute: ExecuteTest) {
   const results = new Map<string, Map<NodeTestKind, NodeTestResultState>>();
-  let running = false;
+  const running = new Set<NodeTestKind>();
   let generation = 0;
 
   function setResult(id: string, kind: NodeTestKind, value: NodeTestResultState) {
@@ -35,8 +35,8 @@ export function createTestScheduler(execute: ExecuteTest) {
   ) {
     const kinds = [...new Set(Array.isArray(requestedKinds) ? requestedKinds : [requestedKinds])]
       .filter(kind => testEnabled(kind, settings));
-    if (running || !entries.length || !kinds.length) return;
-    running = true;
+    if (kinds.some(kind => running.has(kind)) || !entries.length || !kinds.length) return;
+    for (const kind of kinds) running.add(kind);
     const runGeneration = generation;
     const counts = { succeeded: 0, failed: 0, unavailable: 0 };
     let done = 0;
@@ -47,6 +47,10 @@ export function createTestScheduler(execute: ExecuteTest) {
       }
       events.onProgress(0, undefined, kinds);
       await runWithConcurrency(entries, testGroupConcurrency(kinds, settings, entries.length), async (entry) => {
+        if (!results.has(entry.id)) {
+          events.onProgress(++done, undefined, kinds);
+          return;
+        }
         const pending = new Map<NodeTestKind, NodeTestRequest>();
         const nodeStates = new Map<NodeTestKind, NodeTestResultState>();
         for (const kind of kinds) {
@@ -95,25 +99,33 @@ export function createTestScheduler(execute: ExecuteTest) {
         }
 
         if (runGeneration === generation) {
+          if (!results.has(entry.id)) {
+            events.onProgress(++done, undefined, kinds);
+            return;
+          }
           for (const kind of kinds) {
             const state = nodeStates.get(kind);
             if (state) setResult(entry.id, kind, state);
           }
           events.onProgress(++done, entry.id, kinds);
         }
-      });
+      }, () => runGeneration !== generation);
     } finally {
-      running = false;
+      if (runGeneration === generation) for (const kind of kinds) running.delete(kind);
     }
-    return counts;
+    return runGeneration === generation ? counts : undefined;
   }
 
   return {
     run,
     getResult: (id: string, kind: NodeTestKind) => results.get(id)?.get(kind),
-    isRunning: () => running,
+    isRunning: (kind?: NodeTestKind) => kind ? running.has(kind) : running.size > 0,
+    removeResults(ids: ReadonlySet<string>) {
+      for (const id of ids) results.delete(id);
+    },
     clearResults() {
       generation++;
+      running.clear();
       results.clear();
     },
   };

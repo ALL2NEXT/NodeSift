@@ -38,7 +38,7 @@ function readers(results = new Map(), summaries = {}) {
     testing: { getResult: (_id, kind) => results.get(kind), isRunning: () => false },
     regions: {
       getNodeRegionSummary: (_id, kind) => summaries[kind] ?? { state: "not-tested", names: [], codes: [] },
-      isLookupRunning: () => false,
+      isNodeLookupRunning: () => false,
     },
   };
 }
@@ -373,7 +373,7 @@ test("renames are repeatable, preserve identity and diagnostics, and encode Unic
   assert.equal(nodes.list()[0].name, renamed.name);
 });
 
-test("the rename operation rejects conversion, test, and region work that is still running", () => {
+test("the rename operation allows background tests while guarding conversion and node region lookup", () => {
   const row = rowFrom("trojan://secret@example.test:443#node");
   const idle = readers();
 
@@ -384,13 +384,18 @@ test("the rename operation rejects conversion, test, and region work that is sti
     const result = renameNodes({
       entries: nodes.list(), settings: disabledTags, nodes,
       testing: { ...idle.testing, isRunning: () => busy === "testing" },
-      regions: { ...idle.regions, isLookupRunning: () => busy === "regions" },
+      regions: { ...idle.regions, isNodeLookupRunning: () => busy === "regions" },
       encode: node => {
         encoded = true;
         return encodeRow(node);
       },
       isConversionRunning: () => busy === "conversion",
     });
+    if (busy === "testing") {
+      assert.equal(result, 1);
+      assert.equal(encoded, true);
+      continue;
+    }
     assert.equal(result, 0, busy);
     assert.equal(encoded, false, busy);
     assert.equal(nodes.list()[0].name, "node", busy);

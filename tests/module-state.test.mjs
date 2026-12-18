@@ -195,6 +195,65 @@ test("output columns group link measurements and IP results by quality dimension
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "ipQuality");
 });
 
+test("different test kinds run independently and duplicate starts are ignored", async () => {
+  const entries = rowsFrom(rawUri);
+  const wait = Promise.withResolvers();
+  const scheduler = createTestScheduler(async ({ probes: [{ kind }] }) => {
+    if (kind === "bandwidth") await wait.promise;
+    return { results: [{ kind, response: { success: true } }] };
+  });
+  const run = kind => scheduler.run(kind, entries, normalizeTestSettings(null), {
+    onStarted() {}, onProgress() {},
+  });
+  const speed = run("bandwidth");
+  assert.equal(await run("bandwidth"), undefined);
+  assert.equal((await run("tcping")).succeeded, 1);
+  assert.equal(scheduler.isRunning("tcping"), false);
+  assert.equal(scheduler.isRunning("bandwidth"), true);
+  wait.resolve();
+  await speed;
+  assert.equal(scheduler.isRunning(), false);
+});
+
+test("cleaning drops pending results and skips removed queued rows", async () => {
+  const [entry] = rowsFrom(rawUri);
+  const wait = Promise.withResolvers();
+  let calls = 0;
+  const scheduler = createTestScheduler(async () => {
+    calls++;
+    await wait.promise;
+    return { results: [{ kind: "tcping", response: { success: true } }] };
+  });
+  const run = scheduler.run("tcping", [entry, { ...entry, id: "queued" }],
+    normalizeTestSettings({ tcpingConcurrency: 1 }), { onStarted() {}, onProgress() {} });
+  scheduler.removeResults(new Set([entry.id, "queued"]));
+  wait.resolve();
+  await run;
+  assert.equal(calls, 1);
+  assert.equal(scheduler.getResult(entry.id, "tcping"), undefined);
+  assert.equal(scheduler.getResult("queued", "tcping"), undefined);
+});
+
+test("an old run cannot unlock a new test of the same kind after import", async () => {
+  const entries = rowsFrom(rawUri);
+  const old = Promise.withResolvers();
+  const current = Promise.withResolvers();
+  const requests = [old, current];
+  const scheduler = createTestScheduler(() => requests.shift().promise);
+  const start = () => scheduler.run("tcping", entries, normalizeTestSettings(null), {
+    onStarted() {}, onProgress() {},
+  });
+  const first = start();
+  scheduler.clearResults();
+  const second = start();
+  old.resolve({ results: [] });
+  assert.equal(await first, undefined);
+  assert.equal(scheduler.isRunning("tcping"), true);
+  assert.equal(scheduler.getResult(entries[0].id, "tcping").state, "running");
+  current.resolve({ results: [{ kind: "tcping", response: { success: true } }] });
+  assert.equal((await second).succeeded, 1);
+});
+
 test("resetting results during a test suppresses late writes for a reused row ID", async () => {
   const [entry] = rowsFrom(rawUri);
   let finish;
@@ -205,7 +264,7 @@ test("resetting results during a test suppresses late writes for a reused row ID
   assert.equal(scheduler.getResult(entry.id, "tcping").state, "running");
   scheduler.clearResults();
   finish({ results: [{ kind: "tcping", response: { success: true, latencyMs: 10 } }] });
-  await run;
+  assert.equal(await run, undefined);
   assert.equal(scheduler.getResult(entry.id, "tcping"), undefined);
 });
 

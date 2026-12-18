@@ -18,7 +18,7 @@ import { CLEANING_THRESHOLD_SETTINGS } from "../domain/preferences.ts";
 export interface NodeMaintenanceOptions {
   dom: NodeElements;
   nodes: NodeCollection;
-  testing: NodeTestController;
+  testing: Pick<NodeTestController, "getResult"> & { removeResults(ids: ReadonlySet<string>): void };
   isRunning: () => boolean;
   isRegionLookupRunning: () => boolean;
   getOutputEntries: () => readonly NodeRow[];
@@ -150,7 +150,7 @@ export function mountNodeMaintenance(
   renderSummaries();
 
   function cleaningIsBlocked(): boolean {
-    return isRunning() || isRegionLookupRunning() || testing.isRunning();
+    return isRunning() || isRegionLookupRunning();
   }
 
   function refreshButtons(): void {
@@ -159,7 +159,7 @@ export function mountNodeMaintenance(
 
   function cleanNodes(rules: NodeCleaningRules): void {
     if (cleaningIsBlocked()) {
-      showToast("请等待当前转换、地区识别或节点测试完成", true);
+      showToast("请等待当前转换或节点地区识别完成", true);
       return;
     }
     const entries = getOutputEntries();
@@ -205,6 +205,7 @@ export function mountNodeMaintenance(
     }
 
     nodes.remove([...deletedIds]);
+    testing.removeResults(deletedIds);
     renderOutput();
     showToast(`清洗完成：${details.join("，")}；共删除 ${deletedIds.size} 个节点`);
   }

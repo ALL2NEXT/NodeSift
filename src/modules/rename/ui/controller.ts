@@ -28,7 +28,7 @@ export function mountRenameController({
   let settings = initialSettings;
 
   function isBusy(): boolean {
-    return isConversionRunning() || testing.isRunning() || regions.isLookupRunning();
+    return isConversionRunning() || regions.isNodeLookupRunning();
   }
 
   function updatePreview(): void {
@@ -63,7 +63,7 @@ export function mountRenameController({
 
   function batchRenameCurrentOutput(): void {
     if (isBusy()) {
-      showToast("请等待当前转换、地区识别或节点测试完成", true);
+      showToast("请等待当前转换或节点地区识别完成", true);
       return;
     }
     const entries = getOutputEntries();
