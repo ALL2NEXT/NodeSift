@@ -182,7 +182,7 @@ async function probe(page, kind) {
   await button.click();
   await page.waitForFunction(({ kind, previousCallCount }) =>
     window.nativeCalls.filter(({ command }) => command === "run_node_test_group").length > previousCallCount &&
-    document.querySelector("#node-test-status").textContent.startsWith("测试完成：成功 ") &&
+    /完成：成功 [1-9]\d*，失败 0，不具备条件 0$/.test(document.querySelector("#node-test-status").textContent) &&
     !document.querySelector(`[data-node-test-kind="${kind}"]`).disabled, { kind, previousCallCount });
   if (kind === "loss") {
     const column = page.locator('col[data-column-key="loss"]');
@@ -510,11 +510,14 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   await number(page, "clean-url204-threshold", 980);
   await number(page, "clean-bandwidth-threshold", 6);
   await closeEditor(page);
-  await page.getByRole("checkbox", { name: "TCPing 不合格" }).check();
+  await page.getByRole("checkbox", { name: "删除重复节点" }).check();
   await closeSettings(page);
   await page.locator("#clean-nodes-button").click();
-  await page.getByRole("menuitem", { name: "删除重复节点" }).click();
-  assert.ok(await page.locator(rows).count() > 0);
+  await page.locator("#clean-configured").click();
+  assert.equal(await page.locator(rows).count(), 2);
+  await openSettings(page, "cleaning");
+  await page.getByRole("checkbox", { name: "删除高 TCPing 延迟节点" }).check();
+  await closeSettings(page);
   await page.locator("#clean-nodes-button").click();
   await page.locator("#clean-configured").click();
   assert.equal(await page.locator(rows).count(), 0);
@@ -531,10 +534,11 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   assert.equal(await page.locator("#clean-loss-threshold-number").inputValue(), "12");
   assert.equal(await page.locator("#clean-url204-threshold-number").inputValue(), "980");
   assert.equal(await page.locator("#clean-bandwidth-threshold-number").inputValue(), "6");
-  assert.ok(await page.getByRole("checkbox", { name: "TCPing 不合格" }).isChecked());
-  assert.equal(await page.getByRole("checkbox", { name: "丢包率不合格" }).isChecked(), false);
-  assert.equal(await page.getByRole("checkbox", { name: "204 URL 不合格" }).isChecked(), false);
-  assert.equal(await page.getByRole("checkbox", { name: "带宽不合格" }).isChecked(), false);
+  assert.ok(await page.getByRole("checkbox", { name: "删除高 TCPing 延迟节点" }).isChecked());
+  assert.ok(await page.getByRole("checkbox", { name: "删除重复节点" }).isChecked());
+  assert.equal(await page.getByRole("checkbox", { name: "删除高丢包率节点" }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "删除高 URL 延迟节点" }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "删除低下载速度节点" }).isChecked(), false);
   await openSettings(page, "rename");
   assert.ok(await page.getByRole("switch", { name: "自动编号" }).isChecked());
   assert.ok(await page.getByRole("switch", { name: "直连节点命名简化" }).isChecked());
@@ -711,7 +715,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   await page.locator("#settings-editor-close").click();
   assert.equal(await page.locator("#settings-pane-cleaning [role=switch]").count(), 0);
   assert.equal(await page.locator("#clean-batch-options input[type=checkbox]").count(), 7);
-  await page.getByRole("checkbox", { name: "协议名单" }).check();
+  await page.getByRole("checkbox", { name: "按协议删除" }).check();
   const protocolSummary = page.locator("#clean-protocols-summary");
   const previousProtocols = await protocolSummary.textContent();
   await page.locator('[data-settings-open-editor="clean-protocols"]').click();
