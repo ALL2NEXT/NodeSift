@@ -4,7 +4,15 @@
   "version": "0.2.0",
   "description": "all2uri",
   "type": "module",
+  "imports": {
+    "#xform": "./xform/index.js",
+    "#xform-bytes": {
+      "node": "./xform/node.js",
+      "default": "./xform/browser.js"
+    }
+  },
   "scripts": {
+    "xform:build": "node scripts/build-xform.mjs",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
     "architecture": "node scripts/architecture/check.mjs",

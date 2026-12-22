@@ -168,6 +168,11 @@ function* convertSteps(sources: SourceDocument[], options: ConversionOptions): G
         break;
       }
       const available = Math.max(0, limits.maxNodes - parsed.length);
+      if (!available) {
+        diagnostics.push(diagnostic({ sourceId: source.sourceId, stage: "pipeline" }, "node_limit", "warning", `Node count was capped at ${limits.maxNodes}.`));
+        nodeLimitReported = true;
+        break;
+      }
       const result = parseContent(fragment, { ...nodeSource, location: `fragment[${fragmentIndex}]` }, available);
       diagnostics.push(...result.diagnostics);
       const accepted = result.nodes.slice(0, available);
@@ -197,7 +202,9 @@ export async function convertSourcesAsync(sources: SourceDocument[], options: Co
   let next = steps.next();
   while (!next.done) {
     await new Promise<void>(resolve => setTimeout(resolve, 0));
-    next = steps.next();
+    // Keep cancellation responsive without paying a browser timer per URI.
+    const until = performance.now() + 8;
+    do { next = steps.next(); } while (!next.done && performance.now() < until);
   }
   return next.value;
 }

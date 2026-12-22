@@ -3,6 +3,7 @@ import { nodeToMap, type ProxyNode } from "../../../../shared/model/proxy-node.t
 import { validateProxyNode } from "../validation.ts";
 import { collectCompatibility, type FieldCompatibilityRecord } from "./compatibility.ts";
 import { encodeNodeWithReport } from "./protocol-encoder.ts";
+import { exportXform } from "../xform.ts";
 
 export interface EncodedProxyNode {
   node: ProxyNode;
@@ -22,6 +23,15 @@ function nodeContext(node: ProxyNode, stage: string) {
   };
 }
 
+function encodedPaths(values: Record<string,unknown>, prefix = ""): string[] {
+  return Object.entries(values).flatMap(([key,value]) => {
+    const path = prefix + key;
+    if (path === "udp") return [];
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? encodedPaths(value as Record<string,unknown>, path + ".") : [path];
+  });
+}
+
 export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
   const diagnostics = validateProxyNode(node);
   if (diagnostics.some(item => item.severity === "error")) {
@@ -31,10 +41,25 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
   let uri: string | null = null;
   let encodedFields: string[] = [];
   try {
-    const proxy = nodeToMap(node);
-    const encoded = encodeNodeWithReport(proxy, node.protocol);
-    uri = encoded.uri;
-    encodedFields = encoded.encodedFields;
+    const core = exportXform(node);
+    if (core) {
+      uri = core.uri;
+      for (const issue of core.diagnostics) {
+        // Compatibility below reports the concrete opaque field names and
+        // distinguishes the desktop UDP default from a disabled UDP relay.
+        if (issue.code === "field_omitted") continue;
+        diagnostics.push(diagnostic(nodeContext(node, "xform.export"), issue.code,
+          issue.severity === "Warning" ? "warning" : "error", issue.message, issue.path ?? undefined));
+      }
+      if (!uri) return { node, uri: null, status: core.status, diagnostics, fieldCompatibility: [] };
+      encodedFields = encodedPaths(node.settings).filter(field => node.protocol !== "hysteria2" || field !== "alpn");
+    } else {
+      diagnostics.push(diagnostic(nodeContext(node, "encode"), "desktop_compatibility", "info",
+        "A desktop-specific format or extension requires the compatibility codec."));
+      const encoded = encodeNodeWithReport(nodeToMap(node), node.protocol);
+      uri = encoded.uri;
+      encodedFields = encoded.encodedFields;
+    }
   } catch (error) {
     diagnostics.push(diagnostic(
       nodeContext(node, "encode"),

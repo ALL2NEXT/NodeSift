@@ -45,7 +45,7 @@ const URI_QUERY_KEYS = new Set([
 ]);
 
 export function unknownQueryFields(query: URLSearchParams): NodeMap {
-  const extensions: NodeMap = {};
+  const extensions: NodeMap = Object.create(null);
   for (const key of new Set([...query.keys()])) {
     if (URI_QUERY_KEYS.has(key)) continue;
     const values = query.getAll(key);

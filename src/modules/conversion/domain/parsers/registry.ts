@@ -5,6 +5,7 @@ import { extractUris, isJsonContent, isYamlContent } from "../input/text.ts";
 import { clashParser } from "./clash-parser.ts";
 import { detectNativeFormat, nativeParser, parseNativeContent } from "./native-parser.ts";
 import { parseUriNode } from "./uri-parser.ts";
+import { fromXform } from "../xform.ts";
 import { childLocation, parserResult, type ContentParser, type ParserResult } from "./types.ts";
 
 export const uriParser: ContentParser = {
@@ -13,19 +14,23 @@ export const uriParser: ContentParser = {
   parse(content, source, maxNodes = Number.POSITIVE_INFINITY) {
     const allUris = extractUris(content, maxNodes + 1);
     const wasTruncated = allUris.length > maxNodes;
-    const results = allUris.slice(0, maxNodes).map((uri, index) =>
-      parseUriNode(uri, { ...source, format: "uri", location: childLocation(source, `uri[${index}]`) }, index),
-    );
     const diagnostics: Diagnostic[] = [];
     const nodes = [];
     let ignored = 0;
-    for (const result of results) {
+    for (const [index, uri] of allUris.slice(0, maxNodes).entries()) {
+      // Remote candidates are handled by the import dialog only. Never
+      // reinterpret a URL from a downloaded body as a proxy or fetch request.
+      if (/^https?:\/\//i.test(uri)) { ignored++; continue; }
+      const compatibility = () => {
+        const result = parseUriNode(uri, { ...source, format: "uri", location: childLocation(source, `uri[${index}]`) }, index);
+        return parserResult(result.node ? [result.node] : [], result.diagnostics);
+      };
+      const result = fromXform(uri, source, 1, compatibility, index) ?? compatibility();
       diagnostics.push(...result.diagnostics);
-      if (result.node) nodes.push(result.node);
-      if (result.ignored) ignored++;
+      nodes.push(...result.nodes);
     }
     if (wasTruncated) {
-      diagnostics.push(diagnostic({ sourceId: source.sourceId, ...(source.location ? { location: source.location } : {}), stage: "uri.parse" }, "node_limit", "warning", `URI node count was capped at ${results.length}.`));
+      diagnostics.push(diagnostic({ sourceId: source.sourceId, ...(source.location ? { location: source.location } : {}), stage: "uri.parse" }, "node_limit", "warning", `URI node count was capped at ${maxNodes}.`));
     }
     if (!nodes.length && !ignored && !diagnostics.some(item => item.severity === "error" || item.code === "node_limit")) {
       diagnostics.push(diagnostic({ sourceId: source.sourceId, ...(source.location ? { location: source.location } : {}), stage: "uri.parse" }, "no_uri_nodes", "warning", "No supported proxy URI was found."));
@@ -120,5 +125,7 @@ export function detectContentFormat(content: string): string {
 }
 
 export function parseContent(content: string, source: NodeSource, maxNodes = Number.POSITIVE_INFINITY): ParserResult {
-  return parserRegistry.parse(content, source, maxNodes);
+  if (detectContentFormat(content) === "uri") return uriParser.parse(content, source, maxNodes);
+  const compatibility = () => parserRegistry.parse(content, source, maxNodes);
+  return fromXform(content, source, maxNodes, compatibility) ?? compatibility();
 }

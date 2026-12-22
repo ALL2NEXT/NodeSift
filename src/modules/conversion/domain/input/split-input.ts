@@ -1,5 +1,6 @@
 import { MAX_BATCH_INPUT_BYTES } from "../../../../shared/model/limits.ts";
 import { DEFAULT_PREPROCESS_LIMITS } from "./preprocessor.ts";
+import { subscriptionUrls } from "../xform.ts";
 import { extractUris, isJsonContent, isYamlContent, subscriptionFragmentsLimited } from "./text.ts";
 
 export interface DetectedImportInput {
@@ -23,6 +24,7 @@ function normalizeRemoteUrl(value: string) {
 
 export function detectSubscriptionInput(value: string): DetectedImportInput {
   const urls = new Set<string>(), local: string[] = [];
+  const candidates: string[] = [];
   let remainingUris = DEFAULT_PREPROCESS_LIMITS.maxNodes;
   let uriLimitReached = false;
   const inputTooLarge = new TextEncoder().encode(value).byteLength > MAX_BATCH_INPUT_BYTES;
@@ -48,11 +50,12 @@ export function detectSubscriptionInput(value: string): DetectedImportInput {
     for (const uri of found.slice(0, remainingUris)) {
       if (/^https?:\/\//i.test(uri)) {
         const url = normalizeRemoteUrl(uri);
-        if (url) urls.add(url);
+        if (url) candidates.push(url);
       } else local.push(uri);
     }
     remainingUris -= Math.min(found.length, remainingUris);
   }
+  for (const url of subscriptionUrls(candidates.join("\n"), DEFAULT_PREPROCESS_LIMITS.maxNodes)) urls.add(url);
   return {
     urls: [...urls],
     local,

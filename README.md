@@ -2,6 +2,23 @@
 
 all2uri 是一款 Windows 桌面工具，可把订阅、本地配置和分享链接转换为节点 URI，并在表格中查看、筛选、测试和导出。
 
+## Xform 转换核心
+
+桌面端使用 `xform-rust-core` 的本地 WebAssembly 构建。导入时由应用切分混合文本、展开 Base64 并限制输入规模，`import_batch` 校验远程订阅候选地址，`extract_nodes` 读取配置和分享链接。Web Worker 将节点投影到列表、测试和重命名共用的 `ProxyNode`，并携带原始 `NodeIr`。批量转换和重命名后重新生成链接都调用 `export_uri`。HTTP 下载、表格、剪贴板和文件保存继续由桌面端处理。
+
+应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。IR 含认证数据，不应写入日志、偏好设置或诊断文件。
+
+仓库中的 `xform/pkg` 包含可直接编译进应用的 WASM、绑定及核心提交号。常规应用构建仍使用 `npm ci` 和 `npm run build`，无需额外下载转换核心。更新核心时将本仓库放到 Xform 源码根目录下的 `all2uri`，在本仓库运行以下命令。
+
+```powershell
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+npm run xform:build
+cargo clippy --manifest-path xform/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
+npm test
+npm run test:ui
+```
+
 ## 功能
 
 ### 输入与转换

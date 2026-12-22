@@ -33,6 +33,8 @@ export interface BaseProxyNode<P extends ProxyProtocol, S extends NodeMap> {
   readonly settings: Readonly<S>;
   readonly sources: readonly NodeSource[];
   readonly raw: unknown;
+  /** Private serialized NodeIr for worker transfer and lossless rename. Contains credentials. */
+  readonly xformIr?: string;
   readonly extensions: Readonly<NodeMap>;
 }
 
