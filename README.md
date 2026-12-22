@@ -8,11 +8,12 @@ all2uri 是一款 Windows 桌面工具，可把订阅、本地配置和分享链
 
 应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。IR 含认证数据，不应写入日志、偏好设置或诊断文件。
 
-仓库中的 `xform/pkg` 包含可直接编译进应用的 WASM、绑定及核心提交号。常规应用构建仍使用 `npm ci` 和 `npm run build`，无需额外下载转换核心。更新核心时将本仓库放到 Xform 源码根目录下的 `all2uri`，在本仓库运行以下命令。
+三个内核的源码位于根目录 `core/`。Windows x64 构建需要 Go 1.27.3、Rust stable、WASM 目标和对应版本的 wasm-bindgen。首次构建需要下载依赖。运行以下命令准备环境并验证转换核心。
 
 ```powershell
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
+npm ci
 npm run xform:build
 cargo clippy --manifest-path xform/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
 npm test
@@ -110,7 +111,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D w
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
-Windows x64 的 sing-box、Xray 及 GeoIP 数据随应用打包。all2uri 本身是独立仓库，Chimera 工作区的 `core/xray-core` 和 `core/sing-box` 属于外层仓库。内核构建信息、许可证与 SHA-256 见[第三方资源](docs/third-party-resources.md)。
+Tauri 构建会将 Xform WASM、sing-box、Xray 和 libcronet 嵌入 all2uri.exe。节点测试时按需解压 Go 内核到随机临时目录，并发任务共用同一内核文件，最后一个使用者退出时清理。GeoIP 和许可文件仍随安装包分发。详见[第三方资源](docs/third-party-resources.md)。
 
 ## 技术栈
 

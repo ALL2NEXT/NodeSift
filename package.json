@@ -12,6 +12,8 @@
     }
   },
   "scripts": {
+    "pretypecheck": "npm run xform:build",
+    "pretest": "npm run xform:build && node scripts/build-engines.mjs",
     "xform:build": "node scripts/build-xform.mjs",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",

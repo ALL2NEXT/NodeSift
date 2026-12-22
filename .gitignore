@@ -9,6 +9,8 @@ lerna-debug.log*
 
 node_modules
 xform/target/
+xform/pkg/
+/core-build/
 dist
 dist-ssr
 *.local

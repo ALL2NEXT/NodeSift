@@ -53,14 +53,11 @@ mod tests {
                 "client_key":key.serialize_pem(),"certificate_public_key_sha256":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="]}
         });
         let cfg = config(12345, None, Some(endpoint)).unwrap();
-        let mut child = Command::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/resources/sing-box.exe"
-        ))
-        .args(["check", "-c", "stdin"])
-        .stdin(Stdio::piped())
-        .spawn()
-        .unwrap();
+        let mut child = Command::new(concat!(env!("OUT_DIR"), "/sing-box.exe"))
+            .args(["check", "-c", "stdin"])
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
         child
             .stdin
             .take()

@@ -4,36 +4,21 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 | 文件 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `sing-box.exe` | 73,135,104 | `99c256fba3f2b24f1edb145fb49cb714b69b15ff50a1702aca6452b9d5f62fa2` |
 | `libcronet.dll` | 9,959,936 | `bcd93db9249e26738c7bbad5ea0f14d0889e4a74d5b1a47bd84f2a524981f6ff` |
 | `SING-BOX-LICENSE.txt` | 808 | `bb3805862b583aee73ad6f7805ec634747a37257a637a3069857843f05ea589c` |
-| `xray.exe` | 31,348,224 | `dcb96351c4b777b11faf459f93f6e070501f0d3d3515cfe790333fe0172932b7` |
 | `geoip.dat` | 16,570,425 | `a6271d3c96361d96156e6d3f7cf1550ef21b00d2f951deb772f464db91e89ac5` |
 | `geoip.dat.sha256sum` | 76 | `f441d2313347ffaf8a5638e41a1a94211ab26a9a336ff61df9caa6bf0d5e19c2` |
 | `GEOIP-NOTICE.txt` | 641 | `8250a60fcd1e5686ad76b623289000ac777d39db99aaf57864ba8727bcb00bc4` |
 | `GEOIP-LICENSE.txt` | 35,149 | `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986` |
 | `XRAY-LICENSE.txt` | 17,098 | `2684de17300e0a434686f1ec7f8af6045207a4b457a3fe04b2b9ce655e7c5d50` |
 
-## sing-box
+## 源码与构建
 
-使用 [SagerNet 官方 v1.15.0-beta.4](https://github.com/SagerNet/sing-box/releases/tag/v1.15.0-beta.4) 的 [Windows amd64 压缩包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。使用原包中的可执行文件、Naive 所需的 libcronet.dll 和 LICENSE（改名为 SING-BOX-LICENSE.txt）。[对应源码](https://github.com/SagerNet/sing-box/tree/cabe4b2386ce26fac20e9309bc1e59d45e84170d) 使用 Go 1.27.5 构建。
+- [sing-box v1.15.0-beta.4](https://github.com/SagerNet/sing-box/tree/v1.15.0-beta.4) 存放在 `core/sing-box`。Naive 依赖的 libcronet.dll 和许可来自[官方 Windows amd64 包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，压缩包 SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。
+- [Xray-core v26.10.21](https://github.com/XTLS/Xray-core/tree/1b1647cd9ddf0abc34b981d4611fc03bcac1ca74) 存放在 `core/xray-core`。
+- [Xform](https://github.com/ALL2NEXT/xform/tree/c97dd96ba26b35e64a01749202a82adc1e0a0fc2) 的库源码、清单和说明存放在 `core/xform`。适配器 `xform/` 使用自己的 Cargo.lock。类型检查和测试前自动生成 WASM 及绑定，Vite 将其内联进前端资源。
 
-## Xray
-
-`xray.exe version` 返回 26.10.21 Custom、Go 1.27.0、`windows/amd64`。Chimera 的 `core/xray-core` Git 子模块锁定 `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74`，本机标记为 `v26.10.21`，上游标签对应同一个提交。随包文件的 Go 元数据包含 `-trimpath`、`CGO_ENABLED=0` 和目标架构。使用下述命令对照构建时，生成二进制的 SHA-256 与随包文件一致。仓库附带 MPL 2.0 许可文本。上游发布记录见 [Xray-core v26.10.21](https://github.com/XTLS/Xray-core/releases/tag/v26.10.21)。
-
-源码位于外层 Chimera 仓库。独立克隆 all2uri 即可使用随包二进制构建 Tauri 应用。在已初始化 `core/xray-core` 的 Chimera 工作区根目录，可以把对照构建输出到临时位置。
-
-```powershell
-git -C core/xray-core rev-parse HEAD
-Push-Location core/xray-core
-$env:CGO_ENABLED = '0'
-$env:GOOS = 'windows'
-$env:GOARCH = 'amd64'
-go build -trimpath -buildvcs=false '-ldflags=-s -w' -o (Join-Path $env:TEMP 'all2uri-xray-audit.exe') ./main
-Pop-Location
-Get-FileHash -Algorithm SHA256 (Join-Path $env:TEMP 'all2uri-xray-audit.exe')
-```
+Cargo 通过 `scripts/build-engines.mjs` 编译两个 Windows amd64 内核到 OUT_DIR，Rust 使用 include_bytes! 嵌入内核和 libcronet。npm test 在 core-build 下独立构建测试用内核。这些生成文件均无需提交。
 
 ## GeoIP
 
@@ -41,9 +26,6 @@ Get-FileHash -Algorithm SHA256 (Join-Path $env:TEMP 'all2uri-xray-audit.exe')
 
 ```powershell
 Get-ChildItem src-tauri/resources -File | Get-FileHash -Algorithm SHA256
-& .\src-tauri\resources\sing-box.exe version
-& .\src-tauri\resources\xray.exe version
-go version -m .\src-tauri\resources\sing-box.exe .\src-tauri\resources\xray.exe
 ```
 
 ## 服务图标

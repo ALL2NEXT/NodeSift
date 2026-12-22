@@ -1,6 +1,7 @@
 use super::{CoreKind, sing_box, xray};
 use reqwest::{Client, Proxy, redirect::Policy};
 use serde_json::Value;
+use std::sync::{Arc, Mutex, Weak};
 use std::{
     fs,
     net::TcpListener,
@@ -9,13 +10,14 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::Manager;
+use tempfile::TempDir;
 use tokio::net::TcpStream;
 
 static CONFIG_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) struct CoreProcess {
     child: Child,
+    _engine: Arc<TempDir>,
     directory: PathBuf,
     port: u16,
 }
@@ -33,28 +35,25 @@ fn core_config(
 }
 impl CoreProcess {
     pub(crate) async fn start(
-        app: &tauri::AppHandle,
+        _app: &tauri::AppHandle,
         kind: CoreKind,
         outbound: Option<Value>,
         endpoint: Option<Value>,
     ) -> Result<Self, String> {
-        let binary = resolve_core(app, kind)?;
-        Self::start_binary(binary, kind, outbound, endpoint).await
+        Self::start_binary(kind, outbound, endpoint).await
     }
 
     async fn start_binary(
-        binary: PathBuf,
         kind: CoreKind,
         outbound: Option<Value>,
         endpoint: Option<Value>,
     ) -> Result<Self, String> {
-        Self::spawn_binary(binary, kind, outbound, endpoint)?
+        Self::spawn_binary(kind, outbound, endpoint)?
             .wait_until_ready(kind)
             .await
     }
 
     fn spawn_binary(
-        binary: PathBuf,
         kind: CoreKind,
         outbound: Option<Value>,
         endpoint: Option<Value>,
@@ -69,6 +68,8 @@ impl CoreProcess {
 
         let config = core_config(kind, port, outbound, endpoint)?;
         let contents = serde_json::to_vec_pretty(&config).map_err(|error| error.to_string())?;
+        let engine = embedded_engine(kind).map_err(|e| format!("{}: {e}", kind.name()))?;
+        let binary = engine.path().join(kind.executable());
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -108,6 +109,7 @@ impl CoreProcess {
         };
         Ok(Self {
             child,
+            _engine: engine,
             directory,
             port,
         })
@@ -148,28 +150,35 @@ impl Drop for CoreProcess {
     }
 }
 
-fn resolve_core(app: &tauri::AppHandle, core: CoreKind) -> Result<PathBuf, String> {
-    let executable = core.executable();
-    let mut candidates = Vec::new();
-    if let Ok(resource_dir) = app.path().resource_dir() {
-        candidates.push(resource_dir.join(executable));
-        candidates.push(resource_dir.join("resources").join(executable));
+// Concurrent probes share one extraction. The last process releases the directory after wait().
+fn embedded_engine(kind: CoreKind) -> std::io::Result<Arc<TempDir>> {
+    static SING: Mutex<Weak<TempDir>> = Mutex::new(Weak::new());
+    static XRAY: Mutex<Weak<TempDir>> = Mutex::new(Weak::new());
+    let (slot, bytes): (_, &[u8]) = match kind {
+        CoreKind::SingBox => (
+            &SING,
+            include_bytes!(concat!(env!("OUT_DIR"), "/sing-box.exe")),
+        ),
+        CoreKind::Xray => (&XRAY, include_bytes!(concat!(env!("OUT_DIR"), "/xray.exe"))),
+    };
+    let mut cached = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(dir) = cached.upgrade() {
+        return Ok(dir);
     }
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("resources")
-            .join(executable),
+    let dir = Arc::new(
+        tempfile::Builder::new()
+            .prefix("all2uri-engine-")
+            .tempdir()?,
     );
-    candidates.push(
-        PathBuf::from("src-tauri")
-            .join("resources")
-            .join(executable),
-    );
-    candidates.push(PathBuf::from("resources").join(executable));
-    candidates
-        .into_iter()
-        .find(|path| path.is_file())
-        .ok_or_else(|| format!("找不到 {executable}，请重新构建应用"))
+    fs::write(dir.path().join(kind.executable()), bytes)?;
+    if kind == CoreKind::SingBox {
+        fs::write(
+            dir.path().join("libcronet.dll"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/libcronet.dll")),
+        )?;
+    }
+    *cached = Arc::downgrade(&dir);
+    Ok(dir)
 }
 
 #[cfg(test)]
@@ -178,18 +187,10 @@ mod tests {
     use serde_json::json;
 
     #[cfg(windows)]
-    fn bundled(kind: CoreKind) -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("resources")
-            .join(kind.executable())
-    }
-
-    #[cfg(windows)]
     #[tokio::test]
     async fn rejected_core_config_removes_its_temporary_directory() {
         let kind = CoreKind::Xray;
         let process = CoreProcess::spawn_binary(
-            bundled(kind),
             kind,
             Some(json!({ "protocol": "invalid-for-test", "tag": "proxy" })),
             None,
@@ -205,7 +206,6 @@ mod tests {
     async fn aborting_a_test_drops_its_core_process_and_configuration() {
         let kind = CoreKind::SingBox;
         let process = CoreProcess::start_binary(
-            bundled(kind),
             kind,
             Some(json!({ "type": "direct", "tag": "proxy" })),
             None,
@@ -281,10 +281,7 @@ mod tests {
                     .await
                     .unwrap();
             });
-            let binary = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("resources")
-                .join(kind.executable());
-            let core = CoreProcess::start_binary(binary, kind, Some(outbound), None)
+            let core = CoreProcess::start_binary(kind, Some(outbound), None)
                 .await
                 .unwrap();
             let directory = core.directory.clone();

@@ -13,7 +13,7 @@ import { convertText } from "../src/modules/conversion/api.ts";
 import { assessNodeTestReadiness } from "../src/modules/testing/api.ts";
 
 const uuid = "11111111-1111-1111-1111-111111111111";
-const xray = fileURLToPath(new URL("../src-tauri/resources/xray.exe", import.meta.url));
+const xray = fileURLToPath(new URL("../core-build/xray.exe", import.meta.url));
 const hasXray = process.platform === "win32" && existsSync(xray);
 const node = input => {
   const result = convertText(input, "dual-core-test");

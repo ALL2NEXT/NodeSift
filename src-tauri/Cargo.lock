@@ -33,6 +33,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-dialog",
+ "tempfile",
  "tokio",
  "tokio-rustls",
  "url",
