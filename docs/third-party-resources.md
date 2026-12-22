@@ -4,7 +4,9 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 | 文件 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `sing-box.exe` | 57,745,408 | `4b470a735c8477263f5ebd34d9fb8a74189b28f23b9f3c682940e26df19012ec` |
+| `sing-box.exe` | 73,135,104 | `99c256fba3f2b24f1edb145fb49cb714b69b15ff50a1702aca6452b9d5f62fa2` |
+| `libcronet.dll` | 9,959,936 | `bcd93db9249e26738c7bbad5ea0f14d0889e4a74d5b1a47bd84f2a524981f6ff` |
+| `SING-BOX-LICENSE.txt` | 808 | `bb3805862b583aee73ad6f7805ec634747a37257a637a3069857843f05ea589c` |
 | `xray.exe` | 31,348,224 | `dcb96351c4b777b11faf459f93f6e070501f0d3d3515cfe790333fe0172932b7` |
 | `geoip.dat` | 16,570,425 | `a6271d3c96361d96156e6d3f7cf1550ef21b00d2f951deb772f464db91e89ac5` |
 | `geoip.dat.sha256sum` | 76 | `f441d2313347ffaf8a5638e41a1a94211ab26a9a336ff61df9caa6bf0d5e19c2` |
@@ -14,9 +16,7 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 ## sing-box
 
-随包程序的 `version` 返回 `unknown`。内嵌 Go 构建信息为 Go 1.26.2、`windows/amd64`、`CGO_ENABLED=0`、`-trimpath`、`with_quic,with_wireguard,with_utls`，模块路径为 `github.com/sagernet/sing-box/cmd/sing-box`，VCS 提交为 `ae78a7bcb0b8f1520756852adb4be58c9eb9438f`。Chimera 的 `core/sing-box` Git 子模块锁定 `a713aee3058f97f3facc98e85244a3e73c82dca1`，本机该提交标记为 `v1.14.6`。随包程序的提交在本机子模块对象中缺失，查询上游对应提交页返回 404。二进制的确切来源和完整重建命令仍缺少可核验记录。
-
-Chimera 子模块的 `LICENSE` 为 GPL v3 或后续版本。all2uri 的资源目录和打包清单缺少该内核的独立许可证副本。上游项目和许可文本见 [SagerNet sing-box](https://github.com/SagerNet/sing-box)。
+使用 [SagerNet 官方 v1.15.0-beta.4](https://github.com/SagerNet/sing-box/releases/tag/v1.15.0-beta.4) 的 [Windows amd64 压缩包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。使用原包中的可执行文件、Naive 所需的 libcronet.dll 和 LICENSE（改名为 SING-BOX-LICENSE.txt）。[对应源码](https://github.com/SagerNet/sing-box/tree/cabe4b2386ce26fac20e9309bc1e59d45e84170d) 使用 Go 1.27.5 构建。
 
 ## Xray
 

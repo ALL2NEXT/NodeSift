@@ -31,6 +31,8 @@
       "resources/GEOIP-NOTICE.txt",
       "resources/GEOIP-LICENSE.txt",
       "resources/sing-box.exe",
+      "resources/libcronet.dll",
+      "resources/SING-BOX-LICENSE.txt",
       "resources/xray.exe",
       "resources/XRAY-LICENSE.txt"
     ],

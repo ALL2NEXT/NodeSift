@@ -1,3 +1,4 @@
+import { sha256 } from "@noble/hashes/sha2.js";
 import type { NodeMap, ProxyNode } from "../../shared/model/proxy-node.ts";
 
 type JsonObject = Record<string, unknown>;
@@ -234,21 +235,6 @@ function buildOutbound(node: ProxyNode, settings: NodeMap): JsonObject {
         ...(pluginOptions ? { plugin_opts: pluginOptions } : {}),
       };
     }
-    case "vless": {
-      const uuid = requiredString(settings, ["uuid"], "VLESS UUID");
-      const flow = stringValue(settings, "flow");
-      const packetEncoding = stringValue(settings, "packet-encoding", "packet_encoding");
-      return {
-        ...base,
-        type: "vless",
-        tag: "proxy",
-        uuid,
-        ...(flow ? { flow } : {}),
-        ...(packetEncoding ? { packet_encoding: packetEncoding } : {}),
-        ...(tls ? { tls } : {}),
-        ...(transport ? { transport } : {}),
-      };
-    }
     case "vmess": {
       const uuid = requiredString(settings, ["uuid"], "VMess UUID");
       const alterId = numberValue(settings, "alterId", "alter_id") ?? 0;
@@ -332,20 +318,58 @@ function buildOutbound(node: ProxyNode, settings: NodeMap): JsonObject {
       };
     }
     case "naive":
-      throw new Error("sing-box ??????? Naive");
+      return {
+        ...base, type: "naive", tag: "proxy", tls: buildTls(settings, true),
+        username: stringValue(settings, "username"), password: stringValue(settings, "password"),
+      };
     case "wireguard":
       throw new Error("wireguard is an endpoint");
-    case "masque":
-      throw new Error("sing-box 当前不支持 MASQUE 节点测试");
+
     default:
       throw new Error("sing-box 不支持该协议");
   }
+}
+
+function warpEndpoint(node: ProxyNode, settings: NodeMap): JsonObject {
+  if ((stringValue(settings, "profile") ?? "cloudflare").toLowerCase() !== "cloudflare") {
+    throw new Error("sing-box 仅支持 Cloudflare WARP MASQUE");
+  }
+  for (const key of ["uri", "mtu", "idle_timeout", "idle-timeout", "keep_alive_period", "keep-alive-period", "network_list", "network-list"]) {
+    if (settings[key] != null && settings[key] !== "") throw new Error(`sing-box MASQUE 不支持参数：${key}`);
+  }
+  if (!["auto", "2", "h2"].includes(stringValue(settings, "vhttp") ?? "auto")) throw new Error("WARP 仅支持 HTTP/2");
+  const address = [...listValue(settings.ip), ...listValue(settings.ipv6)]
+    .map(ip => ip.includes("/") ? ip : ip + (ip.includes(":") ? "/128" : "/32"));
+  if (!address.length) throw new Error("MASQUE 缺少客户端 IP");
+  const decode = (value: string) => {
+    try {
+      return atob(value.replace(/-/g, "+").replace(/_/g, "/"));
+    } catch {
+      throw new Error("MASQUE 密钥不是有效的 Base64");
+    }
+  };
+  const key = decode(requiredString(settings, ["private-key", "private_key", "privateKey"], "MASQUE 私钥"));
+  const peer = decode(requiredString(settings, ["public-key", "public_key", "publicKey"], "MASQUE 公钥"));
+  const pin = sha256(Uint8Array.from(peer, c => c.charCodeAt(0)));
+  const host = stringValue(settings, "host") ?? "cloudflareaccess.com";
+  return {
+    type: "masque-client", tag: "proxy", server: node.server, server_port: node.port,
+    address, on_demand: true, version: 2, http2_connect_mode: "plain", capsule_include_context_id: false,
+    path: stringValue(settings, "path") ?? "/",
+    headers: { Host: host.includes(":") ? host : host + ":443", "Cf-Connect-Proto": "cf-connect-ip", "Pq-Enabled": "false" },
+    tls: {
+      enabled: true, server_name: stringValue(settings, "servername", "sni") ?? "www.cloudflare.com",
+      alpn: ["h2"], certificate_public_key_sha256: [btoa(String.fromCharCode(...pin))],
+      client_key: `-----BEGIN PRIVATE KEY-----\n${btoa(key)}\n-----END PRIVATE KEY-----`,
+    },
+  };
 }
 
 /** Builds the minimal sing-box profile used by the desktop node tester. */
 export function buildSingBoxTestProfile(node: ProxyNode): SingBoxTestProfileResult {
   const settings: NodeMap = { ...node.extensions, ...node.settings };
   try {
+    if (node.protocol === "masque") return { profile: { endpoint: warpEndpoint(node, settings) } };
     if (node.protocol === "wireguard") {
       return { profile: { endpoint: buildWireGuardEndpoint(node, settings) } };
     }

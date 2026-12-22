@@ -38,21 +38,21 @@ npm run test:ui
 | SOCKS4 | `socks4://` | 支持 |
 | SOCKS4a | `socks4a://` | 支持 |
 | Shadowsocks | `ss://` | 支持 |
-| VMess | `vmess://` | 支持（含 Xray XHTTP） |
+| VMess | `vmess://` | 支持（不含 XHTTP） |
 | VLESS | `vless://` | 支持（含 Xray XHTTP 和 VLESS 加密） |
-| Trojan | `trojan://` | 支持（含 Xray XHTTP） |
+| Trojan | `trojan://` | 支持（不含 XHTTP） |
 | Hysteria 2 | `hysteria2://`（接受 `hy2://` 输入） | 支持 |
 | TUIC | `tuic://` | 支持 |
 | AnyTLS | `anytls://` | 支持 |
-| NaiveProxy | `naive+https://` | 不支持 |
+| NaiveProxy | `naive+https://` | 支持（sing-box Cronet） |
 | WireGuard | `wireguard://` | 支持（sing-box endpoint） |
-| MASQUE | `masque://` | 支持 Cloudflare WARP 配置（Xray） |
+| MASQUE | `masque://` | 支持 Cloudflare WARP 配置（sing-box HTTP/2） |
 
 HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI。Xray JSON 的 `shadowsocks` 映射为 `ss`；Xray Hysteria 仅识别 version 2。列表以解析器成功创建 `ProxyNode` 为边界：SSR、Snell、Hysteria 1、Juicity、Mieru、ShadowTLS 等未接入协议，以及无法识别的 URI scheme，不会创建节点行，会在解析诊断中报告或跳过。
 
 上表中的 URI 转换支持与节点测试支持是两项能力。TCPing 需要有效服务器地址和端口，入口检测需要有效服务器地址；204 URL、带宽、出口检测和解锁测试需要可用的代理核心配置。不满足某项条件的节点会标记为“不具备条件”，不会计入网络测试失败。NaiveProxy 目前只能转换 URI。
 
-代理测试默认使用 sing-box；XHTTP、VLESS 非 `none` 加密、启用 REALITY X25519MLKEM768 的节点以及 Cloudflare WARP MASQUE 自动使用 Xray。Xray 对 REALITY 的混合密钥协商由 TLS 指纹决定；它不能在 XHTTP 等必须使用 Xray 的节点上单独关闭该功能。非 Cloudflare MASQUE、AmneziaWG、部分 TLS 扩展，以及无法忠实映射到目标核心的参数会显示为不具备测试条件。Xray 不再支持直接跳过 TLS 证书验证，相关节点需提供证书指纹或验证名称。
+代理测试按协议固定选核。VLESS 使用 Xray，其他协议使用 sing-box，不自动回退。VMess 和 Trojan 的 XHTTP、非 Cloudflare MASQUE、AmneziaWG 以及无法映射的 TLS 扩展会显示为不具备测试条件。Xray 不能单独关闭 REALITY 混合密钥协商，也不支持直接跳过 TLS 证书验证。
 
 ### 测试、地区与维护
 

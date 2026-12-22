@@ -18,7 +18,7 @@ function object(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-/** 参考 Android 的默认选核规则：普通节点使用 sing-box，特殊功能使用 Xray。 */
+/** 参考 Android 的默认选核规则：仅 VLESS 使用 Xray，其他协议使用 sing-box。 */
 export function buildNodeProxyTestProfile(node: ProxyNode): { profile?: NodeProxyTestProfile; error?: string } {
   const settings = { ...node.extensions, ...node.settings };
   const reality = object(settings["reality-opts"] ?? settings.reality_opts);
@@ -32,15 +32,7 @@ export function buildNodeProxyTestProfile(node: ProxyNode): { profile?: NodeProx
       return { error: `当前核心不支持此 WireGuard 扩展${unsupported ? `：${unsupported}` : ""}` };
     }
   }
-  const network = String(settings.network ?? settings.transport ?? "").toLowerCase();
-  const encryption = String(settings.encryption ?? "").trim().toLowerCase();
-  const mlkem = reality["support-x25519mlkem768"] ?? reality.support_x25519mlkem768;
-  const mlkemEnabled = mlkem === true || mlkem === 1 || (typeof mlkem === "string" && ["true", "1"].includes(mlkem.toLowerCase()));
-  const requiresXray = node.protocol === "masque" || (
-    ["vless", "vmess", "trojan"].includes(node.protocol)
-    && (["xhttp", "splithttp", "split-http"].includes(network) || (encryption !== "" && encryption !== "none") || mlkemEnabled)
-  );
-  if (requiresXray) {
+  if (node.protocol === "vless") {
     const result = buildXrayTestOutbound(node);
     return result.outbound ? { profile: { core: "xray", outbound: result.outbound } } : { error: result.error };
   }

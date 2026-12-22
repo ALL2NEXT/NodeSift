@@ -159,7 +159,7 @@ function streamSettings(node: ProxyNode, settings: JsonObject): JsonObject {
   const reality = settings["reality-opts"] !== undefined || settings.reality_opts !== undefined
     || text(settings, "security")?.toLowerCase() === "reality";
   const tls = reality || settings.tls === true || ["tls", "reality"].includes(String(settings.tls).toLowerCase())
-    || text(settings, "security")?.toLowerCase() === "tls" || node.protocol === "trojan";
+    || text(settings, "security")?.toLowerCase() === "tls";
   if (tls) {
     stream.security = reality ? "reality" : "tls";
     stream[reality ? "realitySettings" : "tlsSettings"] = buildTls(settings, node.server, reality);
@@ -167,59 +167,22 @@ function streamSettings(node: ProxyNode, settings: JsonObject): JsonObject {
   return stream;
 }
 
-function masqueOutbound(node: ProxyNode, settings: JsonObject): JsonObject {
-  const profile = text(settings, "profile")?.toLowerCase() ?? "cloudflare";
-  if (profile !== "cloudflare") throw new Error("Xray 目前只支持 Cloudflare WARP MASQUE 配置");
-  for (const key of ["uri", "mtu", "idle_timeout", "idle-timeout", "keep_alive_period", "keep-alive-period", "network_list", "network-list"]) {
-    if (settings[key] !== undefined && settings[key] !== "") throw new Error(`Xray MASQUE 暂不支持参数：${key}`);
-  }
-  const version = text(settings, "vhttp");
-  if (version && version.toLowerCase() !== "auto") throw new Error("Xray MASQUE 暂不支持指定 HTTP 版本");
-  const privateKey = required(settings, "MASQUE 私钥", "private-key", "private_key", "privateKey");
-  const publicKey = required(settings, "MASQUE 服务端公钥", "public-key", "public_key", "publicKey");
-  const address = [...list(settings.ip), ...list(settings.ipv6)];
-  if (!address.length) throw new Error("MASQUE 至少需要一个客户端 IP");
-  const remoteDNS = list(settings.remoteDNS ?? settings.remote_dns);
-  const host = text(settings, "host");
-  const path = text(settings, "path");
-  return {
-    protocol: "masque", tag: "proxy",
-    settings: { address: node.server, port: node.port, ...(remoteDNS.length ? { remoteDNS } : {}) },
-    streamSettings: {
-      network: "masque", security: "tls",
-      tlsSettings: buildTls(settings, "www.cloudflare.com", false),
-      masqueSettings: { ...(host ? { host } : {}), ...(path ? { path } : {}), warp: { privateKey, publicKey, address } },
-    },
-  };
-}
-
-/** 为 sing-box 无法测试的功能生成 Xray 出站配置。 */
 export function buildXrayTestOutbound(node: ProxyNode): { outbound?: JsonObject; error?: string } {
-  const settings: JsonObject = { ...node.extensions, ...node.settings };
+  if (node.protocol !== "vless") return { error: "Xray 仅用于 VLESS" };
+  const settings = { ...node.extensions, ...node.settings };
   try {
-    if (node.protocol === "masque") return { outbound: masqueOutbound(node, settings) };
-    const address = node.server;
-    const port = node.port;
-    let outbound: JsonObject;
-    if (node.protocol === "vless" || node.protocol === "vmess") {
-      const id = required(settings, `${node.protocol.toUpperCase()} UUID`, "uuid");
-      const encryption = text(settings, "encryption");
-      if (node.protocol === "vmess" && encryption && encryption.toLowerCase() !== "none") throw new Error("VMess 不支持 VLESS encryption 参数");
-      const user = node.protocol === "vless"
-        ? { id, encryption: encryption ?? "none", ...(text(settings, "flow") ? { flow: text(settings, "flow") } : {}) }
-        : { id, alterId: Number(settings.alterId ?? settings.alter_id ?? 0), security: text(settings, "cipher") ?? "auto" };
-      outbound = { protocol: node.protocol, tag: "proxy", settings: { vnext: [{ address, port, users: [user] }] } };
-    } else if (node.protocol === "trojan") {
-      const encryption = text(settings, "encryption");
-      if (encryption && encryption.toLowerCase() !== "none") throw new Error("Trojan 不支持 VLESS encryption 参数");
-      const password = required(settings, "Trojan 密码", "password");
-      outbound = { protocol: "trojan", tag: "proxy", settings: { servers: [{ address, port, password }] } };
-    } else {
-      throw new Error(`Xray 测试暂不支持 ${node.protocol} 协议`);
-    }
-    outbound.streamSettings = streamSettings(node, settings);
-    outbound.mux = { enabled: false };
-    return { outbound };
+    const flow = text(settings, "flow");
+    const user = {
+      id: required(settings, "VLESS UUID", "uuid"),
+      encryption: text(settings, "encryption") ?? "none",
+      ...(flow ? { flow } : {}),
+    };
+    return { outbound: {
+      protocol: "vless", tag: "proxy",
+      settings: { vnext: [{ address: node.server, port: node.port, users: [user] }] },
+      streamSettings: streamSettings(node, settings),
+      mux: { enabled: false },
+    } };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

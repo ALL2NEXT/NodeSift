@@ -39,9 +39,11 @@ async function checkXray(outbound) {
   }
 }
 
-test("ordinary nodes use sing-box and XHTTP / VLESS encryption use Xray", () => {
+test("only VLESS uses Xray", () => {
   const ordinary = profile(`vless://${uuid}@edge.example:443?security=tls`);
-  assert.equal(ordinary.profile.core, "sing-box");
+  assert.equal(ordinary.profile.core, "xray");
+  assert.equal(profile("trojan://secret@edge.example:443").profile.core, "sing-box");
+  assert.equal(profile("naive+https://user:pass@edge.example:443").profile.core, "sing-box");
   const xhttp = profile(`vless://${uuid}@edge.example:443?type=xhttp&security=tls&path=%2Fx&host=cdn.example&mode=packet-up&extra=%7B%22scMaxEachPostBytes%22%3A1000000%7D`);
   assert.equal(xhttp.profile.core, "xray");
   assert.deepEqual(xhttp.profile.outbound.streamSettings.xhttpSettings, {
@@ -53,14 +55,14 @@ test("ordinary nodes use sing-box and XHTTP / VLESS encryption use Xray", () => 
   const hybrid = profile(`vless://${uuid}@edge.example:443?security=reality&pbk=public&support-x25519mlkem768=true`);
   assert.equal(hybrid.profile.core, "xray");
   const reality = profile(JSON.stringify({ proxies: [{ type: "vless", server: "edge.example", port: 443, uuid, "reality-opts": { "public-key": "public" } }] }));
-  assert.equal(reality.profile.core, "sing-box");
-  assert.deepEqual(reality.profile.outbound.tls.utls, { enabled: true, fingerprint: "chrome" });
-  assert.equal(reality.profile.outbound.tls.reality.public_key, "public");
+  assert.equal(reality.profile.core, "xray");
+  assert.equal(reality.profile.outbound.streamSettings.realitySettings.fingerprint, "chrome");
+  assert.equal(reality.profile.outbound.streamSettings.realitySettings.publicKey, "public");
   const websocket = profile(`vless://${uuid}@edge.example:443?type=ws&path=%2Fsocket&ed=2048&eh=Sec-WebSocket-Protocol&encryption=mlkem768x25519plus.native.1rtt.test`);
   assert.equal(websocket.profile.outbound.streamSettings.wsSettings.path, "/socket?ed=2048");
 });
 
-test("XHTTP aliases and VMess native JSON retain their transport options", () => {
+test("VLESS retains XHTTP options and VMess XHTTP cannot fall back to Xray", () => {
   const alias = profile(`vless://${uuid}@edge.example:443?type=splithttp&path=%2Fa&mode=stream-up`);
   assert.equal(alias.profile.outbound.streamSettings.xhttpSettings.path, "/a");
   assert.equal(alias.profile.outbound.streamSettings.xhttpSettings.mode, "stream-up");
@@ -68,9 +70,7 @@ test("XHTTP aliases and VMess native JSON retain their transport options", () =>
     add: "edge.example", port: "443", id: uuid, net: "xhttp", tls: "none", path: "/legacy",
     xhttpOptions: { path: "/correct", mode: "stream-one", extra: { noSSEHeader: true } },
   }));
-  assert.equal(vmess.profile.core, "xray");
-  assert.deepEqual(vmess.profile.outbound.streamSettings.xhttpSettings, { path: "/correct", mode: "stream-one", noSSEHeader: true });
-  assert.equal(vmess.profile.outbound.streamSettings.security, undefined);
+  assert.match(vmess.reason, /sing-box.*xhttp/i);
   const native = profile(JSON.stringify({ outbounds: [{
     type: "vless", server: "edge.example", server_port: 443, uuid,
     transport: { type: "xhttp", path: "/native", mode: "stream-up" },
@@ -104,7 +104,7 @@ test("unsupported special features are unavailable instead of silently dropped",
   }
 });
 
-test("bundled Xray accepts VLESS, VMess, Trojan XHTTP, encrypted VLESS, and WARP MASQUE configs", { skip: !hasXray }, async () => {
+test("bundled cores validate VLESS and WARP with fixed routing", { skip: !hasXray }, async () => {
   const realityKey = Buffer.alloc(32, 5).toString("base64url");
   const reality = profile(`vless://${uuid}@edge.example:443?type=xhttp&security=reality&sni=example.com&pbk=${realityKey}&sid=abcd&path=%2Fx&support-x25519mlkem768=true`);
   await checkXray(reality.profile.outbound);
@@ -113,16 +113,25 @@ test("bundled Xray accepts VLESS, VMess, Trojan XHTTP, encrypted VLESS, and WARP
   await checkXray(encrypted.profile.outbound);
   const vmessPayload = Buffer.from(JSON.stringify({ add: "edge.example", port: 443, id: uuid, net: "xhttp", path: "/vmess", tls: "none" })).toString("base64");
   const vmess = profile(`vmess://${vmessPayload}`);
-  await checkXray(vmess.profile.outbound);
+  assert.match(vmess.reason, /sing-box.*xhttp/i);
   const trojan = profile("trojan://password@edge.example:443?type=xhttp&path=%2Ftrojan&security=tls");
-  await checkXray(trojan.profile.outbound);
+  assert.match(trojan.reason, /sing-box.*xhttp/i);
   const keys = generateKeyPairSync("ec", {
     namedCurve: "prime256v1", privateKeyEncoding: { type: "pkcs8", format: "der" },
     publicKeyEncoding: { type: "spki", format: "der" },
   });
   const masque = profile(`masque://${encodeURIComponent(keys.privateKey.toString("base64"))}@edge.example:443?profile=cloudflare&public_key=${encodeURIComponent(keys.publicKey.toString("base64"))}&ip=10.0.0.2`);
-  assert.equal(masque.profile.core, "xray");
-  await checkXray(masque.profile.outbound);
+  assert.equal(masque.profile.core, "sing-box");
+  assert.equal(masque.profile.endpoint.type, "masque-client");
+  const binary = path.join(path.dirname(xray), "sing-box.exe");
+  assert.deepEqual(masque.profile.endpoint.address, ["10.0.0.2/32"]);
+  assert.match(masque.profile.endpoint.tls.client_key, /BEGIN PRIVATE KEY/);
+  // Rust adds the matching WARP certificate before running sing-box.
+  const config = { outbounds: [
+    profile("naive+https://user:pass@edge.example:443").profile.outbound,
+  ] };
+  const check = spawnSync(binary, ["check", "-c", "stdin"], { input: JSON.stringify(config), encoding: "utf8", timeout: 10000 });
+  assert.equal(check.status, 0, check.stdout + check.stderr);
 });
 
 async function freePort() {
