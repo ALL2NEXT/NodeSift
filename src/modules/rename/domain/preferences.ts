@@ -1,16 +1,13 @@
 import type { RenameSettings } from "./model.ts";
 
-export const RENAME_SETTINGS_SCHEMA_VERSION = 4;
+export const RENAME_SETTINGS_SCHEMA_VERSION = 5;
 
 export const DEFAULT_RENAME_SETTINGS: RenameSettings = {
   simplifyDirectNodes: false,
-  entry: { type: true, tcping: true },
+  entry: { type: true },
   exit: { type: true, unlockSummary: false },
   route: {
     protocol: true,
-    url204: true,
-    averageSpeed: true,
-    peakSpeed: false,
     number: false,
   },
 };
@@ -33,7 +30,6 @@ function normalizeVersioned(value: RecordValue): RenameSettings {
     simplifyDirectNodes: readBoolean(value, "simplifyDirectNodes", DEFAULT_RENAME_SETTINGS.simplifyDirectNodes),
     entry: {
       type: readBoolean(entry, "type", DEFAULT_RENAME_SETTINGS.entry.type),
-      tcping: readBoolean(entry, "tcping", DEFAULT_RENAME_SETTINGS.entry.tcping),
     },
     exit: {
       type: readBoolean(exit, "type", DEFAULT_RENAME_SETTINGS.exit.type),
@@ -41,9 +37,6 @@ function normalizeVersioned(value: RecordValue): RenameSettings {
     },
     route: {
       protocol: readBoolean(route, "protocol", DEFAULT_RENAME_SETTINGS.route.protocol),
-      url204: readBoolean(route, "url204", DEFAULT_RENAME_SETTINGS.route.url204),
-      averageSpeed: readBoolean(route, "averageSpeed", DEFAULT_RENAME_SETTINGS.route.averageSpeed),
-      peakSpeed: readBoolean(route, "peakSpeed", DEFAULT_RENAME_SETTINGS.route.peakSpeed),
       number: readBoolean(route, "number", DEFAULT_RENAME_SETTINGS.route.number),
     },
   };
@@ -59,7 +52,6 @@ function normalizeLegacyRenameSettings(old: RecordValue, legacyLinkType: unknown
     simplifyDirectNodes: DEFAULT_RENAME_SETTINGS.simplifyDirectNodes,
     entry: {
       type: readBoolean(old, "entry", linkType),
-      tcping: readBoolean(old, "tcping", DEFAULT_RENAME_SETTINGS.entry.tcping),
     },
     exit: {
       type: readBoolean(old, "exit", linkType),
@@ -67,9 +59,6 @@ function normalizeLegacyRenameSettings(old: RecordValue, legacyLinkType: unknown
     },
     route: {
       protocol: DEFAULT_RENAME_SETTINGS.route.protocol,
-      url204: readBoolean(old, "url204", DEFAULT_RENAME_SETTINGS.route.url204),
-      averageSpeed: readBoolean(old, "averageSpeed", DEFAULT_RENAME_SETTINGS.route.averageSpeed),
-      peakSpeed: readBoolean(old, "peakSpeed", DEFAULT_RENAME_SETTINGS.route.peakSpeed),
       number: DEFAULT_RENAME_SETTINGS.route.number,
     },
   };
@@ -77,7 +66,7 @@ function normalizeLegacyRenameSettings(old: RecordValue, legacyLinkType: unknown
 
 export function normalizeRenameSettings(value: unknown, legacyLinkType?: unknown): RenameSettings {
   const stored = isRecord(value) ? value : {};
-  if (stored.schemaVersion === 2 || stored.schemaVersion === 3 ||
+  if (stored.schemaVersion === 2 || stored.schemaVersion === 3 || stored.schemaVersion === 4 ||
       stored.schemaVersion === RENAME_SETTINGS_SCHEMA_VERSION) {
     return normalizeVersioned(stored);
   }

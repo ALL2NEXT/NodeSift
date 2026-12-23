@@ -268,10 +268,12 @@ test("resetting results during a test suppresses late writes for a reused row ID
   assert.equal(scheduler.getResult(entry.id, "tcping"), undefined);
 });
 
-test("settings retain legacy keys, values, ordering and independent migration", t => {
+test("settings migrate legacy values and remove obsolete rename tags independently", t => {
   const values = preferencesFor(t, {
     "all2uri.node-test-settings": JSON.stringify({ tcpingTimeoutMs: 1000, bandwidthAutoDeleteThresholdMbps: 3, entryDnsRetries: 2 }),
-    "all2uri.batch-rename-settings": JSON.stringify({ linkType: false, peakSpeed: true }),
+    "all2uri.batch-rename-settings": JSON.stringify({
+      linkType: false, tcping: true, url204: true, averageSpeed: true, peakSpeed: true,
+    }),
     "all2uri.region-lookup-methods": JSON.stringify(["NODE_NAME", "REMOTE_API"]),
     "all2uri.detected-ip-region-methods": JSON.stringify(["LOCAL_GEOIP", "REMOTE_API"]),
     "all2uri.detected-ip-region-concurrency": "5",
@@ -289,7 +291,8 @@ test("settings retain legacy keys, values, ordering and independent migration", 
   assert.equal(rename.entry.type, false);
   assert.equal(rename.exit.type, false);
   assert.equal("region" in rename.exit, false);
-  assert.equal(rename.route.peakSpeed, true);
+  assert.deepEqual(rename.entry, { type: false });
+  assert.deepEqual(rename.route, { protocol: true, number: false });
   assert.equal(JSON.parse(values.get("all2uri.batch-rename-settings")).schemaVersion, RENAME_SETTINGS_SCHEMA_VERSION);
   const tests = loadTestSettings();
   assert.equal(tests.tcpingTimeoutMs, 2000);

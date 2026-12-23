@@ -28,7 +28,7 @@ export function buildRenameName(
     );
     link = `${entrySegment} → ${exitSegment}`;
   }
-  const routeSegment = cleanSegment(buildRouteTags(node, settings.route, testing.getResult, sequence));
+  const routeSegment = cleanSegment(buildRouteTags(node, settings.route, sequence));
   return routeSegment ? `${link} | ${routeSegment}` : link;
 }
 

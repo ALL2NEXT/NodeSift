@@ -13,15 +13,13 @@ const previewRegions: Record<"entry" | "exit", RegionSummary> = {
   exit: { state: "detected", names: ["美国"], codes: ["US"] },
 };
 
-const previewResults: Record<NodeTestKind, NodeTestResponse> = {
+const previewResults: Partial<Record<NodeTestKind, NodeTestResponse>> = {
   entry: {
     success: true,
     entryIps: ["104.16.0.1"],
     cdnTypeDetected: true,
     cdnProvider: "Cloudflare",
   },
-  tcping: { success: true, latencyMs: 30 },
-  loss: { success: true, lossRate: 0, lossAttempts: 10, lossSuccesses: 10 },
   exit: { success: true, exitIp: "203.0.113.10", cdnTypeDetected: true, cdnProvider: "Cloudflare" },
   unlock: {
     success: true,
@@ -32,15 +30,16 @@ const previewResults: Record<NodeTestKind, NodeTestResponse> = {
       detail: "",
     })),
   },
-  url204: { success: true, latencyMs: 150, statusCode: 204 },
-  bandwidth: { success: true, downloadMbps: 25, downloadMaxMbps: 48 },
 };
 
 export function buildRenamePreview(settings: RenameSettings): string {
   return buildRenameName(
     previewNode,
     settings,
-    { getResult: (_id, kind) => ({ state: "done", result: previewResults[kind] }) },
+    { getResult: (_id, kind) => {
+      const result = previewResults[kind];
+      return result ? { state: "done", result } : undefined;
+    } },
     { getNodeRegionSummary: (_id, side) => previewRegions[side] },
     1,
   );

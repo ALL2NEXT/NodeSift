@@ -10,9 +10,9 @@ import { mountRenameController } from "../src/modules/rename/ui/controller.ts";
 
 const disabledTags = {
   simplifyDirectNodes: false,
-  entry: { type: false, tcping: false },
+  entry: { type: false },
   exit: { type: false, unlockSummary: false },
-  route: { protocol: false, url204: false, averageSpeed: false, peakSpeed: false, number: false },
+  route: { protocol: false, number: false },
 };
 
 function rowFrom(uri) {
@@ -59,22 +59,20 @@ test("builds the three route segments from successful, side-specific results", (
   });
   const settings = renameSettings({
     exit: { unlockSummary: true },
-    route: { peakSpeed: true, number: true },
+    route: { number: true },
   });
 
   assert.equal(
     buildRenameName(row, settings, testing, regions, 7),
-    "中国香港 CF 30ms → 美国 CF 解锁 5/8 | VLESS 150ms 均 25.00Mbps 峰 40.00Mbps #7",
+    "中国香港 CF → 美国 CF 解锁 5/8 | VLESS #7",
   );
 });
 
-test("does not invent failure, CDN, region, or peak-speed labels from missing and unfinished results", () => {
+test("does not invent failure, CDN, region, or bandwidth labels from test results", () => {
   const row = rowFrom("trojan://secret@example.test:443#node");
   const results = new Map([
     ["entry", { state: "done", result: { success: true, entryIps: ["203.0.113.1"], cdnTypeDetected: false, cdnProvider: "Cloudflare" } }],
     ["exit", { state: "running" }],
-    ["tcping", { state: "error", error: "timeout" }],
-    ["url204", { state: "unavailable" }],
     ["bandwidth", { state: "done", result: { success: true, downloadMbps: 3.5 } }],
     ["unlock", undefined],
   ]);
@@ -83,12 +81,10 @@ test("does not invent failure, CDN, region, or peak-speed labels from missing an
     exit: { state: "failed", names: [], codes: [] },
   });
   const settings = renameSettings({
-    entry: { type: true, tcping: true },
     exit: { type: true, unlockSummary: true },
-    route: { url204: true, averageSpeed: true, peakSpeed: true },
   });
 
-  assert.equal(buildRenameName(row, settings, testing, regions, 1), "未知入口 → 未知出口 | TROJAN 均 3.50Mbps");
+  assert.equal(buildRenameName(row, settings, testing, regions, 1), "未知入口 → 未知出口 | TROJAN");
 });
 
 test("keeps both regions and the arrow when every optional tag is disabled", () => {
@@ -98,12 +94,6 @@ test("keeps both regions and the arrow when every optional tag is disabled", () 
     exit: { state: "detected", names: ["美国"], codes: ["US"] },
   });
   assert.equal(buildRenameName(row, disabledTags, testing, regions, 1), "中国香港 → 美国");
-
-  const unmeasured = {
-    ...disabledTags,
-    route: { ...disabledTags.route, url204: true, averageSpeed: true, peakSpeed: true },
-  };
-  assert.equal(buildRenameName(row, unmeasured, testing, regions, 1), "中国香港 → 美国");
 });
 
 test("substitutes missing region names on the correct side", () => {
@@ -121,12 +111,6 @@ test("substitutes missing region names on the correct side", () => {
     const { testing, regions } = readers(new Map(), summaries);
     assert.equal(buildRenameName(row, disabledTags, testing, regions, 1), expected);
   }
-
-  const { testing, regions } = readers(new Map([[
-    "tcping", { state: "done", result: { success: true, latencyMs: 30 } },
-  ]]));
-  const entryOnly = { ...disabledTags, entry: { ...disabledTags.entry, tcping: true } };
-  assert.equal(buildRenameName(row, entryOnly, testing, regions, 1), "未知入口 30ms → 未知出口");
 });
 
 test("the direct naming option keeps the matched-IP simplification and enabled labels without IP tags", () => {
@@ -134,7 +118,6 @@ test("the direct naming option keeps the matched-IP simplification and enabled l
   const results = new Map([
     ["entry", { state: "done", result: { success: true, entryIps: ["2001:db8::1", "2001:db8::2"] } }],
     ["exit", { state: "done", result: { success: true, exitIp: "2001:db8::2", cdnTypeDetected: true } }],
-    ["tcping", { state: "done", result: { success: true, latencyMs: 30 } }],
     ["unlock", { state: "done", result: { success: true, unlock: [{ state: "unlocked" }] } }],
   ]);
   const { testing, regions } = readers(results, {
@@ -151,7 +134,7 @@ test("the direct naming option keeps the matched-IP simplification and enabled l
   );
   assert.equal(
     buildRenameName(row, { ...settings, simplifyDirectNodes: false }, testing, regions, 1),
-    "中国香港 30ms → 美国 解锁 1/1 | TROJAN",
+    "中国香港 → 美国 解锁 1/1 | TROJAN",
   );
   assert.equal(
     buildRenameName(row, { ...disabledTags, simplifyDirectNodes: true }, testing, regions, 1),
@@ -178,16 +161,16 @@ test("direct naming requires nonempty matching IPs from successful entry and exi
   }
 });
 
-test("migrates old preferences and drops removed IP and original-name options", () => {
+test("migrates old preferences and drops removed IP, latency, speed and original-name options", () => {
   const migrated = normalizeRenameSettings({
     region: false, linkType: false, tcping: false, url204: false,
     averageSpeed: false, peakSpeed: true, unlockSummary: true, keepOriginalName: false,
   });
   assert.deepEqual(migrated, {
     simplifyDirectNodes: false,
-    entry: { type: false, tcping: false },
+    entry: { type: false },
     exit: { type: false, unlockSummary: true },
-    route: { protocol: true, url204: false, averageSpeed: false, peakSpeed: true, number: false },
+    route: { protocol: true, number: false },
   });
   const priorSchema = normalizeRenameSettings({
     schemaVersion: 3,
@@ -196,6 +179,19 @@ test("migrates old preferences and drops removed IP and original-name options", 
     route: { originalName: true },
   });
   assert.deepEqual(priorSchema, renameSettings());
+  const previousCurrentSchema = normalizeRenameSettings({
+    schemaVersion: 4,
+    simplifyDirectNodes: true,
+    entry: { type: false, tcping: true },
+    exit: { type: false, unlockSummary: true },
+    route: { protocol: false, url204: true, averageSpeed: true, peakSpeed: true, number: true },
+  });
+  assert.deepEqual(previousCurrentSchema, {
+    simplifyDirectNodes: true,
+    entry: { type: false },
+    exit: { type: false, unlockSummary: true },
+    route: { protocol: false, number: true },
+  });
   assert.deepEqual(normalizeRenameSettings(null), DEFAULT_RENAME_SETTINGS);
 });
 
@@ -210,16 +206,19 @@ function stubPreferences(t, values) {
     : delete globalThis.localStorage);
 }
 
-test("loads old settings once and persists the migrated schema", t => {
+test("loads old settings once and persists the migrated schema without latency or speed tags", t => {
   const key = "all2uri.batch-rename-settings";
-  const values = new Map([[key, JSON.stringify({ linkType: false, peakSpeed: true })]]);
+  const values = new Map([[key, JSON.stringify({ linkType: false, tcping: false, url204: false, averageSpeed: true, peakSpeed: true })]]);
   stubPreferences(t, values);
 
   const settings = loadRenameSettings();
   assert.equal(settings.entry.type, false);
   assert.equal(settings.exit.type, false);
-  assert.equal(settings.route.peakSpeed, true);
-  assert.equal(JSON.parse(values.get(key)).schemaVersion, 4);
+  assert.equal("tcping" in settings.entry, false);
+  assert.equal("url204" in settings.route, false);
+  assert.equal("averageSpeed" in settings.route, false);
+  assert.equal("peakSpeed" in settings.route, false);
+  assert.equal(JSON.parse(values.get(key)).schemaVersion, 5);
 
   const enabled = { ...settings, simplifyDirectNodes: true };
   saveRenameSettings(enabled);
@@ -233,33 +232,32 @@ test("migrates the historical linkType stored with node test preferences", t => 
   const settings = loadRenameSettings();
   assert.equal(settings.entry.type, false);
   assert.equal(settings.exit.type, false);
-  assert.equal(JSON.parse(values.get("all2uri.batch-rename-settings")).schemaVersion, 4);
+  assert.equal(JSON.parse(values.get("all2uri.batch-rename-settings")).schemaVersion, 5);
 });
 
-test("rewrites schema 2 settings without removed IP and original-name fields", t => {
+test("rewrites schema 2 settings without removed IP, latency, speed and original-name fields", t => {
   const key = "all2uri.batch-rename-settings";
   const optionalTags = renameSettings({
-    entry: { type: false, tcping: false },
+    entry: { type: false },
     exit: { type: false, unlockSummary: true },
-    route: { protocol: false, url204: false, averageSpeed: false, peakSpeed: true, number: true },
+    route: { protocol: false, number: true },
   });
   const values = new Map([[key, JSON.stringify({
     schemaVersion: 2,
-    entry: { ...optionalTags.entry, ip: true, region: false },
+    entry: { ...optionalTags.entry, ip: true, region: false, tcping: true },
     exit: { ...optionalTags.exit, ip: true, region: true },
-    route: { ...optionalTags.route, originalName: true },
+    route: { ...optionalTags.route, originalName: true, url204: true, averageSpeed: true, peakSpeed: true },
   })]]);
   stubPreferences(t, values);
 
   assert.deepEqual(loadRenameSettings(), optionalTags);
-  assert.deepEqual(JSON.parse(values.get(key)), { schemaVersion: 4, ...optionalTags });
+  assert.deepEqual(JSON.parse(values.get(key)), { schemaVersion: 5, ...optionalTags });
   assert.deepEqual(loadRenameSettings(), optionalTags);
 });
 
 test("the fixed preview updates without nodes and the toolbar encodes the provided output nodes", () => {
   const inputs = Object.fromEntries([
-    "entryType", "entryTcping", "exitType", "exitUnlock",
-    "routeProtocol", "route204", "routeAverageSpeed", "routePeakSpeed", "routeNumber",
+    "entryType", "exitType", "exitUnlock", "routeProtocol", "routeNumber",
   ].map(field => [field, new EventTarget()]));
   const preview = { textContent: "" };
   const button = new EventTarget();
@@ -302,7 +300,7 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
   }
 
   toggleTags(true);
-  const fullPreview = "中国香港 CF 30ms → 美国 CF 解锁 5/8 | VLESS 150ms 均 25.00Mbps 峰 48.00Mbps #1";
+  const fullPreview = "中国香港 CF → 美国 CF 解锁 5/8 | VLESS #1";
   assert.equal(preview.textContent, fullPreview);
 
   nodes.replace([

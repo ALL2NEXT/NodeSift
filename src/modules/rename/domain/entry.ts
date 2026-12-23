@@ -5,17 +5,13 @@ import { successfulTestResult } from "./test-result.ts";
 export function buildEntryTags(
   id: string,
   settings: EntryRenameSettings,
-  getResult: (id: string, kind: "entry" | "tcping") => NodeTestResultState | undefined,
+  getResult: (id: string, kind: "entry") => NodeTestResultState | undefined,
 ): string[] {
   const tags: string[] = [];
 
   const link = successfulTestResult(getResult(id, "entry"));
   if (settings.type && link?.cdnTypeDetected === true) {
     if (link.cdnProvider === "Cloudflare") tags.push("CF");
-  }
-  const tcping = successfulTestResult(getResult(id, "tcping"));
-  if (settings.tcping && typeof tcping?.latencyMs === "number" && Number.isFinite(tcping.latencyMs)) {
-    tags.push(`${tcping.latencyMs}ms`);
   }
   return tags;
 }

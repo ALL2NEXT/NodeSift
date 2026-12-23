@@ -4,7 +4,6 @@ export type RenameNode = Pick<NodeRow, "id" | "protocol">;
 
 export interface EntryRenameSettings {
   type: boolean;
-  tcping: boolean;
 }
 
 export interface ExitRenameSettings {
@@ -14,9 +13,6 @@ export interface ExitRenameSettings {
 
 export interface RouteRenameSettings {
   protocol: boolean;
-  url204: boolean;
-  averageSpeed: boolean;
-  peakSpeed: boolean;
   number: boolean;
 }
 
