@@ -4,7 +4,6 @@ interface NumberPresentation {
   unit: string;
   scale?: number;
   inputStep?: number;
-  presets?: readonly number[];
 }
 
 export const secondsFromMilliseconds = { unit: "秒", scale: 1_000, inputStep: 1 };
@@ -50,37 +49,14 @@ export function mountNumberSetting(
   let committed = normalizeIntegerSetting(initial, rule);
   let previewValue = committed;
 
-  function describe(value: number) {
-    return `${value / scale} ${presentation.unit}`;
-  }
-
   function refreshEstimate() {
     if (!estimate || !describeEstimate) return;
     const text = describeEstimate(previewValue);
     if (estimate.textContent !== text) estimate.textContent = text;
   }
 
-  const presetButtons = (presentation.presets ?? []).map((value) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "settings-button settings-preset-button";
-    button.addEventListener("click", () => commit(value));
-    return { button, value };
-  });
-  if (presetButtons.length) {
-    const presets = document.createElement("div");
-    presets.className = "settings-presets";
-    presets.setAttribute("role", "group");
-    presets.setAttribute("aria-label", `${label.textContent}快捷预设`);
-    const caption = document.createElement("span");
-    caption.textContent = "预设";
-    presets.append(caption, ...presetButtons.map(({ button }) => button));
-    control.append(presets);
-  }
-
   function showValue(value: number, fromNumber = false) {
     if (!fromNumber) numeric.value = String(value / scale);
-    for (const preset of presetButtons) preset.button.setAttribute("aria-pressed", String(preset.value === value));
     previewValue = value;
     refreshEstimate();
   }
@@ -109,14 +85,12 @@ export function mountNumberSetting(
   if (rule.max !== undefined) numeric.max = String(rule.max / scale);
   numeric.step = String(inputStep / scale);
   numeric.inputMode = scale === 1 ? "numeric" : "decimal";
-  for (const preset of presetButtons) preset.button.textContent = describe(preset.value);
   showValue(committed);
 
   return {
     refreshEstimate,
     setDisabled(disabled: boolean) {
       numeric.disabled = disabled;
-      for (const { button } of presetButtons) button.disabled = disabled;
     },
   };
 }

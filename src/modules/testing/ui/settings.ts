@@ -44,17 +44,17 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
   };
 
   const timeControls = [
-    ["tcpingTimeoutMs", "tcping-timeout", [1_000, 2_000, 5_000]],
-    ["url204WarmupTimeoutMs", "url204-warmup-timeout", [2_000, 4_000, 8_000]],
-    ["url204MeasurementTimeoutMs", "url204-measurement-timeout", [1_000, 2_000, 5_000]],
-    ["bandwidthDurationMs", "bandwidth-duration", []],
-    ["entryDnsTimeoutMs", "entry-dns-timeout", [2_000, 5_000, 10_000]],
-    ["exitIpTimeoutMs", "exit-ip-timeout", [5_000, 10_000, 20_000]],
-    ["unlockServiceTimeoutMs", "service-timeout", [1_000, 3_000, 5_000]],
+    ["tcpingTimeoutMs", "tcping-timeout"],
+    ["url204WarmupTimeoutMs", "url204-warmup-timeout"],
+    ["url204MeasurementTimeoutMs", "url204-measurement-timeout"],
+    ["bandwidthDurationMs", "bandwidth-duration"],
+    ["entryDnsTimeoutMs", "entry-dns-timeout"],
+    ["exitIpTimeoutMs", "exit-ip-timeout"],
+    ["unlockServiceTimeoutMs", "service-timeout"],
   ] as const;
-  for (const [key, id, presets] of timeControls) {
+  for (const [key, id] of timeControls) {
     mountNumberSetting(byId(`node-test-${id}`), TEST_NUMBER_SETTINGS[key], settings[key],
-      { ...secondsFromMilliseconds, presets }, (value) => update({ [key]: value }));
+      secondsFromMilliseconds, (value) => update({ [key]: value }));
   }
 
   const countControls = [

@@ -43,7 +43,7 @@ export function mountSubscriptionPreferences(
   mountNumberSetting(dom.maxRedirects, REDIRECT_LIMIT, settings.maxRedirects,
     { unit: "次" }, (maxRedirects) => update({ maxRedirects }));
   mountNumberSetting(dom.remoteTimeoutSeconds, REMOTE_TIMEOUT_SECONDS, settings.timeoutSeconds,
-    { unit: "秒", presets: [5, 10, 20] }, (timeoutSeconds) => update({ timeoutSeconds }));
+    { unit: "秒" }, (timeoutSeconds) => update({ timeoutSeconds }));
   const concurrency = mountNumberSetting(dom.fetchConcurrency, FETCH_CONCURRENCY_RULE, settings.concurrency,
     { unit: "个" }, (value) => update({ concurrency: value }), (value) => {
       const effective = resolveFetchConcurrency(value, requestCount);

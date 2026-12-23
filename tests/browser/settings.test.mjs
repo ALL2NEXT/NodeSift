@@ -231,7 +231,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal(await timeout.getAttribute("min"), "0.5");
   assert.equal(await timeout.getAttribute("max"), "120");
   assert.equal(await timeout.getAttribute("step"), "0.001");
-  await page.locator("#node-test-tcping-timeout").getByRole("button", { name: "5 秒" }).click();
+  await number(page, "node-test-tcping-timeout", 5);
   assert.equal(await timeout.inputValue(), "5");
   await page.evaluate(() => { window.settingWrites = []; });
   await number(page, "node-test-tcping-timeout", 108.356);
