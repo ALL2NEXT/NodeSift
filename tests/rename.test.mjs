@@ -64,7 +64,7 @@ test("builds the three route segments from successful, side-specific results", (
 
   assert.equal(
     buildRenameName(row, settings, testing, regions, 7),
-    "中国香港 CF → 美国 CF 解锁 5/8 | VLESS #7",
+    "香港 CF → 美国 CF 解锁 5/8 | VLESS #7",
   );
 });
 
@@ -93,14 +93,18 @@ test("keeps both regions and the arrow when every optional tag is disabled", () 
     entry: { state: "detected", names: ["中国香港"], codes: ["HK"] },
     exit: { state: "detected", names: ["美国"], codes: ["US"] },
   });
-  assert.equal(buildRenameName(row, disabledTags, testing, regions, 1), "中国香港 → 美国");
+  assert.equal(buildRenameName(row, disabledTags, testing, regions, 1), "香港 → 美国");
 });
 
 test("substitutes missing region names on the correct side", () => {
   const row = rowFrom("trojan://secret@example.test:443#name");
   const cases = [
     [{}, "未知入口 → 未知出口"],
-    [{ entry: { state: "detected", names: ["中国香港"], codes: ["HK"] } }, "中国香港 → 未知出口"],
+    [{ entry: { state: "detected", names: ["中国香港"], codes: ["HK"] } }, "香港 → 未知出口"],
+    [{ entry: { state: "detected", names: ["中国台湾"], codes: ["TW"] } }, "台湾 → 未知出口"],
+    [{ entry: { state: "detected", names: ["中国澳门"], codes: ["MO"] } }, "澳门 → 未知出口"],
+    [{ entry: { state: "detected", names: ["中国大陆"], codes: ["CN"] } }, "大陆 → 未知出口"],
+    [{ entry: { state: "detected", names: ["中国"], codes: [] } }, "大陆 → 未知出口"],
     [{ exit: { state: "detected", names: ["美国"], codes: ["US"] } }, "未知入口 → 美国"],
     [{
       entry: { state: "detected", names: [" ", ""], codes: [] },
@@ -134,7 +138,7 @@ test("the direct naming option keeps the matched-IP simplification and enabled l
   );
   assert.equal(
     buildRenameName(row, { ...settings, simplifyDirectNodes: false }, testing, regions, 1),
-    "中国香港 → 美国 解锁 1/1 | TROJAN",
+    "香港 → 美国 解锁 1/1 | TROJAN",
   );
   assert.equal(
     buildRenameName(row, { ...disabledTags, simplifyDirectNodes: true }, testing, regions, 1),
@@ -283,7 +287,7 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
     showToast() {},
   });
 
-  assert.equal(preview.textContent, "中国香港 → 美国");
+  assert.equal(preview.textContent, "香港 → 美国");
   assert.equal(button.disabled, false);
   button.dispatchEvent(new Event("click"));
   assert.equal(renders, 0);
@@ -300,7 +304,7 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
   }
 
   toggleTags(true);
-  const fullPreview = "中国香港 CF → 美国 CF 解锁 5/8 | VLESS #1";
+  const fullPreview = "香港 CF → 美国 CF 解锁 5/8 | VLESS #1";
   assert.equal(preview.textContent, fullPreview);
 
   nodes.replace([
@@ -312,7 +316,7 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
   assert.equal(preview.textContent, fullPreview);
 
   toggleTags(false);
-  assert.equal(preview.textContent, "中国香港 → 美国");
+  assert.equal(preview.textContent, "香港 → 美国");
   assert.deepEqual(saved.at(-1), disabledTags);
   assert.equal(button.disabled, false);
 
@@ -327,7 +331,7 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
   simplifyDirectNodes.checked = true;
   simplifyDirectNodes.dispatchEvent(new Event("change"));
   assert.equal(saved.at(-1).simplifyDirectNodes, true);
-  assert.equal(preview.textContent, "中国香港 → 美国");
+  assert.equal(preview.textContent, "香港 → 美国");
 
   button.dispatchEvent(new Event("click"));
   const [directNode, stillUnchanged] = nodes.list();

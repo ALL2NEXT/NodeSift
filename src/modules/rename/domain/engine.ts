@@ -6,6 +6,27 @@ import { buildExitTags } from "./exit.ts";
 import { buildRouteTags } from "./route.ts";
 import { successfulTestResult } from "./test-result.ts";
 
+const RENAMED_REGION_NAMES: Readonly<Record<string, string>> = {
+  CN: "大陆",
+  HK: "香港",
+  TW: "台湾",
+  MO: "澳门",
+};
+
+const RENAMED_REGION_ALIASES: Readonly<Record<string, string>> = {
+  中国: "大陆",
+  中國: "大陆",
+  中国大陆: "大陆",
+  中國大陸: "大陆",
+  中国香港: "香港",
+  中國香港: "香港",
+  中国台湾: "台湾",
+  中國台灣: "台湾",
+  中國臺灣: "台湾",
+  中国澳门: "澳门",
+  中國澳門: "澳门",
+};
+
 export function buildRenameName(
   node: RenameNode,
   settings: RenameSettings,
@@ -40,7 +61,12 @@ function hasMatchingIps(id: string, getResult: NodeTestController["getResult"]):
 }
 
 function buildSideSegment(region: RegionSummary, fallback: string, tags: readonly string[]): string {
-  const regionName = region.state === "detected" ? cleanSegment(region.names) : "";
+  const regionName = region.state === "detected"
+    ? cleanSegment(region.names.map((name, index) => {
+        const code = region.codes[index]?.trim().toUpperCase();
+        return (code && RENAMED_REGION_NAMES[code]) || RENAMED_REGION_ALIASES[name] || name;
+      }))
+    : "";
   const label = regionName || fallback;
   const tagText = cleanSegment(tags);
   return tagText ? `${label} ${tagText}` : label;
