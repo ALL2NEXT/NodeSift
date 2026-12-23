@@ -1,4 +1,4 @@
-name: all2uri checks
+name: NodeSift checks
 
 on:
   push:

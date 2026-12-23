@@ -18,28 +18,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "all2uri"
-version = "0.2.0"
-dependencies = [
- "base64 0.22.1",
- "ipnet",
- "percent-encoding",
- "rcgen",
- "reqwest 0.12.28",
- "screenshots",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "url",
-]
-
-[[package]]
 name = "alloc-no-stdlib"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2537,6 +2515,28 @@ dependencies = [
  "libc",
  "memoffset 0.7.1",
  "pin-utils",
+]
+
+[[package]]
+name = "nodesift"
+version = "0.2.0"
+dependencies = [
+ "base64 0.22.1",
+ "ipnet",
+ "percent-encoding",
+ "rcgen",
+ "reqwest 0.12.28",
+ "screenshots",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "url",
 ]
 
 [[package]]

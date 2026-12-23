@@ -5,7 +5,7 @@ import { assembleHtml } from "./scripts/html-fragments.mjs";
 export default defineConfig({
   clearScreen: false,
   plugins: [{
-    name: "all2uri-html-fragments",
+    name: "nodesift-html-fragments",
     transformIndexHtml: { order: "pre", handler: html => assembleHtml(html) },
   }],
 });

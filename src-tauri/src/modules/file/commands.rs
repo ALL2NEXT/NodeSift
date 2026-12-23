@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn saves_diagnostics_as_json_without_expanding_text_command_extensions() {
         let target = std::env::temp_dir().join(format!(
-            "all2uri-diagnostics-test-{}.json",
+            "NodeSift-diagnostics-test-{}.json",
             std::process::id()
         ));
         let path = target.to_string_lossy().into_owned();
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn binary_saves_preserve_bytes_and_report_format_specific_errors() {
         let target =
-            std::env::temp_dir().join(format!("all2uri-image-test-{}.png", std::process::id()));
+            std::env::temp_dir().join(format!("NodeSift-image-test-{}.png", std::process::id()));
         let path = target.to_string_lossy().into_owned();
         assert_eq!(
             save_png_file(path.clone(), "invalid".to_string())

@@ -30,6 +30,8 @@
 | subscription | `all2uri.subscription-settings`。远程请求并发保存为固定数量。TypeScript 和 Rust 在构建时使用同一份 `shared/model/subscription-user-agents.json` |
 | settings | `all2uri.settings-category`，记忆最近打开的一级分类 |
 
+这些 `all2uri.*` 本地存储键是既有用户数据格式。NodeSift 继续使用原键名以保留设置兼容；不得仅为品牌更名而改写键名。
+
 节点集合提供只读快照及显式的替换、删除、通用名称更新。批量命名由 rename 模块读取 node、testing 和 location 的公开 API，按入口、出口、整条线路分段生成名称。启用直连简化后，只对入口与出口检测均成功且出口 IP 匹配任一入口 IP 的节点使用出口段，保留已选的整条线路标签。节点测试结果按行 ID 和测试类型存放，结果清空后旧任务的写入失效。location 提供给输出表格和 rename 共用的入口/出口地区摘要及 IP 查询状态，查询代次防止旧结果覆盖生效配置。界面交互、进度和原生响应通过各模块端口连接。
 
 链路质量测试由 `tcping`、`loss`、`url204`、`bandwidth` 组成；IP 质量测试由基础 IP（`entry`、`exit` 及地区识别）组成。测试调度器按节点组装探针列表，Rust 对 `tcping`、`loss`、`entry` 直连执行，并让同组代理探针共享一次 `CoreProcess` 生命周期。单项测试仍通过同一分组执行入口运行。
@@ -56,4 +58,4 @@
 
 设置界面的公共行布局、摘要归属和弹窗滚动规范见 [设置界面规范](settings-ui.md)。检查限定于 TypeScript 工程可解析的源文件和语法。间接运行时调用、通过参数注入的回调、反射、复杂条件类型及匿名结构中的所有业务语义需要评审和测试。CSS 层叠及 HTML 片段另由构建和回归测试验证。Rust 依赖通过精确的模块可见性、编译和 Clippy 验证，文档中的 Rust 图根据代码引用核对。
 
-`npm run test:settings` 构建前端并在无头 Microsoft Edge 中验证设置导航、交互、保存、恢复及发往业务模块的请求。`npm run test:ui` 运行设置和主界面浏览器回归。设置 `ALL2URI_BROWSER_CHANNEL=chrome` 可使用已安装的 Google Chrome。
+`npm run test:settings` 构建前端并在无头 Microsoft Edge 中验证设置导航、交互、保存、恢复及发往业务模块的请求。`npm run test:ui` 运行设置和主界面浏览器回归。设置 `NODESIFT_BROWSER_CHANNEL=chrome` 可使用已安装的 Google Chrome。

@@ -14,7 +14,7 @@ before(async () => {
   server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
   url = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({
-    channel: process.env.ALL2URI_BROWSER_CHANNEL ?? (process.platform === "win32" ? "msedge" : "chrome"),
+    channel: process.env.NODESIFT_BROWSER_CHANNEL ?? (process.platform === "win32" ? "msedge" : "chrome"),
   });
 });
 

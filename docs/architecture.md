@@ -1,6 +1,6 @@
-# all2uri 工程架构
+# NodeSift 工程架构
 
-all2uri 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和 CSS，Web Worker 执行批量转换。Rust 负责原生 HTTP、测试内核、GeoIP、桌面文件和屏幕捕获。Vite 生产构建将业务 HTML 片段拼入入口并按 `src/app/styles.css` 中的顺序合并样式。Tauri 使用 `dist/` 和资源清单生成 NSIS 安装包。
+NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和 CSS，Web Worker 执行批量转换。Rust 负责原生 HTTP、测试内核、GeoIP、桌面文件和屏幕捕获。Vite 生产构建将业务 HTML 片段拼入入口并按 `src/app/styles.css` 中的顺序合并样式。Tauri 使用 `dist/` 和资源清单生成 NSIS 安装包。
 
 | TypeScript 目录 | 职责 | 状态所有权 |
 | --- | --- | --- |

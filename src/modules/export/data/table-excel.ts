@@ -82,7 +82,7 @@ function addRow(
 
 export async function writeOutputTableWorkbook(snapshot: OutputTableSnapshot): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "all2uri";
+  workbook.creator = "NodeSift";
   workbook.created = new Date();
   const worksheet = workbook.addWorksheet("节点结果", {
     views: [{ state: "frozen", ySplit: 1, showGridLines: false }],

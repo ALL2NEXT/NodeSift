@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    all2uri_lib::run()
+    nodesift_lib::run()
 }

@@ -1,8 +1,8 @@
 {
-  "name": "all2uri",
+  "name": "nodesift",
   "private": true,
   "version": "0.2.0",
-  "description": "all2uri",
+  "description": "An all-in-one proxy node studio for collecting, converting, testing, filtering, renaming, and exporting proxy nodes.",
   "type": "module",
   "imports": {
     "#xform": "./xform/index.js",

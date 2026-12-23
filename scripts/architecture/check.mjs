@@ -155,7 +155,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       args.includes("--json") ? "json" : "dot"));
   }
   for (const { from, to, line, rule, reason } of violations) {
-    console.error(`[all2uri/${rule}] ${from}${line ? `:${line}` : ""}${to ? ` -> ${to}` : ""} | ${reason}`);
+    console.error(`[NodeSift/${rule}] ${from}${line ? `:${line}` : ""}${to ? ` -> ${to}` : ""} | ${reason}`);
   }
   if (violations.length) process.exitCode = 1;
   else if (graphMode === -1) console.log(`Architecture OK | ${files.nodes.length} files, ${modules.nodes.length} groups, ${files.edges.length} internal imports`);

@@ -6,7 +6,7 @@ import test from "node:test";
 import { inspectArchitecture } from "../check.mjs";
 
 function fixture(t, files) {
-  const root = mkdtempSync(path.join(os.tmpdir(), "all2uri-architecture-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "NodeSift-architecture-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({
     compilerOptions: {

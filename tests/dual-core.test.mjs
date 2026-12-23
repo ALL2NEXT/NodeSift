@@ -28,7 +28,7 @@ const xrayConfig = (outbound, port = 19001) => ({
 });
 
 async function checkXray(outbound) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "all2uri-xray-check-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "NodeSift-xray-check-"));
   try {
     const file = path.join(directory, "config.json");
     await writeFile(file, JSON.stringify(xrayConfig(outbound)));
@@ -157,7 +157,7 @@ async function waitForPort(port, process) {
 }
 
 test("XHTTP node carries an HTTP request through the actual bundled Xray", { skip: !hasXray, timeout: 20000 }, async t => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "all2uri-xray-live-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "NodeSift-xray-live-"));
   const children = [];
   const target = http.createServer((_request, response) => response.end("xhttp-proxy-ok"));
   t.after(async () => {

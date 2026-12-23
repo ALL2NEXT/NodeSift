@@ -3,15 +3,6 @@
 version = 4
 
 [[package]]
-name = "all2uri-xform"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "wasm-bindgen",
- "xform-rust-core",
-]
-
-[[package]]
 name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -105,6 +96,15 @@ name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+
+[[package]]
+name = "nodesift-xform"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "wasm-bindgen",
+ "xform-rust-core",
+]
 
 [[package]]
 name = "percent-encoding"

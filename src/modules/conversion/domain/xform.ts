@@ -48,7 +48,7 @@ function compact(values: NodeMap): NodeMap {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v != null));
 }
 
-// Project the typed IR into all2uri's testing, display and deduplication model.
+// Project the typed IR into NodeSift's testing, display and deduplication model.
 // Never copy an untrusted extension over an interpreted field.
 function protocolFields(ir: NodeIr): [string, NodeMap] | null {
   const [kind, data] = Object.entries(ir.protocol)[0];

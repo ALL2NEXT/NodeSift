@@ -37,13 +37,13 @@ export function createOutputActions({
   function defaultExcelSaveName(fileName = "all"): string {
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, "0");
-    return `all2uri-${safeFilePart(fileName)}-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
+    return `NodeSift-${safeFilePart(fileName)}-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
   }
 
   function defaultPngSaveName(fileName = "all"): string {
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, "0");
-    return `all2uri-table-${safeFilePart(fileName)}-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.png`;
+    return `NodeSift-table-${safeFilePart(fileName)}-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.png`;
   }
 
   function bytesToBase64(bytes: Uint8Array): string {
@@ -103,7 +103,7 @@ export function createOutputActions({
     try {
       setExportInProgress(true);
       const path = await save({
-        defaultPath: `all2uri-run-log-${timePart}.txt`,
+        defaultPath: `NodeSift-run-log-${timePart}.txt`,
         filters: [{ name: "文本文件", extensions: ["txt"] }],
       });
       if (!path) return;
@@ -193,7 +193,7 @@ export function createOutputActions({
     const timePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
     try {
       const path = await save({
-        defaultPath: `all2uri-lossy-conversion-${timePart}.json`,
+        defaultPath: `NodeSift-lossy-conversion-${timePart}.json`,
         filters: [{ name: "JSON 文件", extensions: ["json"] }],
       });
       if (!path) return;

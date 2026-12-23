@@ -44,7 +44,7 @@ pub(super) async fn lookup_nodes(
     let client = if matches!(method, LookupMethod::RemoteApi) {
         Client::builder()
             .timeout(Duration::from_secs(5))
-            .user_agent(concat!("all2uri/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("NodeSift/", env!("CARGO_PKG_VERSION")))
             .build()
             .ok()
     } else {

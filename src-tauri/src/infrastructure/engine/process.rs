@@ -76,7 +76,7 @@ impl CoreProcess {
             .as_nanos();
         let sequence = CONFIG_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
-            "all2uri-node-test-{}-{stamp}-{sequence}",
+            "NodeSift-node-test-{}-{stamp}-{sequence}",
             std::process::id()
         ));
         fs::create_dir(&directory).map_err(|error| format!("无法创建测试配置目录：{error}"))?;
@@ -167,7 +167,7 @@ fn embedded_engine(kind: CoreKind) -> std::io::Result<Arc<TempDir>> {
     }
     let dir = Arc::new(
         tempfile::Builder::new()
-            .prefix("all2uri-engine-")
+            .prefix("NodeSift-engine-")
             .tempdir()?,
     );
     fs::write(dir.path().join(kind.executable()), bytes)?;

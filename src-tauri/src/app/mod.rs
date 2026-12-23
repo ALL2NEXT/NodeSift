@@ -1,3 +1,5 @@
+mod migration;
+
 use crate::modules::{capture, file, location, subscription, testing};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -7,6 +9,10 @@ pub fn run() {
         .manage(location::RegionLookupCache::default())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|_| {
+            migration::migrate_legacy_data();
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             subscription::commands::fetch_subscription,
             subscription::commands::cancel_subscription,
