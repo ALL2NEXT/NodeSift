@@ -332,24 +332,9 @@
 .settings-number-control {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) 116px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 3px 9px;
-}
-
-.settings-slider-track {
-  display: grid;
-  min-width: 0;
-}
-
-.settings-slider-limits {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 4px;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 
 .settings-presets {
@@ -373,15 +358,6 @@
   color: var(--accent-bright);
   background: var(--accent-soft);
   border-color: var(--accent);
-}
-
-.settings-slider {
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
 }
 
 .settings-amount {
@@ -564,7 +540,6 @@
 .settings-control:disabled,
 .settings-button:disabled,
 .settings-switch:disabled,
-.settings-slider:disabled,
 .settings-option:has(input:disabled),
 .settings-segments input:disabled + span,
 .settings-fieldset:disabled :is(.settings-amount, .settings-file-name, .settings-priority) {
@@ -646,10 +621,6 @@
 
   .settings-order-button {
     width: 27px;
-  }
-
-  .settings-number-control {
-    grid-template-columns: minmax(0, 1fr) 100px;
   }
 
   .settings-number {

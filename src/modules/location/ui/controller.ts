@@ -69,7 +69,7 @@ export function mountRegionPanel({
     }
 
     const concurrency = mountNumberSetting(elements.concurrency, REGION_LOOKUP_CONCURRENCY, settings[concurrencyKey],
-      { unit: "个", precise: true, sliderMax: 32 }, (value) => {
+      { unit: "个" }, (value) => {
         settings[concurrencyKey] = value;
         persistConcurrency(value);
         syncSummary();

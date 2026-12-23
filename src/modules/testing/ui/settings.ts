@@ -44,17 +44,17 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
   };
 
   const timeControls = [
-    ["tcpingTimeoutMs", "tcping-timeout", 8_000, 500, [1_000, 2_000, 5_000]],
-    ["url204WarmupTimeoutMs", "url204-warmup-timeout", 12_000, 500, [2_000, 4_000, 8_000]],
-    ["url204MeasurementTimeoutMs", "url204-measurement-timeout", 6_000, 500, [1_000, 2_000, 5_000]],
-    ["bandwidthDurationMs", "bandwidth-duration", 15_000, 1_000, []],
-    ["entryDnsTimeoutMs", "entry-dns-timeout", 15_000, 500, [2_000, 5_000, 10_000]],
-    ["exitIpTimeoutMs", "exit-ip-timeout", 20_000, 500, [5_000, 10_000, 20_000]],
-    ["unlockServiceTimeoutMs", "service-timeout", 12_000, 500, [1_000, 3_000, 5_000]],
+    ["tcpingTimeoutMs", "tcping-timeout", [1_000, 2_000, 5_000]],
+    ["url204WarmupTimeoutMs", "url204-warmup-timeout", [2_000, 4_000, 8_000]],
+    ["url204MeasurementTimeoutMs", "url204-measurement-timeout", [1_000, 2_000, 5_000]],
+    ["bandwidthDurationMs", "bandwidth-duration", []],
+    ["entryDnsTimeoutMs", "entry-dns-timeout", [2_000, 5_000, 10_000]],
+    ["exitIpTimeoutMs", "exit-ip-timeout", [5_000, 10_000, 20_000]],
+    ["unlockServiceTimeoutMs", "service-timeout", [1_000, 3_000, 5_000]],
   ] as const;
-  for (const [key, id, sliderMax, sliderStep, presets] of timeControls) {
+  for (const [key, id, presets] of timeControls) {
     mountNumberSetting(byId(`node-test-${id}`), TEST_NUMBER_SETTINGS[key], settings[key],
-      { ...secondsFromMilliseconds, sliderMax, sliderStep, presets }, (value) => update({ [key]: value }));
+      { ...secondsFromMilliseconds, presets }, (value) => update({ [key]: value }));
   }
 
   const countControls = [
@@ -71,13 +71,13 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     byId("node-test-loss-attempts"),
     TEST_NUMBER_SETTINGS.lossAttempts,
     settings.lossAttempts,
-    { unit: "次", precise: true },
+    { unit: "次" },
     (lossAttempts) => update({ lossAttempts }),
   );
 
   const concurrencyControls = TEST_KINDS.map((kind) => {
     const rule = TEST_CONCURRENCY[kind];
-    return mountNumberSetting(byId(`node-test-${kind}-concurrency`), rule, settings[rule.key], { unit: "个", precise: true },
+    return mountNumberSetting(byId(`node-test-${kind}-concurrency`), rule, settings[rule.key], { unit: "个" },
       (value) => update({ [rule.key]: value }), (value) => {
         const effective = testEnabled(kind, settings) ? testConcurrency(kind, { ...settings, [rule.key]: value }, nodeCount) : 0;
         return `预计并发 ${effective} 个 · 调度上限 ${rule.max} 个`;

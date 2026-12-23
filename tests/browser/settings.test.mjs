@@ -140,18 +140,16 @@ function number(page, id, value) {
   return edit(page, `${id}-number`, value);
 }
 
-async function assertFixedConcurrency(page, id, value, sliderMax, inputMax = sliderMax) {
+async function assertFixedConcurrency(page, id, value, inputMax) {
   const row = page.locator(`#${id}`);
   await ensurePanelVisible(page, `#${id}`);
-  const slider = row.getByRole("slider");
-  const exact = row.getByRole("spinbutton");
+  const input = row.getByRole("spinbutton");
   assert.equal(await row.getByRole("radiogroup").count(), 0);
-  assert.equal(await slider.inputValue(), String(value));
-  assert.equal(await slider.getAttribute("min"), "1");
-  assert.equal(await slider.getAttribute("max"), String(sliderMax));
-  assert.equal(await slider.getAttribute("aria-valuetext"), `${value} 个`);
-  assert.equal(await exact.inputValue(), String(value));
-  assert.equal(await exact.getAttribute("max"), inputMax === null ? null : String(inputMax));
+  assert.equal(await row.locator('input[type="range"]').count(), 0);
+  assert.equal(await input.inputValue(), String(value));
+  assert.equal(await input.getAttribute("min"), "1");
+  assert.equal(await input.getAttribute("max"), inputMax === null ? null : String(inputMax));
+  assert.equal(await input.getAttribute("step"), "1");
 }
 
 function read(page, key) {
@@ -226,32 +224,21 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   }) });
   await openSettings(page, "speed-test");
   await openEditor(page, "tcping");
-  const slider = page.getByRole("slider", { name: "超时", exact: true });
-  assert.equal(await slider.inputValue(), "0.735");
-  assert.equal(await slider.getAttribute("min"), "0.5");
-  assert.equal(await slider.getAttribute("max"), "8");
-  assert.equal(await slider.getAttribute("aria-valuetext"), "0.735 秒");
-  assert.equal(await page.locator("#node-test-tcping-timeout-number").getAttribute("step"), "0.001");
-  assert.equal(await page.locator("#node-test-tcping-timeout-number").getAttribute("max"), "120");
-  await slider.press("ArrowRight");
-  assert.equal(await slider.inputValue(), "1");
+  const timeout = page.locator("#node-test-tcping-timeout-number");
+  assert.equal(await page.getByRole("slider").count(), 0);
+  assert.equal(await timeout.inputValue(), "0.735");
+  assert.equal(await timeout.getAttribute("type"), "number");
+  assert.equal(await timeout.getAttribute("min"), "0.5");
+  assert.equal(await timeout.getAttribute("max"), "120");
+  assert.equal(await timeout.getAttribute("step"), "0.001");
   await page.locator("#node-test-tcping-timeout").getByRole("button", { name: "5 秒" }).click();
-  assert.equal(await slider.inputValue(), "5");
-  await number(page, "node-test-tcping-timeout", 108.356);
-  assert.equal(await slider.getAttribute("max"), "108.356");
-  assert.match(await page.locator("#node-test-tcping-timeout .settings-slider-limits").textContent(), /108\.356 秒/);
-  await slider.press("Home");
+  assert.equal(await timeout.inputValue(), "5");
   await page.evaluate(() => { window.settingWrites = []; });
-  const { x, y, width, height } = await slider.boundingBox();
-  await page.mouse.move(x + 8, y + height / 2);
-  await page.mouse.down();
-  await page.mouse.move(x + width * 0.4, y + height / 2, { steps: 6 });
-  assert.ok(Number(await page.locator("#node-test-tcping-timeout-number").inputValue()) > 1);
-  assert.equal(await page.evaluate(() => window.settingWrites.length), 0);
-  await page.mouse.up();
+  await number(page, "node-test-tcping-timeout", 108.356);
+  assert.equal(await timeout.inputValue(), "108.356");
   assert.deepEqual(await page.evaluate(() => window.settingWrites), [testKey]);
   await number(page, "node-test-tcping-timeout", 0.753);
-  assert.equal(await slider.inputValue(), "0.753");
+  assert.equal(await timeout.inputValue(), "0.753");
 
   const tcpingConcurrency = "node-test-tcping-concurrency";
   await assertFixedConcurrency(page, tcpingConcurrency, 6, 32);
@@ -277,14 +264,14 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.ok(await page.locator("#node-test-bandwidth-settings").isVisible());
   await edit(page, "node-test-bandwidth-url", "https://first.example.test/download");
   await number(page, "node-test-bandwidth-duration", 4.125);
-  await page.locator("#node-test-bandwidth-streams-slider").press("End");
+  await number(page, "node-test-bandwidth-streams", 8);
   await assertFixedConcurrency(page, "node-test-bandwidth-concurrency", 3, 3);
   await number(page, "node-test-bandwidth-concurrency", 2);
 
   await page.reload();
   await openSettings(page, "speed-test");
   await openEditor(page, "tcping");
-  assert.equal(await slider.inputValue(), "0.753");
+  assert.equal(await timeout.inputValue(), "0.753");
   assert.equal(await page.locator(`#${tcpingConcurrency}-number`).inputValue(), "9");
   await openEditor(page, "loss");
   assert.equal(await page.locator("#node-test-loss-attempts-number").inputValue(), "12");
@@ -316,7 +303,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await edit(page, "node-test-entry-dns-url", "https://first.example.test/dns-query");
   await page.locator("#node-test-entry-ip-family").getByText("仅 IPv4", { exact: true }).click();
   await number(page, "node-test-entry-dns-timeout", 4.5);
-  await page.locator("#node-test-entry-dns-retries-slider").press("End");
+  await number(page, "node-test-entry-dns-retries", 5);
   await closeEditor(page);
   await page.getByRole("switch", { name: "入口 IP 检测", exact: true }).press("Space");
   await openEditor(page, "entry-ip");
@@ -360,7 +347,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await sources.nth(1).locator(".settings-drag-handle").dragTo(sources.nth(0));
   assert.deepEqual((await read(page, testKey)).exitIpSources, ["ipify_dual", "ipify_ipv4", "ipify_ipv6"]);
   await number(page, "node-test-exit-ip-timeout", 3.25);
-  await page.locator("#node-test-exit-ip-retries-slider").press("End");
+  await number(page, "node-test-exit-ip-retries", 5);
   await page.locator("#node-test-exit-ip-family").getByText("仅 IPv6", { exact: true }).click();
   await linkTab(page, "出口地区");
   await number(page, "exit-region-concurrency", 105);
@@ -371,7 +358,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await closeEditor(page);
   await exitRegion.press("Space");
   await linkTab(page, "出口地区");
-  assert.ok(await page.locator("#exit-region-concurrency-slider").isDisabled());
+  assert.ok(await page.locator("#exit-region-concurrency-number").isDisabled());
   await closeEditor(page);
   await exitRegion.press("Space");
   await linkTab(page, "出口地区");
@@ -383,13 +370,12 @@ test("link switches preserve dependent values and both kinds of priority list af
   await page.getByRole("checkbox", { name: "Netflix", exact: true }).uncheck();
   await assertFixedConcurrency(page, "node-test-unlock-concurrency", 30, 32);
   await number(page, "node-test-unlock-concurrency", 8);
-  await page.locator("#node-test-unlock-request-concurrency-slider").press("End");
+  await number(page, "node-test-unlock-request-concurrency", 12);
   await number(page, "node-test-service-timeout", 6.437);
 
   await page.reload();
   await openSettings(page, "ip-link-test", "入口检测");
   await linkTab(page, "入口地区");
-  assert.equal(await page.locator("#entry-region-concurrency-slider").getAttribute("max"), "2048");
   assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "2048");
   assert.equal(await page.locator("#entry-geoip-database-name").textContent(), "custom-geoip.dat");
   await linkTab(page, "入口检测");
@@ -435,15 +421,15 @@ test("subscription settings migrate the saved fixed count and retain custom text
   await page.getByRole("switch", { name: "跳过证书验证" }).press("Space");
   await number(page, "remote-timeout-seconds", 540);
   await number(page, "max-redirects", 123);
-  await assertFixedConcurrency(page, "fetch-concurrency", 23, 32, null);
+  await assertFixedConcurrency(page, "fetch-concurrency", 23, null);
   await number(page, "fetch-concurrency", 2305);
-  await assertFixedConcurrency(page, "fetch-concurrency", 2305, 2305, null);
+  await assertFixedConcurrency(page, "fetch-concurrency", 2305, null);
   await closeEditor(page);
   await page.getByRole("switch", { name: "远程订阅拉取" }).press("Space");
   await openEditor(page, "remote-fetch");
   assert.ok(await page.locator("#user-agent-select").isDisabled());
   assert.ok(await page.locator("#remote-fetch-options").isHidden());
-  assert.ok(await page.locator("#fetch-concurrency-slider").isDisabled());
+  assert.ok(await page.locator("#fetch-concurrency-number").isDisabled());
   await closeSettings(page);
   const remote = "https://first.example.test/sub";
   await convert(page, `${node}\n${remote}`, 1);
@@ -503,7 +489,6 @@ test("tri-state columns, naming and cleaning affect the output and restore their
 
   await openSettings(page, "cleaning");
   await number(page, "clean-tcping-threshold", 12);
-  assert.equal(await page.locator("#clean-tcping-threshold-slider").getAttribute("min"), "12");
   assert.equal(await page.locator("#clean-tcping-threshold-number").getAttribute("min"), "1");
   await number(page, "clean-tcping-threshold", 1200);
   await number(page, "clean-loss-threshold", 12);
@@ -584,8 +569,8 @@ test("secondary dialogs adapt to content and keep headers visible while scrollin
   const editorContent = page.locator("#settings-editor-content");
   const shortSize = await editor.evaluate((dialog) => dialog.getBoundingClientRect().height);
   assert.equal(Math.round((await editor.boundingBox()).width), 820);
-  assert.ok((await page.locator("#clean-tcping-threshold-slider").boundingBox()).width > 200);
   assert.equal(Math.round((await page.locator("#clean-tcping-threshold-number").boundingBox()).width), 78);
+  assert.equal(await page.locator("#clean-tcping-threshold-number").getAttribute("type"), "number");
   assert.ok(shortSize < 240, `single-setting editor should shrink to content, received ${shortSize}px`);
   assert.ok(await editorContent.evaluate((content) => content.scrollHeight <= content.clientHeight + 1));
 

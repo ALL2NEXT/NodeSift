@@ -41,11 +41,11 @@ export function mountSubscriptionPreferences(
   bindSettingText(dom.customUserAgent, () => update({ customUserAgent: dom.customUserAgent.value }));
 
   mountNumberSetting(dom.maxRedirects, REDIRECT_LIMIT, settings.maxRedirects,
-    { unit: "次", precise: true, sliderMax: 12 }, (maxRedirects) => update({ maxRedirects }));
+    { unit: "次" }, (maxRedirects) => update({ maxRedirects }));
   mountNumberSetting(dom.remoteTimeoutSeconds, REMOTE_TIMEOUT_SECONDS, settings.timeoutSeconds,
-    { unit: "秒", precise: true, sliderMax: 30, presets: [5, 10, 20] }, (timeoutSeconds) => update({ timeoutSeconds }));
+    { unit: "秒", presets: [5, 10, 20] }, (timeoutSeconds) => update({ timeoutSeconds }));
   const concurrency = mountNumberSetting(dom.fetchConcurrency, FETCH_CONCURRENCY_RULE, settings.concurrency,
-    { unit: "个", precise: true, sliderMax: 32 }, (value) => update({ concurrency: value }), (value) => {
+    { unit: "个" }, (value) => update({ concurrency: value }), (value) => {
       const effective = resolveFetchConcurrency(value, requestCount);
       return `预计并发 ${effective} 个 · 调度上限 ${requestCount} 个（本批请求数）`;
     });
