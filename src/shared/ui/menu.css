@@ -28,6 +28,7 @@
   width: 100%;
   min-height: 34px;
   align-items: center;
+  gap: 10px;
   padding: 6px 10px;
   color: var(--text);
   font-size: 13px;
