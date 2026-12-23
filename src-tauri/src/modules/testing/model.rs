@@ -45,10 +45,6 @@ pub(crate) struct NodeTestRequest {
     pub(super) duration_ms: Option<u64>,
     #[serde(default)]
     pub(super) bandwidth_streams: Option<usize>,
-    #[serde(default)]
-    pub(super) unlock_service_ids: Option<Vec<String>>,
-    #[serde(default)]
-    pub(super) unlock_request_concurrency: Option<usize>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -72,20 +68,6 @@ pub(crate) struct NodeTestGroupProbeResult {
 pub(crate) struct NodeTestGroupResponse {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) results: Vec<NodeTestGroupProbeResult>,
-}
-
-#[derive(Debug, Serialize)]
-#[cfg_attr(test, derive(Deserialize))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct UnlockResult {
-    pub(super) id: String,
-    pub(super) name: String,
-    pub(super) state: String,
-    pub(super) detail: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) ip_risk: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) status_code: Option<u16>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -127,8 +109,6 @@ pub(crate) struct NodeTestResponse {
     pub(super) cdn_type_detected: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) cdn_provider: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) unlock: Vec<UnlockResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) error: Option<String>,
 }
@@ -181,7 +161,6 @@ mod tests {
         assert_eq!(response.loss_rate, Some(10.0));
         assert_eq!(response.loss_attempts, Some(10));
         assert_eq!(response.loss_successes, Some(9));
-        assert_eq!(response.unlock[0].ip_risk.as_deref(), Some("low"));
         assert_eq!(serde_json::to_value(response).unwrap(), wire);
         assert_eq!(
             serde_json::to_value(NodeTestResponse::default()).unwrap(),

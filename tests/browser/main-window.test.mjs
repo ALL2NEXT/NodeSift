@@ -335,7 +335,7 @@ test("empty toolbar actions explain missing data only after selection", async t 
   for (const [menu, item, message] of [
     ["clean-nodes-button", "#clean-menu-items [role=menuitem]:last-child", /没有可清洗的节点/],
     ["link-test-menu-trigger", "[data-node-test-kind=tcping]", /没有可测试的节点/],
-    ["ip-test-menu-trigger", "[data-node-test-kind=unlock]", /没有可测试的节点/],
+    ["ip-test-menu-trigger", "[data-node-test-kind=exit]", /没有可测试的节点/],
     ["export-menu-trigger", "#copy-button", /节点 URI/],
     ["export-menu-trigger", "#save-button", /节点 URI/],
     ["export-menu-trigger", "#export-table-button", /没有可导出的节点/],
@@ -383,7 +383,7 @@ test("toolbar menus run each probe independently and preserve every export and l
   assert.ok(await page.locator('[data-node-test-kind="bandwidth"]').evaluate(element => element === document.activeElement));
   await page.keyboard.press("Escape");
 
-  const kinds = ["tcping", "loss", "url204", "bandwidth", "entry", "exit", "unlock"];
+  const kinds = ["tcping", "loss", "url204", "bandwidth", "entry", "exit"];
   for (const kind of kinds) {
     const menuId = ["tcping", "loss", "url204", "bandwidth"].includes(kind)
       ? "link-test-menu-trigger"

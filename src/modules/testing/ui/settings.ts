@@ -3,12 +3,11 @@ import { getElement as byId } from "../../../shared/ui/element.ts";
 import { bindSettingSwitch, bindSettingText, mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
 import { mountNumberSetting, secondsFromMilliseconds } from "../../../shared/ui/settings-number.ts";
 import { mountOrderedChecklist } from "../../../shared/ui/settings-order.ts";
-import { createSettingSelectionGroup } from "../../../shared/ui/settings-selection.ts";
 import type { LinkDetectionSettings } from "../domain/model.ts";
 import { testConcurrency, testEnabled } from "../domain/plans.ts";
 import {
   DEFAULT_204_URL, DEFAULT_BANDWIDTH_URL, DEFAULT_CUSTOM_DNS_URL,
-  EXIT_IP_SOURCES, TEST_CONCURRENCY, TEST_KINDS, TEST_NUMBER_SETTINGS, UNLOCK_SERVICES, UNLOCK_SERVICE_GROUPS,
+  EXIT_IP_SOURCES, TEST_CONCURRENCY, TEST_KINDS, TEST_NUMBER_SETTINGS,
   type EntryDnsMode, type ExitIpFamilyMode,
   type IpFamilyMode, type TestSettings,
 } from "../domain/settings.ts";
@@ -23,7 +22,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     bandwidth: byId<HTMLOutputElement>("node-test-bandwidth-summary"),
     entry: byId<HTMLOutputElement>("node-test-entry-summary"),
     exit: byId<HTMLOutputElement>("node-test-exit-summary"),
-    unlock: byId<HTMLOutputElement>("node-test-unlock-summary"),
   };
   const seconds = (milliseconds: number) => `${Number((milliseconds / 1_000).toFixed(1))} 秒`;
   function renderSummaries() {
@@ -34,7 +32,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     summary.entry.textContent = `并发 ${settings.entryConcurrency} · DNS ${seconds(settings.entryDnsTimeoutMs)} · 重试 ${settings.entryDnsRetries} 次`;
     const family = { auto: "自动", ipv4: "仅 IPv4", ipv6: "仅 IPv6" }[settings.exitIpFamily];
     summary.exit.textContent = `${family} · ${settings.exitIpSources.length} 个来源 · 并发 ${settings.exitConcurrency} · 重试 ${settings.exitIpRetries} 次`;
-    summary.unlock.textContent = `服务 ${settings.unlockTestIds.length} 项 · 节点并发 ${settings.unlockConcurrency} · 请求并发 ${settings.unlockRequestConcurrency} · 超时 ${seconds(settings.unlockServiceTimeoutMs)}`;
   }
 
   const update = (patch: Partial<TestSettings>) => {
@@ -50,7 +47,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     ["bandwidthDurationMs", "bandwidth-duration"],
     ["entryDnsTimeoutMs", "entry-dns-timeout"],
     ["exitIpTimeoutMs", "exit-ip-timeout"],
-    ["unlockServiceTimeoutMs", "service-timeout"],
   ] as const;
   for (const [key, id] of timeControls) {
     mountNumberSetting(byId(`node-test-${id}`), TEST_NUMBER_SETTINGS[key], settings[key],
@@ -61,7 +57,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     ["bandwidthStreams", "bandwidth-streams", "条"],
     ["entryDnsRetries", "entry-dns-retries", "次"],
     ["exitIpRetries", "exit-ip-retries", "次"],
-    ["unlockRequestConcurrency", "unlock-request-concurrency", "个"],
   ] as const;
   for (const [key, id, unit] of countControls) {
     mountNumberSetting(byId(`node-test-${id}`), TEST_NUMBER_SETTINGS[key], settings[key], { unit },
@@ -150,28 +145,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
   }
   syncScheduling();
 
-  const unlockServices = byId("node-test-unlock-services");
-  const unlockCount = byId("node-test-unlock-count");
-  const syncUnlockCount = () => {
-    unlockCount.textContent = `已选 ${settings.unlockTestIds.length}/${UNLOCK_SERVICES.length}`;
-  };
-  for (const { id, title, services } of UNLOCK_SERVICE_GROUPS) {
-    const items = services.map((service) => ({
-      value: service.id,
-      title: service.name,
-      icon: `/icons/services/${service.id}.svg`,
-    }));
-    const groupIds = new Set(items.map((item) => item.value));
-    unlockServices.append(createSettingSelectionGroup(`node-test-unlock-group-${id}`, title, items,
-      settings.unlockTestIds.filter((value) => groupIds.has(value)), (selected) => {
-        const retained = settings.unlockTestIds.filter((value) => !groupIds.has(value) || selected.includes(value));
-        const next = [...new Set([...retained, ...selected])];
-        if (!next.length) return "至少保留一项解锁检测服务";
-        update({ unlockTestIds: next });
-        syncUnlockCount();
-      }));
-  }
-  syncUnlockCount();
   renderSummaries();
 
   return {

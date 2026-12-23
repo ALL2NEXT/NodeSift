@@ -111,7 +111,6 @@ async function linkTab(page, name) {
     "入口地区": "entry-region",
     "出口检测": "exit-ip",
     "出口地区": "exit-region",
-    "流媒体与 AI 解锁": "unlock",
   };
   const key = editors[name];
   assert.ok(key, `unknown settings editor: ${name}`);
@@ -198,7 +197,7 @@ test("the toolbar menus show and run only individual probe buttons", async (t) =
   await convert(page, node, 1);
   assert.deepEqual(await page.locator(".toolbar-menu [data-node-test-kind]")
     .evaluateAll(buttons => buttons.map(button => button.dataset.nodeTestKind)), [
-    "tcping", "loss", "url204", "bandwidth", "entry", "exit", "unlock",
+    "tcping", "loss", "url204", "bandwidth", "entry", "exit",
   ]);
   assert.equal(await page.locator(".toolbar-menu [data-node-test-group]").count(), 0);
   assert.equal(await page.locator(".toolbar-menu [data-node-test-selection]").count(), 0);
@@ -366,12 +365,6 @@ test("link switches preserve dependent values and both kinds of priority list af
   await linkTab(page, "出口检测");
   await assertFixedConcurrency(page, "node-test-exit-concurrency", 30, 32);
   await number(page, "node-test-exit-concurrency", 5);
-  await linkTab(page, "流媒体与 AI 解锁");
-  await page.getByRole("checkbox", { name: "Netflix", exact: true }).uncheck();
-  await assertFixedConcurrency(page, "node-test-unlock-concurrency", 30, 32);
-  await number(page, "node-test-unlock-concurrency", 8);
-  await number(page, "node-test-unlock-request-concurrency", 12);
-  await number(page, "node-test-service-timeout", 6.437);
 
   await page.reload();
   await openSettings(page, "ip-link-test", "入口检测");
@@ -385,8 +378,6 @@ test("link switches preserve dependent values and both kinds of priority list af
   assert.equal(await page.locator("#node-test-exit-concurrency-number").inputValue(), "5");
   await linkTab(page, "出口地区");
   assert.equal(await page.locator("#exit-region-concurrency-number").inputValue(), "105");
-  await linkTab(page, "流媒体与 AI 解锁");
-  assert.equal(await page.locator("#node-test-unlock-concurrency-number").inputValue(), "8");
   await closeSettings(page);
   await convert(page, node, 1);
   const region = (await nativeCalls(page, "lookup_node_regions"))[0];
@@ -404,10 +395,6 @@ test("link switches preserve dependent values and both kinds of priority list af
   assert.equal(exit.exitIpFamily, "ipv6");
   assert.equal(exit.timeoutMs, 3250);
   assert.equal(exit.exitIpRetries, 5);
-  const unlock = await probe(page, "unlock");
-  assert.equal(unlock.timeoutMs, 6437);
-  assert.equal(unlock.unlockRequestConcurrency, 12);
-  assert.ok(!unlock.unlockServiceIds.includes("netflix"));
 });
 
 test("subscription settings migrate the saved fixed count and retain custom text and open-ended numbers", async (t) => {
@@ -542,7 +529,7 @@ test("settings navigation and control groups fit the desktop and narrow layouts"
       assert.ok(await page.locator("#settings-content").evaluate((element) => element.scrollWidth <= element.clientWidth + 1), `${category} at ${width}px`);
     }
     await openSettings(page, "ip-link-test");
-    for (const group of ["settings-entry-detection-title", "settings-exit-detection-title", "settings-unlock-title"]) {
+    for (const group of ["settings-entry-detection-title", "settings-exit-detection-title"]) {
       assert.ok(await page.locator(`#${group}`).isVisible(), `${group} at ${width}px`);
     }
     assert.ok(await page.locator("#settings-content").evaluate((element) => element.scrollWidth <= element.clientWidth + 1), `ip-link-test at ${width}px`);
@@ -645,7 +632,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
     list: ["output-column-summary"],
     "remote-fetch": ["remote-fetch-summary"],
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
-    "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary", "node-test-unlock-summary"],
+    "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary"],
     cleaning: ["clean-protocols-summary", "clean-regions-summary", "clean-tcping-summary", "clean-loss-summary", "clean-url204-summary", "clean-bandwidth-summary"],
   };
   for (const category of categories) {
@@ -812,35 +799,4 @@ test("concurrency estimates and subscription dispatch use fixed counts and dedup
   assert.deepEqual((await nativeCalls(page, "fetch_subscription")).map(request => request.url), [
     "https://example.test/one", "https://example.test/two",
   ]);
-});
-
-test("service categories share a catalog and bulk selection preserves the last enabled probe", async (t) => {
-  const page = await app(t);
-  await openSettings(page, "ip-link-test", "流媒体与 AI 解锁");
-  const detectionGroups = page.locator("#node-test-unlock-services .settings-service-group");
-  const listNames = (group) => group.locator(".settings-option span").allTextContents();
-  const groups = ["network", "ai", "streaming", "other"];
-  const catalog = await Promise.all(groups.map((_name, index) => listNames(detectionGroups.nth(index))));
-  const ai = page.locator("#node-test-unlock-group-ai");
-  await ai.getByRole("button", { name: "取消选择", exact: true }).click();
-  assert.equal(await ai.locator("output").textContent(), "已选 0/8");
-  await ai.getByRole("button", { name: "反选", exact: true }).click();
-  assert.equal(await ai.locator("output").textContent(), "已选 8/8");
-  await ai.getByRole("checkbox", { name: "Sora", exact: true }).uncheck();
-  await ai.getByRole("button", { name: "全选", exact: true }).click();
-  assert.equal(await ai.locator("output").textContent(), "已选 8/8");
-  for (const name of [...groups.slice(1), "network"]) {
-    await page.locator(`#node-test-unlock-group-${name}`).getByRole("button", { name: "取消选择", exact: true }).click();
-  }
-  assert.equal(await page.locator("#node-test-unlock-count").textContent(), "已选 1/22");
-  assert.match(await page.locator("#node-test-unlock-group-network .settings-feedback").textContent(), /至少保留一项/);
-  assert.deepEqual((await read(page, testKey)).unlockTestIds, ["google_cn"]);
-
-  await openSettings(page, "list");
-  await openEditor(page, "output-columns");
-  const columnGroups = page.locator('[data-output-column-group="ipQuality"] .settings-service-group');
-  assert.deepEqual(await Promise.all(groups.map((_name, index) => listNames(columnGroups.nth(index)))), catalog);
-  await page.locator("#output-unlock-group-ai").getByRole("button", { name: "取消选择", exact: true }).click();
-  assert.equal((await read(page, "all2uri.output-table-column-visibility.v1"))["service:chatgpt"], false);
-  assert.deepEqual((await read(page, testKey)).unlockTestIds, ["google_cn"]);
 });

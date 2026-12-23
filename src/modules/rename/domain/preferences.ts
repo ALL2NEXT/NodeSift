@@ -1,11 +1,11 @@
 import type { RenameSettings } from "./model.ts";
 
-export const RENAME_SETTINGS_SCHEMA_VERSION = 5;
+export const RENAME_SETTINGS_SCHEMA_VERSION = 6;
 
 export const DEFAULT_RENAME_SETTINGS: RenameSettings = {
   simplifyDirectNodes: false,
   entry: { type: true },
-  exit: { type: true, unlockSummary: false },
+  exit: { type: true },
   route: {
     protocol: true,
     number: false,
@@ -33,7 +33,6 @@ function normalizeVersioned(value: RecordValue): RenameSettings {
     },
     exit: {
       type: readBoolean(exit, "type", DEFAULT_RENAME_SETTINGS.exit.type),
-      unlockSummary: readBoolean(exit, "unlockSummary", DEFAULT_RENAME_SETTINGS.exit.unlockSummary),
     },
     route: {
       protocol: readBoolean(route, "protocol", DEFAULT_RENAME_SETTINGS.route.protocol),
@@ -55,7 +54,6 @@ function normalizeLegacyRenameSettings(old: RecordValue, legacyLinkType: unknown
     },
     exit: {
       type: readBoolean(old, "exit", linkType),
-      unlockSummary: readBoolean(old, "unlockSummary", DEFAULT_RENAME_SETTINGS.exit.unlockSummary),
     },
     route: {
       protocol: DEFAULT_RENAME_SETTINGS.route.protocol,
@@ -66,8 +64,8 @@ function normalizeLegacyRenameSettings(old: RecordValue, legacyLinkType: unknown
 
 export function normalizeRenameSettings(value: unknown, legacyLinkType?: unknown): RenameSettings {
   const stored = isRecord(value) ? value : {};
-  if (stored.schemaVersion === 2 || stored.schemaVersion === 3 || stored.schemaVersion === 4 ||
-      stored.schemaVersion === RENAME_SETTINGS_SCHEMA_VERSION) {
+  const version = stored.schemaVersion;
+  if (typeof version === "number" && version >= 2 && version <= RENAME_SETTINGS_SCHEMA_VERSION) {
     return normalizeVersioned(stored);
   }
   return normalizeLegacyRenameSettings(stored, legacyLinkType);

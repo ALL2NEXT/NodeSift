@@ -3,7 +3,6 @@ import type { NodeRow } from "../../node/api.ts";
 export interface OutputTableColumn {
   key: string;
   label: string;
-  settingsLabel?: string;
   width: number;
   className?: string;
   renderCell: (entry: NodeRow, index: number) => HTMLTableCellElement;

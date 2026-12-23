@@ -81,7 +81,7 @@ export function mountRenameController({
   }
 
   bindFields("entry", { type: dom.entryType });
-  bindFields("exit", { type: dom.exitType, unlockSummary: dom.exitUnlock });
+  bindFields("exit", { type: dom.exitType });
   bindFields("route", {
     protocol: dom.routeProtocol,
     number: dom.routeNumber,

@@ -392,13 +392,6 @@
   accent-color: var(--accent);
 }
 
-.settings-service-icon {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  object-fit: contain;
-}
-
 .settings-row-list {
   display: block;
 }
@@ -462,35 +455,6 @@
 
 .settings-inline-actions {
   min-width: 0;
-}
-
-.settings-service-groups {
-  margin: 5px 0 2px;
-}
-
-.settings-service-group {
-  padding: 7px 0 9px;
-}
-
-.settings-service-group + .settings-service-group {
-  border-top: 1px solid var(--border);
-}
-
-.settings-service-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 10px;
-}
-
-.settings-service-toolbar :is(h4, h5) {
-  margin: 0 auto 0 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.settings-service-toolbar .settings-inline-actions {
-  flex-wrap: wrap;
 }
 
 .settings-order-button {

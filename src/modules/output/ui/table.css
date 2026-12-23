@@ -70,7 +70,7 @@
   background: #f8fbff;
 }
 
-.output-table tbody tr:hover td:not(.output-table-unlock-cell):not(.output-table-result-cell) {
+.output-table tbody tr:hover td:not(.output-table-result-cell) {
   background-color: #f8fbff;
 }
 
@@ -191,21 +191,18 @@ body.resizing-output-columns * {
   background: #e2e8f0;
 }
 
-.output-table-result-cell,
-.output-table-unlock-cell {
+.output-table-result-cell {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 /* 未测为灰色，检测中为待处理黄，普通测速失败使用 NekoSpeed 失败红。 */
-.output-table-result-cell.is-idle,
-.output-table-unlock-cell.is-idle {
+.output-table-result-cell.is-idle {
   color: #1a1a1a;
   background: #a0a0a0;
 }
 
-.output-table-result-cell.is-running,
-.output-table-unlock-cell.is-running {
+.output-table-result-cell.is-running {
   color: #1a1a1a;
   background: #f5d76e;
 }
@@ -215,45 +212,9 @@ body.resizing-output-columns * {
   background: #e06060;
 }
 
-.output-table-result-cell.is-unavailable,
-.output-table-unlock-cell.is-unavailable {
+.output-table-result-cell.is-unavailable {
   color: #334155;
   background: #e2e8f0;
-}
-
-.output-table-unlock-cell {
-  font-weight: 550;
-}
-
-/* 解锁状态沿用 NekoSpeed 配色：可用绿、待确认黄、送中橄榄黄、受限红、请求失败深红。 */
-.output-table-unlock-cell.is-unlocked {
-  color: #1a1a1a;
-  background: #7bd88f;
-}
-
-.output-table-unlock-cell.is-partial {
-  color: #1a1a1a;
-  background: #f5d76e;
-}
-
-.output-table-unlock-cell.is-sent-to-cn {
-  color: #1a1a1a;
-  background: #c9b95c;
-}
-
-.output-table-unlock-cell.is-blocked {
-  color: #1a1a1a;
-  background: #e06060;
-}
-
-.output-table-unlock-cell.is-request-failed {
-  color: #ffffff;
-  background: #b03030;
-}
-
-.output-table-unlock-cell.is-unknown {
-  color: #1a1a1a;
-  background: #a0a0a0;
 }
 
 .output-table-spark-cell {
@@ -295,10 +256,6 @@ body.resizing-output-columns * {
 
 .output-table-summary-cell {
   color: #064833 !important;
-  background: #35d49d;
-}
-
-.output-table-summary-cell.is-summary-unlocked {
   background: #35d49d;
 }
 

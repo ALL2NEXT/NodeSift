@@ -33,7 +33,6 @@ test("native fixtures cover every member named by the typed boundary", () => {
     ["NodeTestGroupProbeResult", wire.nodeTestGroupResponse.results[0]],
     ["FetchedSubscription", wire.subscription],
     ["RegionLookupResult", wire.regions[0]],
-    ["UnlockServiceResult", wire.nodeTestResponse.unlock[0]],
   ]) {
     assert.deepEqual(members(name).sort(), Object.keys(value).sort(), name);
   }

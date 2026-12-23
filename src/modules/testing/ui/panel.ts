@@ -5,7 +5,7 @@ import { createTestScheduler, type ExecuteTest } from "../application/scheduler.
 import type { NodeTestEntry } from "../domain/model.ts";
 import { kindLabel } from "../domain/presentation.ts";
 import { testEnabled } from "../domain/plans.ts";
-import { UNLOCK_SERVICES, type TestSettings } from "../domain/settings.ts";
+import type { TestSettings } from "../domain/settings.ts";
 import { bindTestSettings } from "./settings.ts";
 
 export interface NodeTestUiOptions {
@@ -103,7 +103,5 @@ export function initNodeTestUi(
       const { entryIpEnabled, entryRegionEnabled, entryTypeEnabled, exitIpEnabled, exitRegionEnabled, exitTypeEnabled } = settings;
       return { entryIpEnabled, entryRegionEnabled, entryTypeEnabled, exitIpEnabled, exitRegionEnabled, exitTypeEnabled };
     },
-    getUnlockServices: () => settings.unlockTestIds
-      .flatMap(id => UNLOCK_SERVICES.filter(service => service.id === id).map(service => ({ ...service }))),
   };
 }

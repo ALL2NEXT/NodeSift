@@ -13,13 +13,12 @@ interface OutputTableViewDependencies {
   getColumnVisibility: () => Readonly<Record<string, boolean>>;
   applyColumnWidths: () => void;
   getOutputEntries: () => readonly NodeRow[];
-  hasUnlockResult: (id: string) => boolean;
   renderOutput: () => void;
 }
 
 export function createOutputTableView({
   dom, outputTableColumns, getColumnVisibility, applyColumnWidths,
-  getOutputEntries, hasUnlockResult, renderOutput,
+  getOutputEntries, renderOutput,
 }: OutputTableViewDependencies) {
   let renderedOutputColumns: OutputTableColumn[] = [];
   let renderedOutputColumnSignature = "";
@@ -79,7 +78,6 @@ export function createOutputTableView({
   }
 
   function renderOutputTableFooter(entries: readonly NodeRow[]) {
-    const hasTestSummary = entries.some(entry => hasUnlockResult(entry.id));
     if (entries.length === 0) {
       dom.outputTableFoot.replaceChildren();
     } else {
@@ -87,7 +85,7 @@ export function createOutputTableView({
       for (const column of renderedOutputColumns) {
         let cell: HTMLTableCellElement;
         if (column.key === "name")
-          cell = textCell(hasTestSummary ? "节点统计 / 解锁率" : "节点统计", "output-table-summary-label");
+          cell = textCell("节点统计", "output-table-summary-label");
         else if (column.renderFooter) cell = column.renderFooter(entries);
         else cell = textCell("", "output-table-summary-empty");
         summaryRow.append(cell);

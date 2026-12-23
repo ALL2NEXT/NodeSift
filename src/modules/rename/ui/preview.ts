@@ -21,15 +21,6 @@ const previewResults: Partial<Record<NodeTestKind, NodeTestResponse>> = {
     cdnProvider: "Cloudflare",
   },
   exit: { success: true, exitIp: "203.0.113.10", cdnTypeDetected: true, cdnProvider: "Cloudflare" },
-  unlock: {
-    success: true,
-    unlock: Array.from({ length: 8 }, (_, index) => ({
-      id: `service-${index + 1}`,
-      name: `服务 ${index + 1}`,
-      state: index < 5 ? "unlocked" : "blocked",
-      detail: "",
-    })),
-  },
 };
 
 export function buildRenamePreview(settings: RenameSettings): string {

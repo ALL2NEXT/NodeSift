@@ -23,7 +23,6 @@ export const OUTPUT_COLUMN_DEFAULT_WIDTHS: Record<string, number> = {
   average: 112,
   peak: 112,
   perSecond: 112,
-  ipRisk: 88,
 };
 
 export const OUTPUT_COLUMN_MIN_WIDTH = 36;
@@ -59,6 +58,5 @@ export const OUTPUT_COLUMN_GROUP_BY_KEY = new Map<string, OutputColumnGroupId>([
     "exitIp",
     "exitRegion",
     "exitType",
-    "ipRisk",
   ].map((key) => [key, "ipQuality"] as const),
 ]);

@@ -9,7 +9,6 @@ use super::{
         exit::test_exit,
         loss::{DEFAULT_LOSS_ATTEMPTS, DEFAULT_LOSS_TIMEOUT_MS, test_loss},
         tcping::tcping,
-        unlock::test_unlock,
         url204::test_url204,
     },
 };
@@ -22,7 +21,6 @@ const DEFAULT_TCPING_TIMEOUT_MS: u64 = 2_000;
 const DEFAULT_ENTRY_DNS_TIMEOUT_MS: u64 = 5_000;
 const DEFAULT_204_WARMUP_TIMEOUT_MS: u64 = 4_000;
 const DEFAULT_204_MEASUREMENT_TIMEOUT_MS: u64 = 1_000;
-const DEFAULT_UNLOCK_SERVICE_TIMEOUT_MS: u64 = 3_000;
 const DEFAULT_BANDWIDTH_DURATION_MS: u64 = 3_000;
 const DEFAULT_204_URL: &str = "https://www.google.com/generate_204";
 const DEFAULT_204_BACKUP_URL: &str = "https://www.gstatic.com/generate_204";
@@ -63,7 +61,6 @@ fn timeout_ms(request: &NodeTestRequest) -> u64 {
         "loss" => (DEFAULT_LOSS_TIMEOUT_MS, 500),
         "entry" => (DEFAULT_ENTRY_DNS_TIMEOUT_MS, 1_000),
         "url204" => (DEFAULT_204_MEASUREMENT_TIMEOUT_MS, 1_000),
-        "unlock" => (DEFAULT_UNLOCK_SERVICE_TIMEOUT_MS, 1_000),
         _ => (DEFAULT_TEST_TIMEOUT_MS, 1_000),
     };
     request
@@ -73,7 +70,7 @@ fn timeout_ms(request: &NodeTestRequest) -> u64 {
 }
 
 fn is_proxy_probe(kind: &str) -> bool {
-    matches!(kind, "url204" | "bandwidth" | "exit" | "unlock")
+    matches!(kind, "url204" | "bandwidth" | "exit")
 }
 
 async fn run_direct_probe(request: &NodeTestRequest) -> Option<NodeTestResponse> {
@@ -173,14 +170,6 @@ async fn run_proxy_probe(core: &CoreProcess, request: &NodeTestRequest) -> NodeT
             .await
         }
         "exit" => test_exit(&client, request, timeout_ms).await,
-        "unlock" => {
-            test_unlock(
-                &client,
-                request.unlock_service_ids.as_deref(),
-                request.unlock_request_concurrency.unwrap_or(4),
-            )
-            .await
-        }
         other => NodeTestResponse::error(format!("未知测试类型：{other}")),
     }
 }
@@ -367,8 +356,6 @@ mod tests {
             measurement_timeout_ms: None,
             duration_ms: None,
             bandwidth_streams: None,
-            unlock_service_ids: None,
-            unlock_request_concurrency: None,
         }
     }
 
@@ -378,13 +365,12 @@ mod tests {
         let probes = vec![
             (1, probe("url204", Some(outbound.clone()))),
             (2, probe("exit", Some(outbound.clone()))),
-            (3, probe("unlock", Some(outbound.clone()))),
         ];
         let configuration = shared_proxy_configuration(&probes).unwrap().unwrap();
         assert_eq!(configuration.kind, CoreKind::Xray);
         assert_eq!(configuration.outbound, Some(outbound));
         assert_eq!(configuration.endpoint, None);
-        assert_eq!(probes.len(), 3);
+        assert_eq!(probes.len(), 2);
     }
 
     #[test]

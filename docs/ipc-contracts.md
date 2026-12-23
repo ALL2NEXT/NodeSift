@@ -20,7 +20,7 @@ TypeScript 命令与参数由 `src/shared/model/native-contracts.ts` 声明。`c
 
 TCPing 的 `timeoutMs` 取值范围为 500 至 120000 毫秒。出口检测按 `exitIpSources` 给出的顺序尝试符合所选地址族的查询源。自动地址族使用默认查询源时，优先尝试与节点地址族匹配的来源。
 
-远程订阅拉取和各节点测试的批次并发由 TypeScript 调度。`fetch_subscription` 和旧版 `run_node_test` 每次接收一项任务；`run_node_test_group` 每次接收一个节点的一组探针。`unlockRequestConcurrency` 继续控制单节点内的服务请求并发，`lookup_node_regions` 的 `concurrency` 继续控制地区查询并发。
+远程订阅拉取和各节点测试的批次并发由 TypeScript 调度。`fetch_subscription` 和旧版 `run_node_test` 每次接收一项任务；`run_node_test_group` 每次接收一个节点的一组探针。`lookup_node_regions` 的 `concurrency` 继续控制地区查询并发。
 
 成功的 `entry` 和 `exit` 响应包含 `cdnTypeDetected`，明确表示该次结果是否运行了 CDN 类型检测。类型标签仅在值为 `true` 时生成；旧响应或未执行检测的响应不得从空 `cdnProvider` 推断为非 CF。
 

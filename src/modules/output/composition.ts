@@ -37,7 +37,6 @@ export function mountOutput({
   const table = createOutputTableView({
     dom, outputTableColumns, getColumnVisibility: columns.getVisibility, applyColumnWidths: layout.applyOutputColumnWidths,
     getOutputEntries, renderOutput: render,
-    hasUnlockResult: id => getTesting()?.getResult(id, "unlock")?.state === "done",
   });
   function render(updateSummary = true) {
     const entries = getOutputEntries();

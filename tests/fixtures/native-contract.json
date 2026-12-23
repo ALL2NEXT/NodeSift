@@ -20,9 +20,7 @@
     "warmupTimeoutMs": 4000,
     "measurementTimeoutMs": 1000,
     "durationMs": null,
-    "bandwidthStreams": null,
-    "unlockServiceIds": null,
-    "unlockRequestConcurrency": null
+    "bandwidthStreams": null
   },
   "nodeTestResponse": {
     "success": true,
@@ -43,7 +41,6 @@
     "exitIp": "1.1.1.1",
     "cdnTypeDetected": true,
     "cdnProvider": "Cloudflare",
-    "unlock": [{ "id": "chatgpt", "name": "ChatGPT / OpenAI", "state": "unlocked", "detail": "available", "ipRisk": "low", "statusCode": 200 }],
     "error": "sample error"
   },
   "nodeTestGroupRequest": {
@@ -54,8 +51,7 @@
         "timeoutMs": 1000, "lossAttempts": null, "entryDnsUrl": null, "entryIpFamily": null,
         "entryDnsRetries": null, "detectCdnType": null, "exitIpFamily": null,
         "exitIpSources": null, "exitIpRetries": null, "warmupTimeoutMs": null,
-        "measurementTimeoutMs": null, "durationMs": null, "bandwidthStreams": null,
-        "unlockServiceIds": null, "unlockRequestConcurrency": null
+        "measurementTimeoutMs": null, "durationMs": null, "bandwidthStreams": null
       },
       {
         "server": "example.test", "port": 443, "kind": "exit", "core": "xray",
@@ -64,7 +60,7 @@
         "entryIpFamily": null, "entryDnsRetries": null, "detectCdnType": true,
         "exitIpFamily": "auto", "exitIpSources": null, "exitIpRetries": 0,
         "warmupTimeoutMs": null, "measurementTimeoutMs": null, "durationMs": null,
-        "bandwidthStreams": null, "unlockServiceIds": null, "unlockRequestConcurrency": null
+        "bandwidthStreams": null
       },
       {
         "server": "example.test", "port": 443, "kind": "loss", "core": null,
@@ -72,8 +68,7 @@
         "timeoutMs": null, "lossAttempts": 10, "entryDnsUrl": null, "entryIpFamily": null,
         "entryDnsRetries": null, "detectCdnType": null, "exitIpFamily": null,
         "exitIpSources": null, "exitIpRetries": null, "warmupTimeoutMs": null,
-        "measurementTimeoutMs": null, "durationMs": null, "bandwidthStreams": null,
-        "unlockServiceIds": null, "unlockRequestConcurrency": null
+        "measurementTimeoutMs": null, "durationMs": null, "bandwidthStreams": null
       }
     ]
   },

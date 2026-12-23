@@ -5,18 +5,13 @@ import { successfulTestResult } from "./test-result.ts";
 export function buildExitTags(
   id: string,
   settings: ExitRenameSettings,
-  getResult: (id: string, kind: "exit" | "unlock") => NodeTestResultState | undefined,
+  getResult: (id: string, kind: "exit") => NodeTestResultState | undefined,
 ): string[] {
   const tags: string[] = [];
 
   const link = successfulTestResult(getResult(id, "exit"));
   if (settings.type && link?.cdnTypeDetected === true) {
     if (link.cdnProvider === "Cloudflare") tags.push("CF");
-  }
-  const unlock = successfulTestResult(getResult(id, "unlock"))?.unlock;
-  if (settings.unlockSummary && unlock?.length) {
-    const count = unlock.filter(item => item.state === "unlocked").length;
-    tags.push(`解锁 ${count}/${unlock.length}`);
   }
   return tags;
 }

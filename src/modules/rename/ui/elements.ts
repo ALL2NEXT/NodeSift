@@ -7,7 +7,6 @@ export function getRenameElements() {
     simplifyDirectNodes: getElement<HTMLInputElement>("rename-simplify-direct"),
     entryType: getElement<HTMLInputElement>("rename-entry-type"),
     exitType: getElement<HTMLInputElement>("rename-exit-type"),
-    exitUnlock: getElement<HTMLInputElement>("rename-exit-unlock"),
     routeProtocol: getElement<HTMLInputElement>("rename-route-protocol"),
     routeNumber: getElement<HTMLInputElement>("rename-route-number"),
   };

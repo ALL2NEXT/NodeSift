@@ -47,12 +47,12 @@ test("HTML assembly preserves control IDs and all seven test buttons", () => {
   }
   assert.deepEqual(ids.filter(id => /^rename-(entry|exit|route)-/.test(id)), [
     "rename-entry-type-title", "rename-entry-type",
-    "rename-exit-type-title", "rename-exit-type", "rename-exit-unlock-title", "rename-exit-unlock",
+    "rename-exit-type-title", "rename-exit-type",
     "rename-route-protocol-title", "rename-route-protocol",
     "rename-route-number-title", "rename-route-number",
   ]);
   assert.deepEqual([...html.matchAll(/\sdata-node-test-kind="([^"]+)"/g)].map(([, name]) => name),
-    ["tcping", "loss", "url204", "bandwidth", "entry", "exit", "unlock"]);
+    ["tcping", "loss", "url204", "bandwidth", "entry", "exit"]);
   assert.doesNotMatch(html, /data-node-test-group|data-node-test-selection|<details class="node-test-probes"/);
   assert.throws(() => assembleHtml("<!--#include src/loop.html -->\n", () => "<!--#include src/loop.html -->\n"),
     /HTML include cycle/);

@@ -26,10 +26,6 @@ const parameters: Record<NodeTestKind, (settings: TestSettings) => Partial<NodeT
     exitIpSources: s.exitIpSourcesCustomOrder ? s.exitIpSources : null,
     exitIpRetries: s.exitIpRetries, detectCdnType: s.exitTypeEnabled,
   }),
-  unlock: s => ({
-    timeoutMs: s.unlockServiceTimeoutMs, unlockServiceIds: s.unlockTestIds,
-    unlockRequestConcurrency: s.unlockRequestConcurrency,
-  }),
 };
 
 export function testConcurrency(kind: NodeTestKind, settings: TestSettings, total: number): number {

@@ -62,19 +62,6 @@
       </div>
     </section>
 
-    <section class="settings-page-group" data-settings-group aria-labelledby="settings-unlock-title">
-      <h3 class="settings-group-title" id="settings-unlock-title" data-settings-search>服务解锁</h3>
-      <div class="settings-setting-list">
-        <div class="settings-setting-row">
-          <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>解锁检测服务</span>
-            <output class="settings-summary" id="node-test-unlock-summary" aria-label="服务解锁参数摘要"></output>
-          </div>
-          <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="unlock" data-settings-editor-title="服务解锁参数">参数</button>
-        </div>
-      </div>
-    </section>
   </div>
 
   <div class="settings-editor-templates" hidden>
@@ -129,20 +116,5 @@
 <!--#include src/modules/location/ui/settings-exit.html -->
     </section>
 
-    <section class="settings-page-group" data-settings-editor-panel="unlock" data-settings-group hidden>
-      <section class="settings-page-group" data-settings-group aria-labelledby="node-test-unlock-requests-title">
-        <h3 class="settings-group-title" id="node-test-unlock-requests-title" data-settings-search>调度与请求</h3>
-        <div class="settings-row" id="node-test-unlock-concurrency"><label>节点并发</label></div>
-        <div class="settings-row" id="node-test-unlock-request-concurrency"><label>单节点服务请求并发</label></div>
-        <div class="settings-row" id="node-test-service-timeout"><label>服务请求超时</label></div>
-      </section>
-      <section class="settings-page-group" data-settings-group aria-labelledby="node-test-unlock-services-title">
-        <div class="settings-group-heading">
-          <h3 class="settings-group-title" id="node-test-unlock-services-title" data-settings-search>检测服务</h3>
-          <output class="settings-summary" id="node-test-unlock-count"></output>
-        </div>
-        <div class="settings-service-groups" id="node-test-unlock-services"></div>
-      </section>
-    </section>
   </div>
 </section>

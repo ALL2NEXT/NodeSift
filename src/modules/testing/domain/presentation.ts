@@ -8,9 +8,10 @@ export function kindLabel(kind: NodeTestKind): string {
     case "bandwidth": return "\u5e26\u5bbd\u6d4b\u8bd5";
     case "entry": return "\u5165\u53e3\u68c0\u6d4b";
     case "exit": return "\u51fa\u53e3\u68c0\u6d4b";
-    case "unlock": return "\u6d41\u5a92\u4f53\u4e0e AI \u89e3\u9501";
   }
-}export function formatSpeed(mbps: number): string {
+}
+
+export function formatSpeed(mbps: number): string {
   return mbps < 1 ?  `${(mbps * 1_000).toFixed(2)}Kbps` : `${mbps.toFixed(2)}Mbps`;
 }
 

@@ -36,7 +36,7 @@ all2uri 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和 
 | --- | --- |
 | `app` | Tauri 初始化、命令注册、插件和状态注入 |
 | `modules/subscription` | HTTP(S) 订阅、逐跳重定向、认证、UA 策略和请求取消 |
-| `modules/testing` | 请求和结果模型、调度、六类探针及解锁判定 |
+| `modules/testing` | 请求和结果模型、调度及六类探针 |
 | `modules/location` | 请求调度、GeoIP 解析、适用地址校验、API 查询和缓存 |
 | `modules/file` / `modules/capture` | 路径与大小校验、文件读写、窗口隐藏及显示与截图编码 |
 | `infrastructure/network` | DNS 解析、地址绑定 HTTP 客户端和响应读取 |

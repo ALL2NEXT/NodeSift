@@ -16,16 +16,9 @@ export interface LinkDetectionSettings {
   exitTypeEnabled: boolean;
 }
 
-export interface UnlockServiceDefinition {
-  id: string;
-  name: string;
-  category: "network" | "ai" | "streaming" | "other";
-}
-
 export interface NodeTestController {
   getResult(entryId: string, kind: NodeTestKind): NodeTestResultState | undefined;
   getLinkDetectionSettings(): LinkDetectionSettings;
-  getUnlockServices(): readonly UnlockServiceDefinition[];
   isRunning(): boolean;
 }
 

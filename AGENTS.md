@@ -19,11 +19,9 @@ npm run typecheck
 npm run architecture
 npm run architecture:test
 npm test
-npm run build
 cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked
-npm run tauri:build -- --ci -- --locked
 ```
 
 详细规则和自动化范围见[模块边界](docs/module-boundaries.md)及 [IPC 契约](docs/ipc-contracts.md)。

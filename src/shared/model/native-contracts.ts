@@ -1,4 +1,4 @@
-export type NodeTestKind = "tcping" | "loss" | "url204" | "bandwidth" | "entry" | "exit" | "unlock";
+export type NodeTestKind = "tcping" | "loss" | "url204" | "bandwidth" | "entry" | "exit";
 
 export type TestCore = "sing-box" | "xray";
 
@@ -30,21 +30,10 @@ export interface NodeTestRequest {
   measurementTimeoutMs?: number | null;
   durationMs?: number | null;
   bandwidthStreams?: number | null;
-  unlockServiceIds?: string[] | null;
-  unlockRequestConcurrency?: number | null;
 }
 
 export interface NodeTestGroupRequest {
   probes: NodeTestRequest[];
-}
-
-export interface UnlockServiceResult {
-  readonly id: string;
-  readonly name: string;
-  readonly state: string;
-  readonly detail: string;
-  readonly ipRisk?: "low" | "high";
-  readonly statusCode?: number;
 }
 
 export interface NodeTestResponse {
@@ -66,7 +55,6 @@ export interface NodeTestResponse {
   readonly exitIp?: string;
   readonly cdnTypeDetected?: boolean;
   readonly cdnProvider?: string;
-  readonly unlock?: readonly UnlockServiceResult[];
   readonly error?: string;
 }
 

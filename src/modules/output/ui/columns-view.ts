@@ -1,5 +1,5 @@
 import type { NodeRow } from "../../node/api.ts";
-import type { NodeTestController, UnlockServiceDefinition } from "../../testing/api.ts";
+import type { NodeTestController } from "../../testing/api.ts";
 import type { RegionView } from "../../location/api.ts";
 import { OUTPUT_COLUMN_DEFAULT_WIDTHS, OUTPUT_PROTOCOLS } from "../domain/columns.ts";
 import { getProtocolLayers } from "../domain/protocol-layers.ts";
@@ -11,7 +11,7 @@ export function createColumnProjection(
   getNodeTestController: () => NodeTestController | undefined,
   getRegionController: () => RegionView,
 ) {
-  const { testCellState, measureCell, lossCell, speedCell, speedSamplesCell, unlockResultCell, ipRiskCell } = createTestCells(getNodeTestController);
+  const { testCellState, measureCell, lossCell, speedCell, speedSamplesCell } = createTestCells(getNodeTestController);
   const { detectionIpCell, detectionRegionCell, detectionTypeCell } = createRegionCells(getNodeTestController, getRegionController, testCellState);
   const getProtocolLabel = (protocol: NodeRow["protocol"]) =>
     OUTPUT_PROTOCOLS.find(item => item.value === protocol)?.label ?? protocol.toUpperCase();
@@ -139,25 +139,6 @@ export function createColumnProjection(
       ),
     ];
 
-    const services = getNodeTestController()?.getUnlockServices() ?? [];
-    const leadingServiceIds = [
-      "netflix",
-      "youtube",
-      "disney",
-      "tiktok",
-      "chatgpt",
-      "gemini",
-      "claude",
-    ];
-    const leadingServices = leadingServiceIds
-      .map((id) => services.find((service) => service.id === id))
-      .filter(
-        (service): service is UnlockServiceDefinition => service !== undefined,
-      );
-    const leadingIds = new Set(leadingServices.map((service) => service.id));
-    const additionalServices = services.filter(
-      (service) => !leadingIds.has(service.id),
-    );
     return [
       ...common,
       makeColumn(
@@ -238,97 +219,8 @@ export function createColumnProjection(
         (entry) => detectionTypeCell(entry, "exit"),
         "is-centered",
       ),
-      makeColumn(
-        "ipRisk",
-        "IP 风险",
-        OUTPUT_COLUMN_DEFAULT_WIDTHS.ipRisk,
-        (entry) => ipRiskCell(entry.id),
-        "is-centered",
-        (entries) => ipRiskSummaryCell(entries),
-      ),
-      ...leadingServices.map((service) => serviceColumn(service)),
-      ...additionalServices.map((service) => serviceColumn(service)),
     ];
   }
-
-  function ipRiskSummaryCell(
-    entries: readonly NodeRow[],
-  ): HTMLTableCellElement {
-    const risks = entries
-      .map((entry) => getNodeTestController()?.getResult(entry.id, "unlock"))
-      .filter(
-        (
-          state,
-        ): state is NonNullable<ReturnType<NodeTestController["getResult"]>> =>
-          state?.state === "done" && state.result?.success === true,
-      )
-      .map(
-        (state) =>
-          state.result?.unlock?.find((item) => item.id === "chatgpt")?.ipRisk,
-      )
-      .filter(
-        (risk): risk is "low" | "high" => risk === "low" || risk === "high",
-      );
-    if (!risks.length) return textCell("—", "output-table-summary-cell");
-    const lowRisk = risks.filter((risk) => risk === "low").length;
-    const percent = Math.round((lowRisk / risks.length) * 100);
-    return textCell(
-      `${percent}%`,
-      "output-table-summary-cell is-summary-unlocked",
-      `${lowRisk}/${risks.length} 个节点为低风险`,
-    );
-  }
-
-  function serviceColumn(service: UnlockServiceDefinition): OutputTableColumn {
-    // 表头按参考图缩短，完整检测名称仍保留在设置项与提示中。
-    const displayNames: Record<string, string> = {
-      youtube: "YouTube",
-      chatgpt: "OpenAI",
-      gemini: "Gemini",
-    };
-    const label = displayNames[service.id] ?? service.name;
-    const width = Math.max(104, Math.min(160, label.length * 9 + 24));
-    return {
-      ...makeColumn(
-        `service:${service.id}`,
-        label,
-        width,
-        (entry) => unlockResultCell(entry.id, service.id),
-        "is-centered",
-        (entries) => {
-          const tested = entries
-            .map((entry) =>
-              getNodeTestController()?.getResult(entry.id, "unlock"),
-            )
-            .filter(
-              (
-                state,
-              ): state is NonNullable<
-                ReturnType<NodeTestController["getResult"]>
-              > => state?.state === "done" && state.result?.success === true,
-            )
-            .map((state) =>
-              state.result?.unlock?.find((item) => item.id === service.id),
-            )
-            .filter(
-              (item): item is NonNullable<typeof item> => item !== undefined,
-            );
-          if (!tested.length) return textCell("—", "output-table-summary-cell");
-          const unlocked = tested.filter(
-            (item) => item.state === "unlocked",
-          ).length;
-          const percent = Math.round((unlocked / tested.length) * 100);
-          return textCell(
-            `${percent}%`,
-            "output-table-summary-cell is-summary-unlocked",
-            `${unlocked}/${tested.length} 个节点支持 ${service.name}`,
-          );
-        },
-      ),
-      settingsLabel: service.name,
-    };
-  }
-
 
   return outputTableColumns;
 }

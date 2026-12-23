@@ -8,7 +8,6 @@ export interface EntryRenameSettings {
 
 export interface ExitRenameSettings {
   type: boolean;
-  unlockSummary: boolean;
 }
 
 export interface RouteRenameSettings {

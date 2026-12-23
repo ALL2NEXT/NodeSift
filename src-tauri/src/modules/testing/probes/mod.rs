@@ -6,5 +6,4 @@ pub(super) mod exit;
 pub(super) mod loss;
 mod samples;
 pub(super) mod tcping;
-pub(super) mod unlock;
 pub(super) mod url204;
