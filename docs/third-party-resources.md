@@ -14,9 +14,9 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 ## 源码与构建
 
-- [sing-box v1.15.0-beta.4](https://github.com/SagerNet/sing-box/tree/v1.15.0-beta.4) 存放在 `core/sing-box`。Naive 依赖的 libcronet.dll 和许可来自[官方 Windows amd64 包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，压缩包 SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。
-- [Xray-core v26.10.21](https://github.com/XTLS/Xray-core/tree/1b1647cd9ddf0abc34b981d4611fc03bcac1ca74) 存放在 `core/xray-core`。
-- [Xform](https://github.com/ALL2NEXT/xform/tree/c97dd96ba26b35e64a01749202a82adc1e0a0fc2) 的库源码、清单和说明存放在 `core/xform`。适配器 `xform/` 使用自己的 Cargo.lock。类型检查和测试前自动生成 WASM 及绑定，Vite 将其内联进前端资源。
+- [sing-box v1.15.0-beta.4](https://github.com/SagerNet/sing-box/tree/v1.15.0-beta.4) 存放在 `third_party/sing-box`。Naive 依赖的 libcronet.dll 和许可来自[官方 Windows amd64 包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，压缩包 SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。
+- [Xray-core v26.10.21](https://github.com/XTLS/Xray-core/tree/1b1647cd9ddf0abc34b981d4611fc03bcac1ca74) 存放在 `third_party/xray-core`。
+- [Xform](https://github.com/ALL2NEXT/xform/tree/c97dd96ba26b35e64a01749202a82adc1e0a0fc2) 的库源码、清单和说明存放在 `third_party/xform`。适配器 `xform/` 使用自己的 Cargo.lock。类型检查和测试前自动生成 WASM 及绑定，Vite 将其内联进前端资源。
 
 Cargo 通过 `scripts/build-engines.mjs` 编译两个 Windows amd64 内核到 OUT_DIR，Rust 使用 include_bytes! 嵌入内核和 libcronet。npm test 在 core-build 下独立构建测试用内核。这些生成文件均无需提交。
 

@@ -9,7 +9,7 @@ mkdirSync(output, { recursive: true });
 function build(source, name, entry, ...flags) {
   execFileSync("go", ["build", "-mod=readonly", "-trimpath", "-buildvcs=false",
     ...flags, "-o", join(output, name + ".exe"), entry], {
-    cwd: join(root, "core", source), stdio: "inherit",
+    cwd: join(root, "third_party", source), stdio: "inherit",
     env: { ...process.env, GOOS: "windows", GOARCH: "amd64", CGO_ENABLED: "0", GOWORK: "off" }
   });
 }

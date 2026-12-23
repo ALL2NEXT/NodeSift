@@ -1,7 +1,7 @@
 fn main() {
     for path in [
-        "../core/sing-box",
-        "../core/xray-core",
+        "../third_party/sing-box",
+        "../third_party/xray-core",
         "../scripts/build-engines.mjs",
         "resources/libcronet.dll",
     ] {

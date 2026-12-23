@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27.3"
-          cache-dependency-path: core/*/go.sum
+          cache-dependency-path: third_party/*/go.sum
       - run: npm ci
       - run: npm run typecheck
       - run: npm run architecture
