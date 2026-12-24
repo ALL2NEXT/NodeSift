@@ -22,15 +22,13 @@
 
 | 数据所有者 | 键或数据源 |
 | --- | --- |
-| node | `all2uri.cleaning-settings`。兼容 `all2uri.node-test-settings` 中历史带宽清洗阈值，并将历史协议/地区名单设置迁移为清洗规则 |
-| rename | `all2uri.batch-rename-settings`，schema 3。迁移 schema 2 与旧平铺字段，保留可选标签设置并移除地区开关 |
-| testing | `all2uri.node-test-settings`，当前 schema 11。保存 IP 质量测试子项选择、丢包探测次数；超时保存为毫秒，并发保存为固定数量。迁移时优先恢复已保存的固定数量 |
-| location | `all2uri.entry-region-methods`、`all2uri.exit-region-methods`、`all2uri.entry-region-concurrency`、`all2uri.exit-region-concurrency`、`all2uri.entry-geoip-database-path`、`all2uri.exit-geoip-database-path`。历史键为 `all2uri.region-lookup-methods`、`all2uri.region-lookup-concurrency`、`all2uri.geoip-database-path` 及 `all2uri.detected-ip-region-methods`、`all2uri.detected-ip-region-concurrency`、`all2uri.detected-ip-geoip-database-path` |
-| output | `all2uri.output-table-column-widths.v2`、`all2uri.output-table-column-visibility.v1` |
-| subscription | `all2uri.subscription-settings`。远程请求并发保存为固定数量。TypeScript 和 Rust 在构建时使用同一份 `shared/model/subscription-user-agents.json` |
-| settings | `all2uri.settings-category`，记忆最近打开的一级分类 |
-
-这些 `all2uri.*` 本地存储键是既有用户数据格式。NodeSift 继续使用原键名以保留设置兼容；不得仅为品牌更名而改写键名。
+| node | `nodesift.cleaning-settings`。兼容 `nodesift.node-test-settings` 中历史带宽清洗阈值，并将历史协议/地区名单设置迁移为清洗规则 |
+| rename | `nodesift.batch-rename-settings`，schema 3。迁移 schema 2 与旧平铺字段，保留可选标签设置并移除地区开关 |
+| testing | `nodesift.node-test-settings`，当前 schema 11。保存 IP 质量测试子项选择、丢包探测次数；超时保存为毫秒，并发保存为固定数量。迁移时优先恢复已保存的固定数量 |
+| location | `nodesift.entry-region-methods`、`nodesift.exit-region-methods`、`nodesift.entry-region-concurrency`、`nodesift.exit-region-concurrency`、`nodesift.entry-geoip-database-path`、`nodesift.exit-geoip-database-path`。历史键为 `nodesift.region-lookup-methods`、`nodesift.region-lookup-concurrency`、`nodesift.geoip-database-path` 及 `nodesift.detected-ip-region-methods`、`nodesift.detected-ip-region-concurrency`、`nodesift.detected-ip-geoip-database-path` |
+| output | `nodesift.output-table-column-widths.v2`、`nodesift.output-table-column-visibility.v1` |
+| subscription | `nodesift.subscription-settings`。远程请求并发保存为固定数量。TypeScript 和 Rust 在构建时使用同一份 `shared/model/subscription-user-agents.json` |
+| settings | `nodesift.settings-category`，记忆最近打开的一级分类 |
 
 节点集合提供只读快照及显式的替换、删除、通用名称更新。批量命名由 rename 模块读取 node、testing 和 location 的公开 API，按入口、出口、整条线路分段生成名称。启用直连简化后，只对入口与出口检测均成功且出口 IP 匹配任一入口 IP 的节点使用出口段，保留已选的整条线路标签。节点测试结果按行 ID 和测试类型存放，结果清空后旧任务的写入失效。location 提供给输出表格和 rename 共用的入口/出口地区摘要及 IP 查询状态，查询代次防止旧结果覆盖生效配置。界面交互、进度和原生响应通过各模块端口连接。
 

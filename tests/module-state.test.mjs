@@ -266,18 +266,18 @@ test("resetting results during a test suppresses late writes for a reused row ID
 
 test("settings migrate legacy values and remove obsolete rename tags independently", t => {
   const values = preferencesFor(t, {
-    "all2uri.node-test-settings": JSON.stringify({ tcpingTimeoutMs: 1000, bandwidthAutoDeleteThresholdMbps: 3, entryDnsRetries: 2 }),
-    "all2uri.batch-rename-settings": JSON.stringify({
+    "nodesift.node-test-settings": JSON.stringify({ tcpingTimeoutMs: 1000, bandwidthAutoDeleteThresholdMbps: 3, entryDnsRetries: 2 }),
+    "nodesift.batch-rename-settings": JSON.stringify({
       linkType: false, tcping: true, url204: true, averageSpeed: true, peakSpeed: true,
     }),
-    "all2uri.region-lookup-methods": JSON.stringify(["NODE_NAME", "REMOTE_API"]),
-    "all2uri.detected-ip-region-methods": JSON.stringify(["LOCAL_GEOIP", "REMOTE_API"]),
-    "all2uri.detected-ip-region-concurrency": "5",
-    "all2uri.geoip-database-path": "D:/entry.dat",
-    "all2uri.detected-ip-geoip-database-path": "D:/legacy-exit.dat",
-    "all2uri.exit-geoip-database-path": "D:/exit.dat",
-    "all2uri.output-table-column-widths.v2": JSON.stringify({ name: 318, port: 2, invalid: -1 }),
-    "all2uri.output-table-column-visibility.v1": JSON.stringify({ port: false, invalid: 3 }),
+    "nodesift.region-lookup-methods": JSON.stringify(["NODE_NAME", "REMOTE_API"]),
+    "nodesift.detected-ip-region-methods": JSON.stringify(["LOCAL_GEOIP", "REMOTE_API"]),
+    "nodesift.detected-ip-region-concurrency": "5",
+    "nodesift.geoip-database-path": "D:/entry.dat",
+    "nodesift.detected-ip-geoip-database-path": "D:/legacy-exit.dat",
+    "nodesift.exit-geoip-database-path": "D:/exit.dat",
+    "nodesift.output-table-column-widths.v2": JSON.stringify({ name: 318, port: 2, invalid: -1 }),
+    "nodesift.output-table-column-visibility.v1": JSON.stringify({ port: false, invalid: 3 }),
   });
   assert.deepEqual(loadCleaningSettings(), {
     tcpingFailureThresholdMs: 1000, lossRateFailureThresholdPercent: 10,
@@ -289,13 +289,13 @@ test("settings migrate legacy values and remove obsolete rename tags independent
   assert.equal("region" in rename.exit, false);
   assert.deepEqual(rename.entry, { type: false });
   assert.deepEqual(rename.route, { protocol: true, number: false });
-  assert.equal(JSON.parse(values.get("all2uri.batch-rename-settings")).schemaVersion, RENAME_SETTINGS_SCHEMA_VERSION);
+  assert.equal(JSON.parse(values.get("nodesift.batch-rename-settings")).schemaVersion, RENAME_SETTINGS_SCHEMA_VERSION);
   const tests = loadTestSettings();
   assert.equal(tests.tcpingTimeoutMs, 2000);
   assert.equal(tests.lossAttempts, 10);
   assert.equal(tests.lossConcurrency, 30);
   assert.equal(tests.entryDnsRetries, 2);
-  assert.equal(JSON.parse(values.get("all2uri.node-test-settings")).schemaVersion, SETTINGS_SCHEMA_VERSION);
+  assert.equal(JSON.parse(values.get("nodesift.node-test-settings")).schemaVersion, SETTINGS_SCHEMA_VERSION);
   assert.equal(loadCleaningSettings().bandwidthFailureThresholdMbps, 3);
   const location = loadRegionSettings();
   assert.deepEqual(location.entryMethods, ["NODE_NAME", "LOCAL_GEOIP", "REMOTE_API"]);
@@ -305,14 +305,14 @@ test("settings migrate legacy values and remove obsolete rename tags independent
   assert.equal(location.exitGeoIpDatabasePath, "D:/exit.dat");
   migrateRegionSettings(location);
   assert.deepEqual(loadRegionSettings(), location);
-  assert.equal(values.get("all2uri.exit-geoip-database-path"), "D:/exit.dat");
+  assert.equal(values.get("nodesift.exit-geoip-database-path"), "D:/exit.dat");
   assert.deepEqual(loadOutputColumnWidths(), { name: 318, port: 36 });
   assert.deepEqual(loadOutputColumnVisibility(), { port: false });
 });
 
 test("test settings migrate remembered or active fixed counts and discard obsolete concurrency fields", t => {
   const values = preferencesFor(t);
-  const key = "all2uri.node-test-settings";
+  const key = "nodesift.node-test-settings";
   const stored = {
     schemaVersion: 8,
     tcpingTimeoutMs: 735,
@@ -360,7 +360,7 @@ test("test settings migrate remembered or active fixed counts and discard obsole
 
 test("subscription settings migrate the fixed count or default and retain the open numeric range", t => {
   const values = preferencesFor(t);
-  const key = "all2uri.subscription-settings";
+  const key = "nodesift.subscription-settings";
   const legacy = { enabled: false, userAgentPreset: "custom", customUserAgent: "Fixture/1.0", timeoutSeconds: 75,
     concurrencyMode: "percent", concurrencyValues: { percent: 42, fixed: 2305 } };
   values.set(key, JSON.stringify(legacy));

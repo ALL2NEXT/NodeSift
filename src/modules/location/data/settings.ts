@@ -3,24 +3,24 @@ import { readPreference, writePreference } from "../../../core/storage/preferenc
 import { normalizeIntegerSetting } from "../../../shared/model/numeric-setting.ts";
 import { DEFAULT_REGION_LOOKUP_METHODS, REGION_LOOKUP_OPTIONS, type RegionLookupMethod } from "../domain/region.ts";
 
-const ENTRY_REGION_METHODS_STORAGE_KEY = "all2uri.entry-region-methods";
-const EXIT_REGION_METHODS_STORAGE_KEY = "all2uri.exit-region-methods";
-const ENTRY_REGION_CONCURRENCY_STORAGE_KEY = "all2uri.entry-region-concurrency";
-const EXIT_REGION_CONCURRENCY_STORAGE_KEY = "all2uri.exit-region-concurrency";
+const ENTRY_REGION_METHODS_STORAGE_KEY = "nodesift.entry-region-methods";
+const EXIT_REGION_METHODS_STORAGE_KEY = "nodesift.exit-region-methods";
+const ENTRY_REGION_CONCURRENCY_STORAGE_KEY = "nodesift.entry-region-concurrency";
+const EXIT_REGION_CONCURRENCY_STORAGE_KEY = "nodesift.exit-region-concurrency";
 const ENTRY_GEOIP_DATABASE_PATH_STORAGE_KEY =
-  "all2uri.entry-geoip-database-path";
-const EXIT_GEOIP_DATABASE_PATH_STORAGE_KEY = "all2uri.exit-geoip-database-path";
+  "nodesift.entry-geoip-database-path";
+const EXIT_GEOIP_DATABASE_PATH_STORAGE_KEY = "nodesift.exit-geoip-database-path";
 const LEGACY_REGION_LOOKUP_METHODS_STORAGE_KEY =
-  "all2uri.region-lookup-methods";
+  "nodesift.region-lookup-methods";
 const LEGACY_REGION_LOOKUP_CONCURRENCY_STORAGE_KEY =
-  "all2uri.region-lookup-concurrency";
-const LEGACY_GEOIP_DATABASE_PATH_STORAGE_KEY = "all2uri.geoip-database-path";
+  "nodesift.region-lookup-concurrency";
+const LEGACY_GEOIP_DATABASE_PATH_STORAGE_KEY = "nodesift.geoip-database-path";
 const LEGACY_DETECTED_IP_REGION_METHODS_STORAGE_KEY =
-  "all2uri.detected-ip-region-methods";
+  "nodesift.detected-ip-region-methods";
 const LEGACY_DETECTED_IP_REGION_CONCURRENCY_STORAGE_KEY =
-  "all2uri.detected-ip-region-concurrency";
+  "nodesift.detected-ip-region-concurrency";
 const LEGACY_DETECTED_IP_GEOIP_DATABASE_PATH_STORAGE_KEY =
-  "all2uri.detected-ip-geoip-database-path";
+  "nodesift.detected-ip-geoip-database-path";
 
 const DEFAULT_EXIT_REGION_METHODS: RegionLookupMethod[] = [
   "LOCAL_GEOIP",

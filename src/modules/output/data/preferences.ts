@@ -1,13 +1,13 @@
 import { readPreference, writePreference } from "../../../core/storage/preferences.ts";
 import { OUTPUT_COLUMN_MIN_WIDTH } from "../domain/columns.ts";
 const OUTPUT_COLUMN_WIDTHS_STORAGE_KEY =
-  "all2uri.output-table-column-widths.v2";
+  "nodesift.output-table-column-widths.v2";
 const OUTPUT_COLUMN_AUTO_FIT_STORAGE_KEY =
-  "all2uri.output-table-auto-fit-enabled.v1";
+  "nodesift.output-table-auto-fit-enabled.v1";
 const OUTPUT_COLUMN_VISIBILITY_STORAGE_KEY =
-  "all2uri.output-table-column-visibility.v1";
+  "nodesift.output-table-column-visibility.v1";
 const OUTPUT_COLUMN_GROUP_VISIBILITY_STORAGE_KEY =
-  "all2uri.output-table-column-group-visibility.v1";
+  "nodesift.output-table-column-group-visibility.v1";
 
 export function loadOutputColumnWidths(): Record<string, number> {
   try {

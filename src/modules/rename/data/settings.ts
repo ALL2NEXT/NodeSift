@@ -2,8 +2,8 @@ import { readPreference, writePreference } from "../../../core/storage/preferenc
 import { normalizeRenameSettings, RENAME_SETTINGS_SCHEMA_VERSION } from "../domain/preferences.ts";
 import type { RenameSettings } from "../domain/model.ts";
 
-const SETTINGS_KEY = "all2uri.batch-rename-settings";
-const LEGACY_TEST_SETTINGS_KEY = "all2uri.node-test-settings";
+const SETTINGS_KEY = "nodesift.batch-rename-settings";
+const LEGACY_TEST_SETTINGS_KEY = "nodesift.node-test-settings";
 
 function parsePreference(key: string): unknown {
   const raw = readPreference(key);

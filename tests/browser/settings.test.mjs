@@ -4,8 +4,8 @@ import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
-const testKey = "all2uri.node-test-settings";
-const subscriptionKey = "all2uri.subscription-settings";
+const testKey = "nodesift.node-test-settings";
+const subscriptionKey = "nodesift.subscription-settings";
 const rows = "#output-table-body tr[data-node-id]";
 const node = "trojan://fixture@first.example.test:443#测试节点";
 let server, browser, url;
@@ -317,10 +317,10 @@ test("link switches preserve dependent values and both kinds of priority list af
   await linkTab(page, "入口地区");
   const methods = page.locator("#entry-region-methods li");
   await methods.nth(1).locator(".settings-drag-handle").dragTo(methods.nth(0));
-  assert.equal((await read(page, "all2uri.entry-region-methods"))[0], "LOCAL_GEOIP");
+  assert.equal((await read(page, "nodesift.entry-region-methods"))[0], "LOCAL_GEOIP");
   await number(page, "entry-region-concurrency", 2048);
   await page.locator("#choose-entry-geoip-database").click();
-  await page.waitForFunction(() => localStorage.getItem("all2uri.entry-geoip-database-path") === "D:/fixtures/custom-geoip.dat");
+  await page.waitForFunction(() => localStorage.getItem("nodesift.entry-geoip-database-path") === "D:/fixtures/custom-geoip.dat");
   const geoOption = page.locator("#entry-region-methods").getByRole("checkbox", { name: "本地 GeoIP 数据库" });
   await geoOption.uncheck();
   assert.ok(await page.locator("#choose-entry-geoip-database").isDisabled());
@@ -698,6 +698,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   assert.equal(await page.locator('#clean-list-mode input[type="radio"]').count(), 2);
   assert.equal(await page.locator('[data-settings-open-editor="clean-list-mode"]').count(), 0);
 
+  await page.setViewportSize({ width: 900, height: 480 });
   await page.locator("#settings-tab-rename").click();
   const content = page.locator("#settings-content");
   const preview = page.locator(".settings-preview-group");

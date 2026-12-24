@@ -202,7 +202,7 @@ function stubPreferences(t, values) {
 }
 
 test("loads old settings once and persists the migrated schema without latency or speed tags", t => {
-  const key = "all2uri.batch-rename-settings";
+  const key = "nodesift.batch-rename-settings";
   const values = new Map([[key, JSON.stringify({ linkType: false, tcping: false, url204: false, averageSpeed: true, peakSpeed: true })]]);
   stubPreferences(t, values);
 
@@ -221,17 +221,17 @@ test("loads old settings once and persists the migrated schema without latency o
 });
 
 test("migrates the historical linkType stored with node test preferences", t => {
-  const values = new Map([["all2uri.node-test-settings", JSON.stringify({ linkType: false })]]);
+  const values = new Map([["nodesift.node-test-settings", JSON.stringify({ linkType: false })]]);
   stubPreferences(t, values);
 
   const settings = loadRenameSettings();
   assert.equal(settings.entry.type, false);
   assert.equal(settings.exit.type, false);
-  assert.equal(JSON.parse(values.get("all2uri.batch-rename-settings")).schemaVersion, 6);
+  assert.equal(JSON.parse(values.get("nodesift.batch-rename-settings")).schemaVersion, 6);
 });
 
 test("rewrites schema 2 settings without removed IP, latency, speed and original-name fields", t => {
-  const key = "all2uri.batch-rename-settings";
+  const key = "nodesift.batch-rename-settings";
   const optionalTags = renameSettings({
     entry: { type: false },
     exit: { type: false },

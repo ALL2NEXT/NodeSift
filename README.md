@@ -1,6 +1,6 @@
 ﻿# NodeSift
 
-[GitHub 仓库](https://github.com/ALL2NEXT/all2uri) · [问题反馈](https://github.com/ALL2NEXT/all2uri/issues)
+[GitHub 仓库](https://github.com/ALL2NEXT/NodeSift) · [问题反馈](https://github.com/ALL2NEXT/NodeSift/issues)
 
 **一站式代理节点处理工作台**<br>
 All-in-One Proxy Node Studio
@@ -119,8 +119,6 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
 Tauri 构建会将 Xform WASM、sing-box、Xray 和 libcronet 嵌入 NodeSift.exe。节点测试时按需解压 Go 内核到随机临时目录，并发任务共用同一内核文件，最后一个使用者退出时清理。GeoIP 和许可文件仍随安装包分发。详见[第三方资源](docs/third-party-resources.md)。
-
-首次运行新版时，应用会将 `%APPDATA%` 和 `%LOCALAPPDATA%` 下旧标识符 `com.all2uri.app` 中缺失的文件复制到 `com.nodesift.app`，保留已有目标文件；旧目录不会自动删除。
 
 ## 技术栈
 

@@ -1,7 +1,7 @@
 import { readPreference, writePreference } from "../../../core/storage/preferences.ts";
 import { normalizeSubscriptionSettings, type SubscriptionSettings } from "../domain/preferences.ts";
 
-const SETTINGS_KEY = "all2uri.subscription-settings";
+const SETTINGS_KEY = "nodesift.subscription-settings";
 
 export function loadSubscriptionSettings(): SubscriptionSettings {
   try {

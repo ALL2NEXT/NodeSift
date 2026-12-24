@@ -3,7 +3,7 @@ import type { NodeTestKind } from "../../../shared/model/native-contracts.ts";
 import { normalizeIntegerSetting } from "../../../shared/model/numeric-setting.ts";
 import { normalizeTestSettings, SETTINGS_SCHEMA_VERSION, TEST_CONCURRENCY, TEST_KINDS, type TestSettings } from "../domain/settings.ts";
 
-const SETTINGS_KEY = "all2uri.node-test-settings";
+const SETTINGS_KEY = "nodesift.node-test-settings";
 
 function migrateConcurrency(parsed: Record<string, unknown>): Record<string, unknown> {
   const migrated = { ...parsed };

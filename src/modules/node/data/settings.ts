@@ -3,11 +3,11 @@ import { readPreference, writePreference } from "../../../core/storage/preferenc
 import type { CleaningSettings, NodeCleaningRules } from "../domain/model.ts";
 import { normalizeCleaningSettings, normalizeNodeCleaningRules } from "../domain/preferences.ts";
 
-const CLEANING_SETTINGS_STORAGE_KEY = "all2uri.cleaning-settings";
-const CLEANING_RULES_STORAGE_KEY = "all2uri.node-cleaning-list-rules.v1";
-const LEGACY_NODE_TEST_SETTINGS_STORAGE_KEY = "all2uri.node-test-settings";
-const LEGACY_OUTPUT_FILTER_STORAGE_KEY = "all2uri.output-filter";
-const LEGACY_OUTPUT_FILTER_ENABLED_STORAGE_KEY = "all2uri.output-filter-enabled.v1";
+const CLEANING_SETTINGS_STORAGE_KEY = "nodesift.cleaning-settings";
+const CLEANING_RULES_STORAGE_KEY = "nodesift.node-cleaning-list-rules.v1";
+const LEGACY_NODE_TEST_SETTINGS_STORAGE_KEY = "nodesift.node-test-settings";
+const LEGACY_OUTPUT_FILTER_STORAGE_KEY = "nodesift.output-filter";
+const LEGACY_OUTPUT_FILTER_ENABLED_STORAGE_KEY = "nodesift.output-filter-enabled.v1";
 
 export function loadCleaningSettings(): CleaningSettings {
   try {

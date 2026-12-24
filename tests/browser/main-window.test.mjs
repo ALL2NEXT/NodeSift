@@ -296,7 +296,7 @@ test("import dialog keeps native focus behavior and handles clipboard, file, QR 
 });
 
 test("table default widths, keyboard resizing and automatic width adjustment remain available", async t => {
-  const page = await app(t, {}, { "all2uri.output-table-auto-fit-enabled.v1": "false" });
+  const page = await app(t, {}, { "nodesift.output-table-auto-fit-enabled.v1": "false" });
   await convert(page, node);
   const nameColumn = page.locator('col[data-column-key="name"]');
   const addressColumn = page.locator('col[data-column-key="server"]');
@@ -319,8 +319,8 @@ test("table default widths, keyboard resizing and automatic width adjustment rem
   await page.waitForFunction(() => Number.parseFloat(
     document.querySelector('col[data-column-key="name"]').style.width,
   ) !== 248);
-  assert.equal(await page.evaluate(() => localStorage.getItem("all2uri.output-table-auto-fit-enabled.v1")), "true");
-  assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("all2uri.output-table-column-widths.v2")).name < 248));
+  assert.equal(await page.evaluate(() => localStorage.getItem("nodesift.output-table-auto-fit-enabled.v1")), "true");
+  assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem("nodesift.output-table-column-widths.v2")).name < 248));
 });
 
 test("empty toolbar actions explain missing data only after selection", async t => {

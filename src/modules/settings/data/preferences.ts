@@ -1,6 +1,6 @@
 import { readPreference, writePreference } from "../../../core/storage/preferences.ts";
 
-const CATEGORY_KEY = "all2uri.settings-category";
+const CATEGORY_KEY = "nodesift.settings-category";
 
 export function loadSettingsCategory(): string | null {
   try {
