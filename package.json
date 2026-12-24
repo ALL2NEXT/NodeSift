@@ -15,6 +15,7 @@
     "pretypecheck": "npm run xform:build",
     "pretest": "npm run xform:build && node scripts/build-engines.mjs",
     "xform:build": "node scripts/build-xform.mjs",
+    "dev": "vite --port 1420 --strictPort",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
     "architecture": "node scripts/architecture/check.mjs",
@@ -22,6 +23,7 @@
     "test": "node --test tests/*.test.mjs",
     "test:settings": "npm run build && node --test tests/browser/settings.test.mjs",
     "test:ui": "npm run build && node --test tests/browser/*.test.mjs",
+    "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },
   "dependencies": {

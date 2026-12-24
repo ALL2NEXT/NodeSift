@@ -97,7 +97,6 @@ function mountApp() {
   const conversion = mountConversion({
     ...status,
     readImportInput: input.readImportInput,
-    isRemoteEnabled: subscriptions.preferences.isEnabled,
     readRemoteSettings: subscriptions.preferences.read,
     fetcher: subscriptions.fetcher,
     convert: runner.convert,

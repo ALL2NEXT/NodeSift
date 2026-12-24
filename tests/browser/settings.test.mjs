@@ -399,10 +399,13 @@ test("link switches preserve dependent values and both kinds of priority list af
 
 test("subscription settings migrate the saved fixed count and retain custom text and open-ended numbers", async (t) => {
   const page = await app(t, { [subscriptionKey]: JSON.stringify({
+    enabled: false,
     concurrencyMode: "percent", concurrencyValues: { percent: 81, fixed: 23 },
   }) });
   await openSettings(page, "remote-fetch");
-  await openEditor(page, "remote-fetch");
+  assert.equal(await page.getByRole("switch", { name: "远程订阅拉取" }).count(), 0);
+  assert.equal(await page.locator('[data-settings-open-editor="remote-fetch"]').count(), 0);
+  assert.ok(await page.locator("#remote-fetch-options").isVisible());
   await page.getByRole("combobox", { name: "User-Agent" }).selectOption("custom");
   await edit(page, "custom-user-agent", "UI-Test/1.0");
   await page.getByRole("switch", { name: "跳过证书验证" }).press("Space");
@@ -411,29 +414,19 @@ test("subscription settings migrate the saved fixed count and retain custom text
   await assertFixedConcurrency(page, "fetch-concurrency", 23, null);
   await number(page, "fetch-concurrency", 2305);
   await assertFixedConcurrency(page, "fetch-concurrency", 2305, null);
-  await closeEditor(page);
-  await page.getByRole("switch", { name: "远程订阅拉取" }).press("Space");
-  await openEditor(page, "remote-fetch");
-  assert.ok(await page.locator("#user-agent-select").isDisabled());
-  assert.ok(await page.locator("#remote-fetch-options").isHidden());
-  assert.ok(await page.locator("#fetch-concurrency-number").isDisabled());
   await closeSettings(page);
-  const remote = "https://first.example.test/sub";
-  await convert(page, `${node}\n${remote}`, 1);
-  assert.equal((await nativeCalls(page, "fetch_subscription")).length, 0);
 
   await page.reload();
   await openSettings(page, "remote-fetch");
-  assert.equal(await page.getByRole("switch", { name: "远程订阅拉取" }).isChecked(), false);
-  await page.getByRole("switch", { name: "远程订阅拉取" }).press("Space");
-  await openEditor(page, "remote-fetch");
   assert.equal(await page.locator("#custom-user-agent").inputValue(), "UI-Test/1.0");
   assert.equal(await page.locator("#fetch-concurrency-number").inputValue(), "2305");
   const settings = await read(page, subscriptionKey);
   assert.equal(settings.concurrency, 2305);
+  assert.ok(!("enabled" in settings));
   assert.ok(!("concurrencyMode" in settings));
   assert.ok(!("concurrencyValues" in settings));
   await closeSettings(page);
+  const remote = "https://first.example.test/sub";
   await convert(page, remote, 1);
   const [request] = await nativeCalls(page, "fetch_subscription");
   assert.equal(request.userAgent, "UI-Test/1.0");
@@ -630,7 +623,6 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   const categories = ["list", "remote-fetch", "speed-test", "ip-link-test", "cleaning", "rename"];
   const summaries = {
     list: ["output-column-summary"],
-    "remote-fetch": ["remote-fetch-summary"],
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
     "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary"],
     cleaning: ["clean-protocols-summary", "clean-regions-summary", "clean-tcping-summary", "clean-loss-summary", "clean-url204-summary", "clean-bandwidth-summary"],
@@ -670,12 +662,10 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   await page.locator("#settings-editor-close").click();
 
   await page.locator("#settings-tab-remote-fetch").click();
-  const remoteSummary = page.locator("#remote-fetch-summary");
-  assert.match(await remoteSummary.textContent(), /\d+/);
-  await page.locator('[data-settings-open-editor="remote-fetch"]').click();
+  const remoteTimeout = page.locator("#remote-timeout-seconds-number");
+  assert.equal(await remoteTimeout.inputValue(), "10");
   await number(page, "remote-timeout-seconds", 37);
-  assert.match(await remoteSummary.textContent(), /37 秒/);
-  await page.locator("#settings-editor-close").click();
+  assert.equal(await remoteTimeout.inputValue(), "37");
 
   await page.locator("#settings-tab-cleaning").click();
   const cleaningSummary = page.locator("#clean-tcping-summary");

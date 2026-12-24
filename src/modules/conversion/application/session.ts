@@ -23,7 +23,6 @@ interface SourceResult {
 
 export interface ConversionSessionOptions {
   readImportInput: () => DetectedImportInput | null;
-  isRemoteEnabled: () => boolean;
   readRemoteSettings: () => RemoteRequestSettings;
   fetcher: SubscriptionFetcher;
   convert: ConversionRunner;
@@ -41,7 +40,7 @@ export interface ConversionSessionOptions {
 }
 
 export function createConversionSession({
-  readImportInput, isRemoteEnabled, readRemoteSettings, fetcher, convert, onConversionReset,
+  readImportInput, readRemoteSettings, fetcher, convert, onConversionReset,
   onConversionResult, onRunningChange, onCancelling, setBusy, showToast, appendLog,
   clearLog, setProcessingStatus, updateProgress, setProgressSummary,
 }: ConversionSessionOptions) {
@@ -117,17 +116,7 @@ export function createConversionSession({
 
     const input = readImportInput();
     if (!input) return;
-    const remoteUrls = isRemoteEnabled()
-      ? input.urls
-      : [];
-    const skippedRemoteCount = input.urls.length - remoteUrls.length;
-
-    if (input.local.length === 0 && remoteUrls.length === 0) {
-      clearLog();
-      appendLog(`远程订阅拉取已关闭，跳过 ${skippedRemoteCount} 个远程地址。`);
-      showToast("远程订阅拉取已关闭，没有可转换的本地内容", true);
-      return;
-    }
+    const remoteUrls = input.urls;
 
     let remoteSettings: RemoteRequestSettings | null = null;
     if (remoteUrls.length > 0) {
@@ -220,9 +209,6 @@ export function createConversionSession({
 
     clearLog();
     appendLog(`开始处理：${totalSources} 个来源`);
-    if (skippedRemoteCount > 0) {
-      appendLog(`远程订阅拉取已关闭，跳过 ${skippedRemoteCount} 个远程地址。`);
-    }
     if (canFetchRemote && remoteSettings) {
       appendLog(
         `远程请求并发：固定 ${remoteSettings.concurrency} 个，本次实际并发 ${fetchConcurrency} 个`,

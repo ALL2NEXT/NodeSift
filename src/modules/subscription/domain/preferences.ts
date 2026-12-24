@@ -6,7 +6,6 @@ import {
 } from "./policy.ts";
 
 export interface SubscriptionSettings {
-  enabled: boolean;
   userAgentPreset: string;
   customUserAgent: string;
   skipCertificateVerification: boolean;
@@ -19,7 +18,6 @@ export function normalizeSubscriptionSettings(value: unknown): SubscriptionSetti
   const stored = value && typeof value === "object" ? value as Partial<SubscriptionSettings> : {};
   const preset = stored.userAgentPreset;
   return {
-    enabled: stored.enabled !== false,
     userAgentPreset: typeof preset === "string" && (preset === "custom" || Object.prototype.hasOwnProperty.call(USER_AGENT_PRESETS, preset)) ? preset : "auto",
     customUserAgent: typeof stored.customUserAgent === "string" ? stored.customUserAgent : "",
     skipCertificateVerification: stored.skipCertificateVerification !== false,

@@ -366,9 +366,10 @@ test("subscription settings migrate the fixed count or default and retain the op
   values.set(key, JSON.stringify(legacy));
   const settings = loadSubscriptionSettings();
   assert.equal(settings.concurrency, 2305);
-  assert.equal(settings.enabled, false);
+  assert.ok(!("enabled" in settings));
   assert.equal(settings.timeoutSeconds, 75);
   assert.equal(settings.customUserAgent, "Fixture/1.0");
+  assert.ok(!("enabled" in JSON.parse(values.get(key))));
   assert.ok(!("concurrencyMode" in JSON.parse(values.get(key))));
   assert.ok(!("concurrencyValues" in JSON.parse(values.get(key))));
   assert.deepEqual(loadSubscriptionSettings(), settings);

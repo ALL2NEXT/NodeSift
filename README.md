@@ -82,7 +82,7 @@ HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI�
 
 ## 远程订阅与数据处理
 
-- 订阅请求由 Rust 原生层发起，不受 WebView CORS 限制。默认启用远程订阅拉取，默认 User-Agent 为自动识别。
+- 订阅请求由 Rust 原生层发起，不受 WebView CORS 限制。输入中的远程订阅地址会直接拉取，默认 User-Agent 为自动识别。
 - 界面默认超时 10 秒，最大重定向 5 次，并发数量为 10。实际并发取配置值和本批远程请求数中的较小值。超时可设为 1 秒以上，重定向可设为 0 次以上。
 - 连接超时为 10 秒。TLS 证书验证选项名为“跳过证书验证”，当前界面默认勾选；取消勾选后会校验证书。
 - 订阅 URL 和每一跳的重定向目标只限制为 HTTP/HTTPS。请求不会默认阻止本机、局域网或其他特殊用途地址；每次连接仍会解析并固定该跳的地址。请只导入可信的订阅地址。
@@ -98,10 +98,11 @@ HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI�
 - Node.js 24（与 CI 一致，支持直接执行测试引用的 TypeScript）
 - Rust stable 和 Windows 构建工具链
 
-安装依赖、构建前端或构建 Windows NSIS 安装包：
+安装依赖、开发预览、构建前端或构建 Windows NSIS 安装包：
 
 ```powershell
 npm ci
+npm run tauri:dev
 npm run build
 npm run tauri:build -- --ci -- --locked
 ```

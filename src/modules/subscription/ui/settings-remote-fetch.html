@@ -3,25 +3,10 @@
     <h2 id="settings-remote-fetch-page-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-cloud" /></svg>远程订阅</h2>
   </header>
 
-  <fieldset class="settings-fieldset" id="settings-remote-fetch-title" aria-label="订阅获取" data-settings-group>
-    <div class="settings-setting-list">
-      <div class="settings-setting-row">
-        <div class="settings-setting-copy">
-          <label class="settings-setting-name" id="remote-subscription-fetch-title" for="remote-subscription-fetch-enabled" data-settings-search>远程订阅拉取</label>
-          <output class="settings-summary" id="remote-fetch-summary" aria-label="远程订阅关键参数"></output>
-        </div>
-        <span class="settings-setting-control">
-          <input class="settings-switch" id="remote-subscription-fetch-enabled" type="checkbox" role="switch" aria-labelledby="remote-subscription-fetch-title" aria-controls="remote-fetch-options" />
-        </span>
-        <button class="settings-setting-action-button" type="button" data-settings-open-editor="remote-fetch" data-settings-editor-title="远程订阅参数"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
-      </div>
-    </div>
-  </fieldset>
-
-  <div class="settings-editor-templates" hidden>
-    <section class="settings-page-group" data-settings-editor-panel="remote-fetch" data-settings-group hidden>
-      <h3 class="settings-group-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>远程订阅参数</h3>
-      <fieldset class="settings-fieldset" id="remote-fetch-options" aria-label="远程订阅参数" data-settings-collapse>
+  <div class="settings-page-groups">
+    <section class="settings-page-group" data-settings-group aria-labelledby="settings-remote-fetch-title">
+      <h3 class="settings-group-title" id="settings-remote-fetch-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>远程订阅拉取</h3>
+      <fieldset class="settings-fieldset" id="remote-fetch-options" aria-labelledby="settings-remote-fetch-title">
         <label class="settings-row">
           <span>User-Agent</span>
           <select id="user-agent-select" class="settings-control settings-select">

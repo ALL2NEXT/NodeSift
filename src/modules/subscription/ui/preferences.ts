@@ -15,18 +15,13 @@ export function mountSubscriptionPreferences(
 ) {
   let settings = initial;
   let requestCount = 0;
-  function renderSummary() {
-    dom.settingsSummary.textContent = `并发 ${settings.concurrency} · 超时 ${settings.timeoutSeconds} 秒 · 重定向 ${settings.maxRedirects} 次`;
-  }
 
   function update(patch: Partial<SubscriptionSettings>) {
     settings = { ...settings, ...patch };
     save(settings);
-    renderSummary();
     if (isValidationVisible()) setValidation();
   }
 
-  bindSettingSwitch(dom.remoteSubscriptionFetchEnabled, settings.enabled, (enabled) => update({ enabled }));
   bindSettingSwitch(dom.skipCertificateVerification, settings.skipCertificateVerification,
     (skipCertificateVerification) => update({ skipCertificateVerification }));
 
@@ -49,10 +44,8 @@ export function mountSubscriptionPreferences(
       const effective = resolveFetchConcurrency(value, requestCount);
       return `预计并发 ${effective} 个 · 调度上限 ${requestCount} 个（本批请求数）`;
     });
-  renderSummary();
 
   return {
-    isEnabled: () => settings.enabled,
     setRequestCount(total: number) {
       requestCount = total;
       concurrency.refreshEstimate();
@@ -66,8 +59,7 @@ export function mountSubscriptionPreferences(
       }
     },
     setDisabled(disabled: boolean) {
-      dom.settingsGroup.disabled = disabled;
-      dom.remoteFetchOptions.disabled = disabled || !settings.enabled;
+      dom.remoteFetchOptions.disabled = disabled;
     },
   };
 }
