@@ -1,6 +1,6 @@
 # 第三方资源
 
-Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清单在 `src-tauri/tauri.conf.json`。下面的哈希来自本机 `Get-FileHash -Algorithm SHA256`。
+Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清单在 `src-tauri/tauri.conf.json`。下面的哈希来自本机 `Get-FileHash -Algorithm SHA256`。应用设置中的「关于」页展示下列核心版本、资源文件大小与许可信息，修改此处内容时需同步更新该页面。
 
 | 文件 | 字节 | SHA-256 |
 | --- | ---: | --- |

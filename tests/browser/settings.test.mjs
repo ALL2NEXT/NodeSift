@@ -1,9 +1,11 @@
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
+const appVersion = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 const testKey = "nodesift.node-test-settings";
 const subscriptionKey = "nodesift.subscription-settings";
 const rows = "#output-table-body tr[data-node-id]";
@@ -569,8 +571,8 @@ test("settings navigation and control groups fit the desktop and narrow layouts"
     await page.setViewportSize({ width, height: 780 });
     await page.locator("#settings-button").click();
     const categories = page.getByRole("navigation", { name: "设置分类" }).getByRole("button");
-    assert.equal(await categories.count(), 6);
-    for (const category of ["remote-fetch", "speed-test", "ip-link-test", "cleaning", "list", "rename"]) {
+    assert.equal(await categories.count(), 7);
+    for (const category of ["remote-fetch", "speed-test", "ip-link-test", "cleaning", "list", "rename", "about"]) {
       await openSettings(page, category);
       assert.equal(await page.locator(".settings-nav-button[aria-current=page]:visible").count(), 1);
       assert.ok(await page.locator("#settings-content").evaluate((element) => element.scrollWidth <= element.clientWidth + 1), `${category} at ${width}px`);
@@ -675,7 +677,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   assert.equal(Math.round(expectedSize.width), 920);
   assert.equal(Math.round(expectedSize.height), 640);
 
-  const categories = ["list", "remote-fetch", "speed-test", "ip-link-test", "cleaning", "rename"];
+  const categories = ["list", "remote-fetch", "speed-test", "ip-link-test", "cleaning", "rename", "about"];
   const summaries = {
     list: ["output-column-summary-basic", "output-column-summary-source-info", "output-column-summary-link-quality", "output-column-summary-ip-quality"],
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
@@ -799,12 +801,33 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   assert.ok(narrowSize.width <= 378 && narrowSize.height <= 288);
 });
 
+test("about page shows app version, open-source cores, bundled resources and licenses", async (t) => {
+  const page = await app(t);
+  await openSettings(page, "about");
+  const pane = page.locator("#settings-pane-about");
+  assert.ok(await pane.isVisible());
+  assert.equal(await page.locator("#about-app-version").textContent(), appVersion);
+  const text = await pane.textContent();
+  for (const content of [
+    "NodeSift", "Xform", "Xray-core", "sing-box", "内置 GeoIP 数据库", "geoip.dat",
+    "libcronet.dll", "v26.10.21", "v1.15.0-beta.4", "15.8 MiB", "9.5 MiB",
+    "MPL-2.0", "GPL-3.0", "ISC", "Lucide",
+  ]) assert.ok(text.includes(content), content);
+
+  const search = page.getByRole("searchbox", { name: "搜索设置项" });
+  await search.fill("Xray");
+  await page.locator("#settings-search-list").getByRole("button").filter({ hasText: "Xray-core" }).first().click();
+  assert.equal(await page.locator("#settings-tab-about").getAttribute("aria-current"), "page");
+  assert.ok(await pane.isVisible());
+  assert.equal(await pane.locator(".settings-search-target").textContent(), "Xray-core");
+});
+
 test("search opens the correct page and parameter editor, locates controls and remembers the category", async (t) => {
   const page = await app(t);
   await openSettings(page, "rename");
   const search = page.getByRole("searchbox", { name: "搜索设置项" });
   await search.fill("测量时长");
-  assert.equal(await page.getByRole("navigation", { name: "设置分类" }).getByRole("button").count(), 6);
+  assert.equal(await page.getByRole("navigation", { name: "设置分类" }).getByRole("button").count(), 7);
   await search.press("Enter");
   assert.equal(await page.locator("#settings-tab-speed-test").getAttribute("aria-current"), "page");
   assert.ok(await page.locator("#node-test-bandwidth-duration").evaluate((row) =>
