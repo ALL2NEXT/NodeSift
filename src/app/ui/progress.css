@@ -73,7 +73,7 @@
   display: grid;
   min-width: 0;
   min-height: 32px;
-  grid-template-columns: minmax(0, 1fr) minmax(140px, 2fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
   padding: 3px 12px;
@@ -207,11 +207,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 3px 10px;
     padding-inline: 9px;
-  }
-
-  .task-progress {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 
   .status-current {

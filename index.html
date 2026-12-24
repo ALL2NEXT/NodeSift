@@ -31,6 +31,12 @@
         <div class="toolbar-cluster" aria-label="表格显示">
 <!--#include src/modules/output/ui/toolbar.html -->
         </div>
+        <div class="toolbar-progress task-progress" role="group" aria-label="任务进度">
+          <div class="progress-copy" id="progress-copy" data-state="idle" aria-live="polite">准备就绪</div>
+          <div class="progress-track" aria-hidden="true">
+            <span id="progress-bar"></span>
+          </div>
+        </div>
         <button class="secondary-button toolbar-settings" id="settings-button" type="button" aria-haspopup="dialog" aria-controls="app-settings-dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-settings" /></svg>设置</button>
       </header>
 

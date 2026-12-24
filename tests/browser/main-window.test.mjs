@@ -145,6 +145,8 @@ test("main layout uses the full workspace at narrow sizes and high DPI", async t
   assert.equal(await page.locator("#output-table-wrap").isVisible(), false);
   assert.equal(await page.locator("#log-panel").evaluate(details => details.open), false);
   assert.equal(await page.locator("#operation-panel").count(), 0);
+  assert.equal(await page.locator("#main-toolbar #progress-bar").count(), 1);
+  assert.equal(await page.locator(".app-footer #progress-bar").count(), 0);
   await page.locator("#empty-import-button").click();
   assert.equal(await page.locator("#import-dialog").evaluate(dialog => dialog.open), true);
   await page.locator("#import-dialog-close").click();
