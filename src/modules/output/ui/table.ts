@@ -55,6 +55,7 @@ export function createOutputTableView({
       const header = document.createElement("th");
       header.scope = "col";
       header.className = column.className ?? "";
+      header.dataset.columnKey = column.key;
       header.textContent = column.label;
       const handle = document.createElement("span");
       handle.className = "output-column-resizer";
@@ -88,6 +89,7 @@ export function createOutputTableView({
           cell = textCell("节点统计", "output-table-summary-label");
         else if (column.renderFooter) cell = column.renderFooter(entries);
         else cell = textCell("", "output-table-summary-empty");
+        cell.dataset.columnKey = column.key;
         summaryRow.append(cell);
       }
       const filler = document.createElement("td");
@@ -106,6 +108,7 @@ export function createOutputTableView({
     row.dataset.nodeId = entry.id;
     const cells = renderedOutputColumns.map((column) => {
       const cell = column.renderCell(entry, index);
+      cell.dataset.columnKey = column.key;
       if (column.className) cell.classList.add(...column.className.split(/\s+/).filter(Boolean));
       return cell;
     });

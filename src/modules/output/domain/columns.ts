@@ -10,15 +10,15 @@ export const OUTPUT_COLUMN_DEFAULT_WIDTHS: Record<string, number> = {
   transport: 96,
   conversionStatus: 120,
   server: 150,
-  port: 58,
+  port: 64,
   entryIp: 138,
-  entryRegion: 112,
-  entryType: 76,
+  entryRegion: 120,
+  entryType: 88,
   exitIp: 138,
-  exitRegion: 112,
-  exitType: 76,
-  rtt: 92,
-  loss: 82,
+  exitRegion: 120,
+  exitType: 88,
+  rtt: 96,
+  loss: 88,
   http: 104,
   average: 112,
   peak: 112,
@@ -26,7 +26,7 @@ export const OUTPUT_COLUMN_DEFAULT_WIDTHS: Record<string, number> = {
 };
 
 export const OUTPUT_COLUMN_MIN_WIDTH = 36;
-export const OUTPUT_TABLE_ROW_HEIGHT_ESTIMATE = 41;
+export const OUTPUT_TABLE_ROW_HEIGHT_ESTIMATE = 36;
 export const OUTPUT_TABLE_VIRTUALIZATION_THRESHOLD = 200;
 export const OUTPUT_TABLE_OVERSCAN_ROWS = 8;
 
