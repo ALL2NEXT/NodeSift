@@ -38,10 +38,9 @@ export function mountOutput({
     dom, outputTableColumns, getColumnVisibility: columns.getVisibility, applyColumnWidths: layout.applyOutputColumnWidths,
     getOutputEntries, renderOutput: render,
   });
-  function render(updateSummary = true) {
+  function render() {
     const entries = getOutputEntries();
-    const columnsChanged = table.renderOutputTableHeader();
-    if (updateSummary || columnsChanged) table.renderOutputTableFooter(entries);
+    table.renderOutputTableHeader();
     table.renderOutputTableRows(true);
     dom.outputTableWrap.hidden = entries.length === 0;
     dom.outputEmptyState.hidden = entries.length > 0;

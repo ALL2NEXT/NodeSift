@@ -32,6 +32,7 @@ export const OUTPUT_TABLE_OVERSCAN_ROWS = 8;
 
 export type OutputColumnGroupId =
   | "basic"
+  | "sourceInfo"
   | "linkQuality"
   | "ipQuality";
 
@@ -39,14 +40,18 @@ export const OUTPUT_COLUMN_GROUPS: Array<{
   id: OutputColumnGroupId;
   label: string;
 }> = [
-  { id: "basic", label: "基础信息" },
+  { id: "basic", label: "节点信息" },
+  { id: "sourceInfo", label: "来源信息" },
   { id: "linkQuality", label: "性能测试" },
   { id: "ipQuality", label: "拓扑测试" },
 ];
 
 export const OUTPUT_COLUMN_GROUP_BY_KEY = new Map<string, OutputColumnGroupId>([
-  ...["index", "name", "protocol", "securityLayer", "transport", "conversionStatus", "server", "port"].map(
+  ...["name", "protocol", "securityLayer", "transport", "server", "port"].map(
     (key) => [key, "basic"] as const,
+  ),
+  ...["index", "conversionStatus"].map(
+    (key) => [key, "sourceInfo"] as const,
   ),
   ...["rtt", "loss", "http", "average", "peak", "perSecond"].map(
     (key) => [key, "linkQuality"] as const,

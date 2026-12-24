@@ -17,7 +17,6 @@ export function createColumnVisibility(
   const outputColumnVisibility: Record<string, boolean> = Object.fromEntries(
     Object.entries(initial).filter(([key]) => activeColumnKeys.has(key)),
   );
-  outputColumnVisibility.conversionStatus = true;
   const outputColumnGroupVisibility: Record<string, boolean> = Object.fromEntries(
     OUTPUT_COLUMN_GROUPS.map(({ id }) => [id, initialGroupVisibility[id] !== false]),
   );
@@ -72,7 +71,6 @@ export function createColumnVisibility(
       const groupOptions = columns.filter((column) => groupFor(column.key) === group.id).map((column) => {
         const name = column.label;
         const option = createSettingCheckbox(name, outputColumnVisibility[column.key] !== false);
-        option.input.disabled = column.key === "conversionStatus";
         option.input.setAttribute("aria-label", `显示${name}列`);
         return { ...option, key: column.key };
       });

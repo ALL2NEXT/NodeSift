@@ -17,7 +17,6 @@ export function getOutputElements() {
     outputTableColumns: getElement<HTMLElement>("output-table-columns"),
     outputTableHead: getElement<HTMLTableSectionElement>("output-table-head"),
     outputTableBody: getElement<HTMLTableSectionElement>("output-table-body"),
-    outputTableFoot: getElement<HTMLTableSectionElement>("output-table-foot"),
   };
 }
 

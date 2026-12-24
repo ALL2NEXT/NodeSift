@@ -6,7 +6,6 @@ export interface OutputTableColumn {
   width: number;
   className?: string;
   renderCell: (entry: NodeRow, index: number) => HTMLTableCellElement;
-  renderFooter?: (entries: readonly NodeRow[]) => HTMLTableCellElement;
 }
 
 export function textCell(

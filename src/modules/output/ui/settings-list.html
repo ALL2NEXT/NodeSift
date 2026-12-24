@@ -6,11 +6,19 @@
   <div class="settings-setting-list">
     <div class="settings-setting-row">
       <div class="settings-setting-copy">
-        <span class="settings-setting-name" data-settings-search>基础信息</span>
-        <output class="settings-summary" id="output-column-summary-basic" data-output-column-summary="basic" aria-label="基础信息已启用列数"></output>
+        <span class="settings-setting-name" data-settings-search>节点信息</span>
+        <output class="settings-summary" id="output-column-summary-basic" data-output-column-summary="basic" aria-label="节点信息已启用列数"></output>
       </div>
       <span class="settings-setting-placeholder" aria-hidden="true"></span>
-      <button class="settings-setting-action-button" type="button" data-settings-open-editor="output-columns-basic" data-settings-editor-title="基础信息"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+      <button class="settings-setting-action-button" type="button" data-settings-open-editor="output-columns-basic" data-settings-editor-title="节点信息"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+    </div>
+    <div class="settings-setting-row">
+      <div class="settings-setting-copy">
+        <span class="settings-setting-name" data-settings-search>来源信息</span>
+        <output class="settings-summary" id="output-column-summary-source-info" data-output-column-summary="sourceInfo" aria-label="来源信息已启用列数"></output>
+      </div>
+      <span class="settings-setting-placeholder" aria-hidden="true"></span>
+      <button class="settings-setting-action-button" type="button" data-settings-open-editor="output-columns-sourceInfo" data-settings-editor-title="来源信息"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-file" /></svg>参数</button>
     </div>
     <div class="settings-setting-row">
       <div class="settings-setting-copy">
@@ -33,10 +41,18 @@
   <div class="settings-editor-templates" hidden>
     <section class="settings-page-group" data-settings-editor-panel="output-columns-basic" data-settings-group aria-labelledby="settings-list-basic-title" hidden>
       <div class="settings-column-group-heading">
-        <h3 class="settings-group-title" id="settings-list-basic-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-list" /></svg>基础信息</h3>
+        <h3 class="settings-group-title" id="settings-list-basic-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-list" /></svg>节点信息</h3>
         <span data-output-column-toggle="basic"></span>
       </div>
       <div class="settings-options" data-output-column-group="basic" role="group" aria-labelledby="settings-list-basic-title"></div>
+    </section>
+
+    <section class="settings-page-group" data-settings-editor-panel="output-columns-sourceInfo" data-settings-group aria-labelledby="settings-list-source-info-title" hidden>
+      <div class="settings-column-group-heading">
+        <h3 class="settings-group-title" id="settings-list-source-info-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-file" /></svg>来源信息</h3>
+        <span data-output-column-toggle="sourceInfo"></span>
+      </div>
+      <div class="settings-options" data-output-column-group="sourceInfo" role="group" aria-labelledby="settings-list-source-info-title"></div>
     </section>
 
     <section class="settings-page-group" data-settings-editor-panel="output-columns-linkQuality" data-settings-group aria-labelledby="settings-list-link-quality-title" hidden>

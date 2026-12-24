@@ -1,5 +1,5 @@
 import type { NodeRow } from "../../node/api.ts";
-import { textCell, type OutputTableColumn } from "./column.ts";
+import type { OutputTableColumn } from "./column.ts";
 import type { OutputElements } from "./elements.ts";
 import {
   OUTPUT_TABLE_OVERSCAN_ROWS,
@@ -78,28 +78,6 @@ export function createOutputTableView({
     return true;
   }
 
-  function renderOutputTableFooter(entries: readonly NodeRow[]) {
-    if (entries.length === 0) {
-      dom.outputTableFoot.replaceChildren();
-    } else {
-      const summaryRow = document.createElement("tr");
-      for (const column of renderedOutputColumns) {
-        let cell: HTMLTableCellElement;
-        if (column.key === "name")
-          cell = textCell("节点统计", "output-table-summary-label");
-        else if (column.renderFooter) cell = column.renderFooter(entries);
-        else cell = textCell("", "output-table-summary-empty");
-        cell.dataset.columnKey = column.key;
-        summaryRow.append(cell);
-      }
-      const filler = document.createElement("td");
-      filler.className = "output-table-filler";
-      filler.setAttribute("aria-hidden", "true");
-      summaryRow.append(filler);
-      dom.outputTableFoot.replaceChildren(summaryRow);
-    }
-  }
-
   function renderOutputTableRow(
     entry: NodeRow,
     index: number,
@@ -146,13 +124,10 @@ export function createOutputTableView({
       dom.outputTableHead.rows[0]?.getBoundingClientRect().height ||
       OUTPUT_TABLE_ROW_HEIGHT_ESTIMATE;
     const virtualized = entries.length > OUTPUT_TABLE_VIRTUALIZATION_THRESHOLD;
-    const footerHeight =
-      dom.outputTableFoot.rows[0]?.getBoundingClientRect().height || 0;
     const maxScrollTop = Math.max(
       0,
       headerHeight +
-        entries.length * rowHeight +
-        footerHeight -
+        entries.length * rowHeight -
         dom.outputTableWrap.clientHeight,
     );
     if (dom.outputTableWrap.scrollTop > maxScrollTop)
@@ -263,7 +238,6 @@ export function createOutputTableView({
   return {
     getRenderedOutputColumns: () => renderedOutputColumns,
     renderOutputTableHeader,
-    renderOutputTableFooter,
     renderOutputTableRows,
     renderOutputTableRow,
     scheduleOutputTableRows,

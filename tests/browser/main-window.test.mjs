@@ -201,6 +201,8 @@ test("main layout uses the full workspace at narrow sizes and high DPI", async t
   await convert(page, node);
   assert.equal(await page.locator("#output-empty-state").isVisible(), false);
   assert.equal(await page.locator("#output-table-wrap").isVisible(), true);
+  assert.equal(await page.locator("#output-table tfoot, #output-table-foot").count(), 0);
+  assert.equal(await page.locator("#output-table").getByText("节点统计").count(), 0);
   const tableBounds = await page.locator("#output-table-wrap").evaluate(element => ({
     width: element.clientWidth,
     scrollWidth: element.scrollWidth,

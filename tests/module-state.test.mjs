@@ -222,8 +222,12 @@ test("fixed concurrency respects each probe limit and the number of pending task
 
 test("output columns group link measurements and IP results by quality dimension", () => {
   assert.deepEqual(OUTPUT_COLUMN_GROUPS.map(({ id, label }) => [id, label]), [
-    ["basic", "基础信息"], ["linkQuality", "性能测试"], ["ipQuality", "拓扑测试"],
+    ["basic", "节点信息"], ["sourceInfo", "来源信息"], ["linkQuality", "性能测试"], ["ipQuality", "拓扑测试"],
   ]);
+  for (const key of ["index", "conversionStatus"])
+    assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "sourceInfo");
+  for (const key of ["name", "protocol", "securityLayer", "transport", "server", "port"])
+    assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "basic");
   for (const key of ["rtt", "loss", "http", "average", "peak", "perSecond"])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "linkQuality");
   for (const key of ["entryIp", "entryRegion", "entryType", "exitIp", "exitRegion", "exitType"])

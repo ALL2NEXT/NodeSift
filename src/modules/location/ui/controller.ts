@@ -14,7 +14,7 @@ export interface RegionPanelOptions {
   getOutputEntries: () => readonly NodeRow[];
   testing: NodeTestController;
   isRunning: () => boolean;
-  renderOutput: (updateSummary?: boolean) => void;
+  renderOutput: () => void;
   scheduleOutputRender: () => void;
   appendLog: (message: string, isError?: boolean) => void;
   showToast: (message: string, isError?: boolean) => void;

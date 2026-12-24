@@ -22,9 +22,8 @@ export function createColumnProjection(
     width: number,
     renderCell: OutputTableColumn["renderCell"],
     className = "",
-    renderFooter?: OutputTableColumn["renderFooter"],
   ): OutputTableColumn {
-    return { key, label, width, className, renderCell, renderFooter };
+    return { key, label, width, className, renderCell };
   }
 
   function outputTableColumns(): OutputTableColumn[] {
@@ -103,15 +102,6 @@ export function createColumnProjection(
           );
         },
         "is-centered",
-        (entries) => {
-          const count = (status: NodeRow["conversionStatus"]) =>
-            entries.filter((entry) => entry.conversionStatus === status).length;
-          return textCell(
-            `完整 ${count("complete")} · 有损 ${count("lossy")} · 不可转换 ${count("invalid") + count("unsupported")}`,
-            "output-table-summary-cell",
-            `可导出 URI ${entries.filter((entry) => entry.uri).length} 条`,
-          );
-        },
       ),
     ];
 

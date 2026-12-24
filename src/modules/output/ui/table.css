@@ -249,33 +249,6 @@ body.resizing-output-columns * {
   background: #2fb8d6;
 }
 
-.output-table-summary-label,
-.output-table-summary-cell,
-.output-table-summary-empty {
-  position: sticky;
-  bottom: 0;
-  height: 30px !important;
-  padding: 3px 8px !important;
-  font-size: 12px;
-  font-weight: 650;
-  background: #f8fafc;
-  border-top: 1px solid var(--table-header-border);
-}
-
-.output-table-summary-label {
-  color: #40516a !important;
-  text-align: left !important;
-}
-
-.output-table-summary-cell {
-  color: #065f46 !important;
-  background: #ecfdf5;
-}
-
-.output-table-summary-empty {
-  color: transparent !important;
-}
-
 .output-table-index {
   color: var(--text-muted) !important;
   font-size: 12px;

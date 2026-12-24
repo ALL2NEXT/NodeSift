@@ -442,24 +442,41 @@ test("column visibility, naming and cleaning affect the output and restore their
   const other = "vless://123e4567-e89b-12d3-a456-426614174000@second.example.test:443#其他节点";
   await convert(page, `${node}\n${other}`, 2);
   await openSettings(page, "list");
-  assert.equal(await page.locator('[data-settings-open-editor^="output-columns-"]').count(), 3);
+  assert.equal(await page.locator('[data-settings-open-editor^="output-columns-"]').count(), 4);
   const columnSummary = page.locator("#output-column-summary-basic");
   const initialColumnSummary = await columnSummary.textContent();
   assert.match(initialColumnSummary, /^已启用 \d+\/\d+ 列$/);
+  assert.match(await page.locator("#output-column-summary-source-info").textContent(), /^已启用 \d+\/\d+ 列$/);
   assert.match(await page.locator("#output-column-summary-link-quality").textContent(), /^已启用 \d+\/\d+ 列$/);
   assert.match(await page.locator("#output-column-summary-ip-quality").textContent(), /^已启用 \d+\/\d+ 列$/);
   await openEditor(page, "output-columns-basic");
   const group = page.locator('[data-output-column-group="basic"]');
   assert.equal(await group.getByRole("checkbox", { name: /显示全部/ }).count(), 0);
+  assert.equal(await group.getByRole("checkbox", { name: "显示转换状态列" }).count(), 0);
+  assert.equal(await group.getByRole("checkbox", { name: "显示序号列" }).count(), 0);
   const type = group.getByRole("checkbox", { name: "显示协议列" });
   await type.uncheck();
   assert.notEqual(await columnSummary.textContent(), initialColumnSummary);
-  assert.ok(await group.getByRole("checkbox", { name: "显示转换状态列" }).isChecked());
   assert.equal(await page.locator('col[data-column-key="protocol"]').count(), 0);
   await type.check();
   assert.equal(await columnSummary.textContent(), initialColumnSummary);
   assert.equal(await page.locator('col[data-column-key="protocol"]').count(), 1);
   await type.uncheck();
+  await closeEditor(page);
+  await openEditor(page, "output-columns-sourceInfo");
+  const sourceGroup = page.locator('[data-output-column-group="sourceInfo"]');
+  const sourceSummary = page.locator("#output-column-summary-source-info");
+  const beforeSourceSummary = await sourceSummary.textContent();
+  assert.ok(await sourceGroup.getByRole("checkbox", { name: "显示序号列" }).isChecked());
+  const conversionStatus = sourceGroup.getByRole("checkbox", { name: "显示转换状态列" });
+  assert.ok(await conversionStatus.isChecked());
+  assert.ok(await conversionStatus.isEnabled());
+  await conversionStatus.uncheck();
+  assert.equal(await page.locator('col[data-column-key="conversionStatus"]').count(), 0);
+  assert.notEqual(await sourceSummary.textContent(), beforeSourceSummary);
+  await conversionStatus.check();
+  assert.equal(await page.locator('col[data-column-key="conversionStatus"]').count(), 1);
+  assert.equal(await sourceSummary.textContent(), beforeSourceSummary);
   await closeEditor(page);
 
   await openSettings(page, "rename");
@@ -639,7 +656,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
 
   const categories = ["list", "remote-fetch", "speed-test", "ip-link-test", "cleaning", "rename"];
   const summaries = {
-    list: ["output-column-summary-basic", "output-column-summary-link-quality", "output-column-summary-ip-quality"],
+    list: ["output-column-summary-basic", "output-column-summary-source-info", "output-column-summary-link-quality", "output-column-summary-ip-quality"],
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
     "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary"],
     cleaning: ["clean-batch-summary", "clean-protocols-summary", "clean-regions-summary"],
