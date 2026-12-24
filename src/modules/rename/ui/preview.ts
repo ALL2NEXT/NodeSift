@@ -16,11 +16,26 @@ const previewRegions: Record<"entry" | "exit", RegionSummary> = {
 const previewResults: Partial<Record<NodeTestKind, NodeTestResponse>> = {
   entry: {
     success: true,
-    entryIps: ["104.16.0.1"],
+    ipv4: ["104.16.0.1"],
+    ipv4Status: "detected",
+    ipv6Status: "empty",
+    ipStack: "ipv4",
+    ipCount: 1,
+    detectionTimeMs: 18,
     cdnTypeDetected: true,
     cdnProvider: "Cloudflare",
   },
-  exit: { success: true, exitIp: "203.0.113.10", cdnTypeDetected: true, cdnProvider: "Cloudflare" },
+  exit: {
+    success: true,
+    ipv4: ["203.0.113.10"],
+    ipv4Status: "detected",
+    ipv6Status: "timeout",
+    ipStack: "ipv4",
+    ipCount: 1,
+    detectionTimeMs: 42,
+    cdnTypeDetected: true,
+    cdnProvider: "Cloudflare",
+  },
 };
 
 export function buildRenamePreview(settings: RenameSettings): string {

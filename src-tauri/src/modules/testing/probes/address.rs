@@ -38,18 +38,6 @@ const CDN_NETS: &[(&str, &str)] = &[
     ("Gcore", "95.85.0.0/16"),
 ];
 
-pub(super) fn is_ip(value: &str) -> bool {
-    value.parse::<IpAddr>().is_ok()
-}
-
-pub(super) fn matches_ip_family(address: IpAddr, family: &str) -> bool {
-    match family {
-        "ipv4" => address.is_ipv4(),
-        "ipv6" => address.is_ipv6(),
-        _ => true,
-    }
-}
-
 pub(super) fn cdn_provider(ip: IpAddr) -> Option<&'static str> {
     CDN_NETS.iter().find_map(|(provider, cidr)| {
         cidr.parse::<IpNet>()

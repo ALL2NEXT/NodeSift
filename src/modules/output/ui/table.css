@@ -147,6 +147,38 @@ body.resizing-output-columns * {
   white-space: nowrap;
 }
 
+.output-table td.output-table-ip {
+  text-overflow: ellipsis;
+}
+
+.ip-stack-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.ip-stack-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+}
+
+.output-table-ip-count-cell.is-zero {
+  color: var(--text-secondary);
+}
+
 .output-table-primary {
   color: var(--text);
   font-size: 13px;

@@ -11,11 +11,8 @@
     "timeoutMs": 1000,
     "lossAttempts": null,
     "entryDnsUrl": null,
-    "entryIpFamily": null,
     "entryDnsRetries": null,
     "detectCdnType": null,
-    "exitIpFamily": null,
-    "exitIpSources": null,
     "exitIpRetries": null,
     "warmupTimeoutMs": 4000,
     "measurementTimeoutMs": 1000,
@@ -37,8 +34,15 @@
     "downloadJitterMbps": 1.5,
     "downloadSamples": [{ "durationMs": 1000, "mbps": 14.5 }],
     "statusCode": 204,
-    "entryIps": ["8.8.8.8"],
-    "exitIp": "1.1.1.1",
+    "ipv4": ["8.8.8.8", "1.1.1.1"],
+    "ipv6": ["2001:4860:4860::8888"],
+    "ipv4Status": "detected",
+    "ipv6Status": "detected",
+    "ipStack": "dual",
+    "ipCount": 3,
+    "detectionTimeMs": 120,
+    "ipv4Error": "sample ipv4 error",
+    "ipv6Error": "sample ipv6 error",
     "cdnTypeDetected": true,
     "cdnProvider": "Cloudflare",
     "error": "sample error"
@@ -48,34 +52,46 @@
       {
         "server": "example.test", "port": 443, "kind": "tcping", "core": null,
         "outbound": null, "endpoint": null, "url": null, "backupUrl": null,
-        "timeoutMs": 1000, "lossAttempts": null, "entryDnsUrl": null, "entryIpFamily": null,
-        "entryDnsRetries": null, "detectCdnType": null, "exitIpFamily": null,
-        "exitIpSources": null, "exitIpRetries": null, "warmupTimeoutMs": null,
-        "measurementTimeoutMs": null, "durationMs": null, "bandwidthStreams": null
-      },
-      {
-        "server": "example.test", "port": 443, "kind": "exit", "core": "xray",
-        "outbound": { "protocol": "freedom", "tag": "proxy" }, "endpoint": null,
-        "url": null, "backupUrl": null, "timeoutMs": 10000, "lossAttempts": null, "entryDnsUrl": null,
-        "entryIpFamily": null, "entryDnsRetries": null, "detectCdnType": true,
-        "exitIpFamily": "auto", "exitIpSources": null, "exitIpRetries": 0,
+        "timeoutMs": 1000, "lossAttempts": null, "entryDnsUrl": null,
+        "entryDnsRetries": null, "detectCdnType": null, "exitIpRetries": null,
         "warmupTimeoutMs": null, "measurementTimeoutMs": null, "durationMs": null,
         "bandwidthStreams": null
       },
       {
+        "server": "example.test", "port": 443, "kind": "exit", "core": "xray",
+        "outbound": { "protocol": "freedom", "tag": "proxy" }, "endpoint": null,
+        "url": null, "backupUrl": null, "timeoutMs": 10000, "lossAttempts": null,
+        "entryDnsUrl": null, "entryDnsRetries": null, "detectCdnType": true,
+        "exitIpRetries": 0, "warmupTimeoutMs": null, "measurementTimeoutMs": null,
+        "durationMs": null, "bandwidthStreams": null
+      },
+      {
         "server": "example.test", "port": 443, "kind": "loss", "core": null,
         "outbound": null, "endpoint": null, "url": null, "backupUrl": null,
-        "timeoutMs": null, "lossAttempts": 10, "entryDnsUrl": null, "entryIpFamily": null,
-        "entryDnsRetries": null, "detectCdnType": null, "exitIpFamily": null,
-        "exitIpSources": null, "exitIpRetries": null, "warmupTimeoutMs": null,
-        "measurementTimeoutMs": null, "durationMs": null, "bandwidthStreams": null
+        "timeoutMs": null, "lossAttempts": 10, "entryDnsUrl": null,
+        "entryDnsRetries": null, "detectCdnType": null, "exitIpRetries": null,
+        "warmupTimeoutMs": null, "measurementTimeoutMs": null, "durationMs": null,
+        "bandwidthStreams": null
       }
     ]
   },
   "nodeTestGroupResponse": {
     "results": [
       { "kind": "tcping", "response": { "success": true, "latencyMs": 20 } },
-      { "kind": "exit", "response": { "success": true, "exitIp": "1.1.1.1", "cdnTypeDetected": true } },
+      {
+        "kind": "exit",
+        "response": {
+          "success": true,
+          "ipv4": ["1.1.1.1"],
+          "ipv4Status": "detected",
+          "ipv6Status": "timeout",
+          "ipStack": "ipv4",
+          "ipCount": 1,
+          "detectionTimeMs": 120,
+          "ipv6Error": "IPv6 timeout",
+          "cdnTypeDetected": true
+        }
+      },
       { "kind": "loss", "response": { "success": true, "lossRate": 10.0, "lossAttempts": 10, "lossSuccesses": 9 } }
     ]
   },

@@ -25,7 +25,7 @@ export function createColumnVisibility(
       outputColumnVisibility[key] = false;
   }
   if (initialGroupVisibility.link === false) {
-    for (const key of ["entryIp", "entryRegion", "entryType", "exitIp", "exitRegion", "exitType"])
+    for (const key of ["entryIp", "entryIpStack", "entryIpCount", "entryRegion", "entryType", "exitIp", "exitIpStack", "exitIpCount", "exitRegion", "exitType"])
       outputColumnVisibility[key] = false;
   }
   function groupFor(key: string): OutputColumnGroupId {

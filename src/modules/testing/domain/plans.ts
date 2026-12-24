@@ -14,7 +14,7 @@ const parameters: Record<NodeTestKind, (settings: TestSettings) => Partial<NodeT
     durationMs: s.bandwidthDurationMs, bandwidthStreams: s.bandwidthStreams,
   }),
   entry: s => ({
-    timeoutMs: s.entryDnsTimeoutMs, entryIpFamily: s.entryIpFamily,
+    timeoutMs: s.entryDnsTimeoutMs,
     entryDnsRetries: s.entryDnsRetries, detectCdnType: s.entryTypeEnabled,
     entryDnsUrl: {
       system: null, cloudflare: DEFAULT_CUSTOM_DNS_URL,
@@ -22,8 +22,7 @@ const parameters: Record<NodeTestKind, (settings: TestSettings) => Partial<NodeT
     }[s.entryDnsMode],
   }),
   exit: s => ({
-    timeoutMs: s.exitIpTimeoutMs, exitIpFamily: s.exitIpFamily,
-    exitIpSources: s.exitIpSourcesCustomOrder ? s.exitIpSources : null,
+    timeoutMs: s.exitIpTimeoutMs,
     exitIpRetries: s.exitIpRetries, detectCdnType: s.exitTypeEnabled,
   }),
 };

@@ -54,10 +54,10 @@ export function buildRenameName(
 }
 
 function hasMatchingIps(id: string, getResult: NodeTestController["getResult"]): boolean {
-  const [exitIp] = detectionIps(successfulTestResult(getResult(id, "exit")), "exit");
-  if (!exitIp) return false;
-  const entryIps = detectionIps(successfulTestResult(getResult(id, "entry")), "entry");
-  return entryIps.includes(exitIp);
+  const exitIps = detectionIps(successfulTestResult(getResult(id, "exit")), "exit");
+  if (!exitIps.length) return false;
+  const entryIps = new Set(detectionIps(successfulTestResult(getResult(id, "entry")), "entry"));
+  return exitIps.some(exitIp => entryIps.has(exitIp));
 }
 
 function buildSideSegment(region: RegionSummary, fallback: string, tags: readonly string[]): string {

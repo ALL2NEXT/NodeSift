@@ -12,7 +12,7 @@ export function createColumnProjection(
   getRegionController: () => RegionView,
 ) {
   const { testCellState, measureCell, lossCell, speedCell, speedSamplesCell } = createTestCells(getNodeTestController);
-  const { detectionIpCell, detectionRegionCell, detectionTypeCell } = createRegionCells(getNodeTestController, getRegionController, testCellState);
+  const { detectionIpCell, detectionIpStackCell, detectionIpCountCell, detectionRegionCell, detectionTypeCell } = createRegionCells(getNodeTestController, getRegionController, testCellState);
   const getProtocolLabel = (protocol: NodeRow["protocol"]) =>
     OUTPUT_PROTOCOLS.find(item => item.value === protocol)?.label ?? protocol.toUpperCase();
 
@@ -198,6 +198,20 @@ export function createColumnProjection(
         "is-left",
       ),
       makeColumn(
+        "entryIpStack",
+        "入口 IP 栈",
+        OUTPUT_COLUMN_DEFAULT_WIDTHS.entryIpStack,
+        (entry) => detectionIpStackCell(entry, "entry"),
+        "is-centered",
+      ),
+      makeColumn(
+        "entryIpCount",
+        "入口 IP 数量",
+        OUTPUT_COLUMN_DEFAULT_WIDTHS.entryIpCount,
+        (entry) => detectionIpCountCell(entry, "entry"),
+        "is-right",
+      ),
+      makeColumn(
         "entryRegion",
         "入口地区",
         OUTPUT_COLUMN_DEFAULT_WIDTHS.entryRegion,
@@ -217,6 +231,20 @@ export function createColumnProjection(
         OUTPUT_COLUMN_DEFAULT_WIDTHS.exitIp,
         (entry) => detectionIpCell(entry, "exit"),
         "is-left",
+      ),
+      makeColumn(
+        "exitIpStack",
+        "出口 IP 栈",
+        OUTPUT_COLUMN_DEFAULT_WIDTHS.exitIpStack,
+        (entry) => detectionIpStackCell(entry, "exit"),
+        "is-centered",
+      ),
+      makeColumn(
+        "exitIpCount",
+        "出口 IP 数量",
+        OUTPUT_COLUMN_DEFAULT_WIDTHS.exitIpCount,
+        (entry) => detectionIpCountCell(entry, "exit"),
+        "is-right",
       ),
       makeColumn(
         "exitRegion",

@@ -46,8 +46,8 @@ function readers(results = new Map(), summaries = {}) {
 test("builds the three route segments from successful, side-specific results", () => {
   const row = rowFrom("vless://12345678-1234-1234-1234-123456789abc@example.test:443?encryption=none#原始节点");
   const results = new Map([
-    ["entry", { state: "done", result: { success: true, entryIps: ["1.2.3.4", "5.6.7.8", "1.2.3.4"], cdnTypeDetected: true, cdnProvider: "Cloudflare" } }],
-    ["exit", { state: "done", result: { success: true, exitIp: "9.10.11.12", cdnTypeDetected: true, cdnProvider: "Cloudflare" } }],
+    ["entry", { state: "done", result: { success: true, ipv4: ["1.2.3.4", "5.6.7.8", "1.2.3.4"], ipv4Status: "detected", ipv6Status: "empty", ipStack: "ipv4", ipCount: 2, cdnTypeDetected: true, cdnProvider: "Cloudflare" } }],
+    ["exit", { state: "done", result: { success: true, ipv4: ["9.10.11.12"], ipv4Status: "detected", ipv6Status: "timeout", ipStack: "ipv4", ipCount: 1, cdnTypeDetected: true, cdnProvider: "Cloudflare" } }],
     ["tcping", { state: "done", result: { success: true, latencyMs: 30 } }],
     ["url204", { state: "done", result: { success: true, latencyMs: 150 } }],
     ["bandwidth", { state: "done", result: { success: true, downloadMbps: 25, downloadMaxMbps: 40 } }],
@@ -67,7 +67,7 @@ test("builds the three route segments from successful, side-specific results", (
 test("does not invent failure, CDN, region, or bandwidth labels from test results", () => {
   const row = rowFrom("trojan://secret@example.test:443#node");
   const results = new Map([
-    ["entry", { state: "done", result: { success: true, entryIps: ["203.0.113.1"], cdnTypeDetected: false, cdnProvider: "Cloudflare" } }],
+    ["entry", { state: "done", result: { success: true, ipv4: ["203.0.113.1"], ipv4Status: "detected", ipv6Status: "failed", ipStack: "ipv4", ipCount: 1, cdnTypeDetected: false, cdnProvider: "Cloudflare" } }],
     ["exit", { state: "running" }],
     ["bandwidth", { state: "done", result: { success: true, downloadMbps: 3.5 } }],
   ]);
@@ -115,8 +115,8 @@ test("substitutes missing region names on the correct side", () => {
 test("the direct naming option keeps the matched-IP simplification and enabled labels without IP tags", () => {
   const row = rowFrom("trojan://secret@example.test:443#name");
   const results = new Map([
-    ["entry", { state: "done", result: { success: true, entryIps: ["2001:db8::1", "2001:db8::2"] } }],
-    ["exit", { state: "done", result: { success: true, exitIp: "2001:db8::2", cdnTypeDetected: true } }],
+    ["entry", { state: "done", result: { success: true, ipv6: ["2001:db8::1", "2001:db8::2"], ipv4Status: "empty", ipv6Status: "detected", ipStack: "ipv6", ipCount: 2 } }],
+    ["exit", { state: "done", result: { success: true, ipv6: ["2001:db8::2"], ipv4Status: "failed", ipv6Status: "detected", ipStack: "ipv6", ipCount: 1, cdnTypeDetected: true } }],
   ]);
   const { testing, regions } = readers(results, {
     entry: { state: "detected", names: ["中国香港"], codes: ["HK"] },
@@ -140,15 +140,15 @@ test("the direct naming option keeps the matched-IP simplification and enabled l
 test("direct naming requires nonempty matching IPs from successful entry and exit tests", () => {
   const row = rowFrom("trojan://secret@203.0.113.14:443#name");
   const settings = { ...disabledTags, simplifyDirectNodes: true };
-  const entry = { state: "done", result: { success: true, entryIps: ["203.0.113.14"] } };
-  const exit = { state: "done", result: { success: true, exitIp: "203.0.113.14" } };
+  const entry = { state: "done", result: { success: true, ipv4: ["203.0.113.14"], ipv4Status: "detected", ipv6Status: "empty", ipStack: "ipv4", ipCount: 1 } };
+  const exit = { state: "done", result: { success: true, ipv4: ["203.0.113.14"], ipv4Status: "detected", ipv6Status: "timeout", ipStack: "ipv4", ipCount: 1 } };
   const cases = [
-    [entry, { ...exit, result: { ...exit.result, exitIp: "203.0.113.15" } }],
+    [entry, { ...exit, result: { ...exit.result, ipv4: ["203.0.113.15"], ipv6: ["2001:db8::1"] } }],
     [undefined, exit],
     [entry, undefined],
     [{ ...entry, state: "running" }, exit],
     [entry, { ...exit, result: { ...exit.result, success: false } }],
-    [{ ...entry, result: { ...entry.result, entryIps: [" "] } }, { ...exit, result: { ...exit.result, exitIp: " " } }],
+    [{ ...entry, result: { ...entry.result, ipv4: [" "] } }, { ...exit, result: { ...exit.result, ipv4: [" "] } }],
   ];
   for (const [entryResult, exitResult] of cases) {
     const { testing, regions } = readers(new Map([["entry", entryResult], ["exit", exitResult]]));
@@ -262,8 +262,8 @@ test("the fixed preview updates without nodes and the toolbar encodes the provid
   const saved = [];
   let renders = 0;
   const results = new Map([
-    ["entry", { state: "done", result: { success: true, entryIps: ["198.51.100.7"] } }],
-    ["exit", { state: "done", result: { success: true, exitIp: "198.51.100.7" } }],
+    ["entry", { state: "done", result: { success: true, ipv4: ["198.51.100.7"], ipv4Status: "detected", ipv6Status: "empty", ipStack: "ipv4", ipCount: 1 } }],
+    ["exit", { state: "done", result: { success: true, ipv4: ["198.51.100.7"], ipv4Status: "detected", ipv6Status: "timeout", ipStack: "ipv4", ipCount: 1 } }],
   ]);
   const controller = mountRenameController({
     dom: { ...inputs, preview, button, simplifyDirectNodes },

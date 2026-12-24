@@ -18,11 +18,11 @@ TypeScript 命令与参数由 `src/shared/model/native-contracts.ts` 声明。`c
 
 `run_node_test` 继续接受单个探针，兼容旧调用。`run_node_test_group` 接受同一节点的探针列表；`tcping`、`loss` 和 `entry` 直连执行，其余代理探针在同一个 `CoreProcess` 生命周期内顺序执行。丢包探针默认连续尝试 10 次，间隔 100 毫秒，单次超时 1500 毫秒；可通过 `lossAttempts` 配置次数。结果在 `lossRate` 中返回百分比，并附带 `lossAttempts` 和 `lossSuccesses` 样本计数。核心配置不可用或启动失败时，代理探针各自返回失败响应，直连探针结果仍会返回。旧调用可省略可选字段或传 `null`。成功响应仍省略为 `None` 的检查明细和空采样数组。不可用探针由前端记录为 `unavailable`。原生返回的 `success: false` 仍表示相应执行结果。
 
-TCPing 的 `timeoutMs` 取值范围为 500 至 120000 毫秒。出口分析按 `exitIpSources` 给出的顺序尝试符合所选地址族的查询源。自动地址族使用默认查询源时，优先尝试与节点地址族匹配的来源。
+TCPing 的 `timeoutMs` 取值范围为 500 至 120000 毫秒。入口与出口 IP 地址检测共用一套结果模型：`ipv4`、`ipv6` 地址列表，`ipv4Status`、`ipv6Status`（`detected`、`empty`、`timeout`、`failed`、`not-tested`），`ipStack`（`dual`、`ipv4`、`ipv6`、`unknown`），`ipCount`、`detectionTimeMs`、`ipv4Error`、`ipv6Error`。入口检测解析域名的 A/AAAA 记录或直接识别字面量 IP，保留全部有效地址并分别报告两个地址族状态；入口结果只表示解析观测，不代表节点可连接。出口检测独立探测 IPv4 与 IPv6（不根据入口地址族推断），IPv4/IPv6 各自使用专用查询源并在失败时切换到支持对应地址族的备用源；双栈查询源仅作为补充，不能替代两个独立地址族探测。出口超时和重试按地址族分别计算，每轮查询在单个超时窗口内切换查询源。`entryDnsRetries` 与 `exitIpRetries` 为失败重试次数，`timeoutMs` 为对应查询超时。
 
 远程订阅拉取和各节点测试的批次并发由 TypeScript 调度。`fetch_subscription` 和旧版 `run_node_test` 每次接收一项任务；`run_node_test_group` 每次接收一个节点的一组探针。`lookup_node_regions` 的 `concurrency` 继续控制地区查询并发。
 
-成功的 `entry` 和 `exit` 响应包含 `cdnTypeDetected`，明确表示该次结果是否运行了 CDN 类型检测。类型标签仅在值为 `true` 时生成；旧响应或未执行检测的响应不得从空 `cdnProvider` 推断为非 CF。
+`entry` 和 `exit` 响应包含 `cdnTypeDetected`，明确表示该次结果是否运行了 CDN 类型检测；若一个地址族失败而另一个地址族成功，响应仍为部分成功并保留双方状态与错误信息，只有两个地址族都失败或超时时 `success` 才为 `false`。类型标签仅在值为 `true` 时生成；旧响应或未执行检测的响应不得从空 `cdnProvider` 推断为非 CF。
 
 Rust 订阅、文件和截图命令复用 `CommandError`，包含 `code`、`message`、可空的 `status`。旧版节点测试拒绝仍可为字符串。TypeScript 将两种拒绝转换为 `NativeCommandError` 后交给调用模块。地区查询失败或找不到地区时保留该命令原有的结果形态。
 

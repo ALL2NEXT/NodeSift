@@ -115,9 +115,12 @@ function captureCell(cell: HTMLTableCellElement): OutputTableCellSnapshot {
     ? captureSparkline(cell)
     : undefined;
   const visibleText = cell.innerText.trim();
+  const noteClass = cell.classList.contains("output-table-ip")
+    || cell.classList.contains("output-table-ip-stack-cell")
+    || cell.classList.contains("output-table-ip-count-cell");
   return {
     text: sparklineDataUrl ? "" : visibleText || (isSparklineCell ? cell.title : ""),
-    note: sparklineDataUrl || cell.classList.contains("output-table-conversion-status")
+    note: sparklineDataUrl || noteClass || cell.classList.contains("output-table-conversion-status")
       ? cell.title || undefined
       : undefined,
     sparklineDataUrl,

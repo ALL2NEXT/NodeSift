@@ -3,6 +3,7 @@ pub(super) mod bandwidth;
 mod dns;
 pub(super) mod entry;
 pub(super) mod exit;
+mod ip;
 pub(super) mod loss;
 mod samples;
 pub(super) mod tcping;

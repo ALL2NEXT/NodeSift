@@ -10,6 +10,7 @@ import { loadRenameSettings } from "../src/modules/rename/data/settings.ts";
 import { createTestScheduler } from "../src/modules/testing/application/scheduler.ts";
 import { loadSettings as loadTestSettings } from "../src/modules/testing/data/settings.ts";
 import { testConcurrency, testEnabled, testGroupConcurrency } from "../src/modules/testing/domain/plans.ts";
+import { detectionIps, ipDetectionView, ipFamilyStatusLabel, ipStackOf, normalizeIpAddress } from "../src/modules/testing/domain/presentation.ts";
 import { normalizeTestSettings, SETTINGS_SCHEMA_VERSION } from "../src/modules/testing/domain/settings.ts";
 import { createRegionLookup } from "../src/modules/location/application/service.ts";
 import { loadRegionSettings, migrateRegionSettings } from "../src/modules/location/data/settings.ts";
@@ -79,7 +80,7 @@ test("cleanup distinguishes unavailable tests, failed probes, thresholds and ser
   assert.equal(caseFor("loss", { state: "done", result: { success: true } }), false);
   assert.equal(caseFor("bandwidth", { state: "done", result: { success: true } }), false);
   assert.equal(hasFailedTestResult("node", (_id, probe) => probe === "exit"
-    ? { state: "done", result: { success: true, exitIp: "1.1.1.1" } }
+    ? { state: "done", result: { success: true, ipv4: ["1.1.1.1"] } }
     : undefined, thresholds, enabledRules), false);
   assert.equal(caseFor("entry", { state: "error" }), false);
   assert.equal(caseFor("tcping", { state: "error" }, { ...enabledRules, failedTcpingEnabled: false }), false);
@@ -181,7 +182,7 @@ test("quality groups submit one probe batch per node and keep direct IP checks i
   const directScheduler = createTestScheduler(async request => {
     directCalls.push(request);
     return { results: request.probes.map(probe => ({ kind: probe.kind, response: {
-      success: true, ...(probe.kind === "entry" ? { entryIps: ["8.8.8.8"] } : { latencyMs: 4 }),
+      success: true, ...(probe.kind === "entry" ? { ipv4: ["8.8.8.8"], ipv4Status: "detected" } : { latencyMs: 4 }),
     } })) };
   });
   const result = await directScheduler.run(["tcping", "loss", "entry", "url204", "exit"], [unsupported],
@@ -193,8 +194,77 @@ test("quality groups submit one probe batch per node and keep direct IP checks i
   assert.deepEqual(result, { succeeded: 3, failed: 0, unavailable: 2 });
 });
 
+test("IP detection view normalizes addresses, derives stack and keeps family statuses independent", () => {
+  assert.equal(normalizeIpAddress(" 2001:0db8:0:0::1 "), "2001:db8::1");
+  assert.equal(normalizeIpAddress("203.0.113.8"), "203.0.113.8");
+  assert.equal(normalizeIpAddress("999.0.0.1"), null);
+  assert.equal(normalizeIpAddress("not-ip"), null);
+
+  const cases = [
+    ["ipv4", { success: true, ipv4: ["1.1.1.1"], ipv4Status: "detected", ipv6Status: "timeout" }, "ipv4", 1],
+    ["ipv6", { success: true, ipv6: ["2001:db8::1"], ipv4Status: "failed", ipv6Status: "detected" }, "ipv6", 1],
+    ["dual", { success: true, ipv4: ["1.1.1.1"], ipv6: ["2001:0db8::1", "2001:db8::1"], ipv4Status: "detected", ipv6Status: "detected" }, "dual", 2],
+    ["unknown", { success: true, ipv4: [], ipv6: [], ipv4Status: "empty", ipv6Status: "timeout" }, "unknown", 0],
+  ];
+  for (const [label, result, stack, count] of cases) {
+    const view = ipDetectionView(result);
+    assert.equal(view.stack, stack, label);
+    assert.equal(view.count, count, label);
+    assert.equal(ipStackOf(result), stack, label);
+  }
+  const partial = ipDetectionView({
+    success: true, ipv4: ["203.0.113.1"], ipv4Status: "detected",
+    ipv6Status: "failed", ipv6Error: "IPv6 timeout",
+  });
+  assert.equal(partial.ipv4Status, "detected");
+  assert.equal(partial.ipv6Status, "failed");
+  assert.deepEqual(detectionIps({
+    success: true, ipv4: ["203.0.113.1"], ipv6: ["2001:db8::1", "2001:0db8::1"],
+  }, "entry"), ["203.0.113.1", "2001:db8::1"]);
+  assert.equal(ipFamilyStatusLabel("empty"), "无记录");
+  assert.equal(ipFamilyStatusLabel("timeout"), "超时");
+});
+
+test("batch IP address detection keeps entry and exit concurrency bounded", async () => {
+  const entries = rowsFrom(Array.from({ length: 6 }, (_, index) =>
+    rawUri.replace("example.com", `ip-${index}.test`)).join("\n"));
+  let active = 0;
+  let peakEntry = 0;
+  let peakExit = 0;
+  const scheduler = createTestScheduler(async request => {
+    const kind = request.probes[0].kind;
+    active++;
+    if (kind === "entry") peakEntry = Math.max(peakEntry, active);
+    if (kind === "exit") peakExit = Math.max(peakExit, active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    return { results: request.probes.map(probe => ({
+      kind: probe.kind,
+      response: {
+        success: true, ipv4: ["203.0.113.1"], ipv4Status: "detected",
+        ipv6Status: "empty", ipStack: "ipv4", ipCount: 1,
+      },
+    })) };
+  });
+  const settings = normalizeTestSettings({ entryConcurrency: 2, exitConcurrency: 1 });
+  await scheduler.run("entry", entries, settings, { onStarted() {}, onProgress() {} });
+  await scheduler.run("exit", entries, settings, { onStarted() {}, onProgress() {} });
+  assert.equal(peakEntry, 2);
+  assert.equal(peakExit, 1);
+});
+
 test("fixed concurrency respects each probe limit and the number of pending tasks", () => {
-  const settings = normalizeTestSettings(null);
+  const settings = normalizeTestSettings({
+    entryIpFamily: "ipv4", exitIpFamily: "ipv6", exitIpSources: ["ipify_ipv4"], exitIpSourcesCustomOrder: true,
+  });
+  assert.equal(settings.entryConcurrency, 30);
+  assert.equal(settings.entryDnsTimeoutMs, 5000);
+  assert.equal(settings.entryDnsRetries, 0);
+  assert.equal(settings.exitConcurrency, 30);
+  assert.equal(settings.exitIpTimeoutMs, 10000);
+  assert.equal(settings.exitIpRetries, 0);
+  for (const removed of ["entryIpFamily", "exitIpFamily", "exitIpSources", "exitIpSourcesCustomOrder"])
+    assert.equal(removed in settings, false, removed);
   for (const kind of ["tcping", "loss", "url204", "bandwidth", "entry", "exit"]) {
     const defaultCount = kind === "bandwidth" ? 3 : 30;
     assert.equal(testConcurrency(kind, settings, 900), defaultCount);
@@ -230,7 +300,10 @@ test("output columns group link measurements and IP results by quality dimension
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "basic");
   for (const key of ["rtt", "loss", "http", "average", "peak", "perSecond"])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "linkQuality");
-  for (const key of ["entryIp", "entryRegion", "entryType", "exitIp", "exitRegion", "exitType"])
+  for (const key of [
+    "entryIp", "entryIpStack", "entryIpCount", "entryRegion", "entryType",
+    "exitIp", "exitIpStack", "exitIpCount", "exitRegion", "exitType",
+  ])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "ipQuality");
 });
 
@@ -309,7 +382,10 @@ test("resetting results during a test suppresses late writes for a reused row ID
 
 test("settings migrate legacy values and remove obsolete rename tags independently", t => {
   const values = preferencesFor(t, {
-    "nodesift.node-test-settings": JSON.stringify({ tcpingTimeoutMs: 1000, bandwidthAutoDeleteThresholdMbps: 3, entryDnsRetries: 2 }),
+    "nodesift.node-test-settings": JSON.stringify({
+      tcpingTimeoutMs: 1000, bandwidthAutoDeleteThresholdMbps: 3, entryDnsRetries: 2,
+      entryIpFamily: "ipv4", exitIpFamily: "ipv6", exitIpSources: ["ipify_ipv4"], exitIpSourcesCustomOrder: true,
+    }),
     "nodesift.batch-rename-settings": JSON.stringify({
       linkType: false, tcping: true, url204: true, averageSpeed: true, peakSpeed: true,
     }),
@@ -335,6 +411,13 @@ test("settings migrate legacy values and remove obsolete rename tags independent
   assert.equal(tests.lossAttempts, 10);
   assert.equal(tests.lossConcurrency, 30);
   assert.equal(tests.entryDnsRetries, 2);
+  assert.equal(tests.entryConcurrency, 30);
+  assert.equal(tests.entryDnsTimeoutMs, 5000);
+  assert.equal(tests.exitConcurrency, 30);
+  assert.equal(tests.exitIpTimeoutMs, 10000);
+  assert.equal(tests.exitIpRetries, 0);
+  for (const removed of ["entryIpFamily", "exitIpFamily", "exitIpSources", "exitIpSourcesCustomOrder"])
+    assert.equal(removed in tests, false, removed);
   assert.equal(JSON.parse(values.get("nodesift.node-test-settings")).schemaVersion, SETTINGS_SCHEMA_VERSION);
   assert.equal(loadCleaningSettings().bandwidthFailureThresholdMbps, 3);
   const location = loadRegionSettings();
@@ -519,11 +602,11 @@ test("region summaries distinguish test states and keep entry and exit regions s
   assert.equal(lookup.getNodeRegionSummary(row.id, "entry").state, "unavailable");
   entryState = { state: "error" };
   assert.equal(lookup.getNodeRegionSummary(row.id, "entry").state, "failed");
-  entryState = { state: "done", result: { success: true, entryIps: [] } };
+  entryState = { state: "done", result: { success: true, ipv4: [], ipv6: [], ipv4Status: "empty", ipv6Status: "empty", ipStack: "unknown", ipCount: 0 } };
   assert.equal(lookup.getNodeRegionSummary(row.id, "entry").state, "unrecognized");
 
-  entryState = { state: "done", result: { success: true, entryIps: ["192.0.2.1", "192.0.2.2", "192.0.2.1"] } };
-  exitState = { state: "done", result: { success: true, exitIp: "198.51.100.1" } };
+  entryState = { state: "done", result: { success: true, ipv4: ["192.0.2.1", "192.0.2.2", "192.0.2.1"], ipv4Status: "detected", ipv6Status: "empty", ipStack: "ipv4", ipCount: 2 } };
+  exitState = { state: "done", result: { success: true, ipv4: ["198.51.100.1"], ipv4Status: "detected", ipv6Status: "timeout", ipStack: "ipv4", ipCount: 1 } };
   lookup.queueDetectedIpRegionLookups();
   assert.equal(lookup.getNodeRegionSummary(row.id, "entry").state, "pending");
   const deadline = Date.now() + 1_000;
@@ -541,7 +624,7 @@ test("region summaries distinguish test states and keep entry and exit regions s
 
 test("region query failures remain distinct from successful unknown IP lookups", async () => {
   const row = rowsFrom("trojan://secret@example.test:443#node")[0];
-  const state = { current: { state: "done", result: { success: true, entryIps: ["192.0.2.5"] } } };
+  const state = { current: { state: "done", result: { success: true, ipv4: ["192.0.2.5"], ipv4Status: "detected", ipv6Status: "timeout", ipStack: "ipv4", ipCount: 1 } } };
   const lookup = createRegionLookup({
     getOutputEntries: () => [row],
     getSettings: () => ({

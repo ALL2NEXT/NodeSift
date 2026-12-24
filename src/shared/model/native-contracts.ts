@@ -20,11 +20,8 @@ export interface NodeTestRequest {
   timeoutMs?: number | null;
   lossAttempts?: number | null;
   entryDnsUrl?: string | null;
-  entryIpFamily?: "all" | "ipv4" | "ipv6" | null;
   entryDnsRetries?: number | null;
   detectCdnType?: boolean | null;
-  exitIpFamily?: "auto" | "ipv4" | "ipv6" | null;
-  exitIpSources?: string[] | null;
   exitIpRetries?: number | null;
   warmupTimeoutMs?: number | null;
   measurementTimeoutMs?: number | null;
@@ -35,6 +32,9 @@ export interface NodeTestRequest {
 export interface NodeTestGroupRequest {
   probes: NodeTestRequest[];
 }
+
+export type IpFamilyStatus = "detected" | "empty" | "timeout" | "failed" | "not-tested";
+export type IpStack = "dual" | "ipv4" | "ipv6" | "unknown";
 
 export interface NodeTestResponse {
   readonly success: boolean;
@@ -51,8 +51,15 @@ export interface NodeTestResponse {
   readonly downloadJitterMbps?: number;
   readonly downloadSamples?: ReadonlyArray<{ readonly durationMs: number; readonly mbps: number }>;
   readonly statusCode?: number;
-  readonly entryIps?: readonly string[];
-  readonly exitIp?: string;
+  readonly ipv4?: readonly string[];
+  readonly ipv6?: readonly string[];
+  readonly ipv4Status?: IpFamilyStatus;
+  readonly ipv6Status?: IpFamilyStatus;
+  readonly ipStack?: IpStack;
+  readonly ipCount?: number;
+  readonly detectionTimeMs?: number;
+  readonly ipv4Error?: string;
+  readonly ipv6Error?: string;
   readonly cdnTypeDetected?: boolean;
   readonly cdnProvider?: string;
   readonly error?: string;

@@ -1,15 +1,12 @@
-
 import { getElement as byId } from "../../../shared/ui/element.ts";
-import { bindSettingSwitch, bindSettingText, mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
+import { bindSettingSwitch, bindSettingText } from "../../../shared/ui/settings-controls.ts";
 import { mountNumberSetting, secondsFromMilliseconds } from "../../../shared/ui/settings-number.ts";
-import { mountOrderedChecklist } from "../../../shared/ui/settings-order.ts";
 import type { LinkDetectionSettings } from "../domain/model.ts";
 import { testEnabled } from "../domain/plans.ts";
 import {
   DEFAULT_204_URL, DEFAULT_BANDWIDTH_URL, DEFAULT_CUSTOM_DNS_URL,
-  EXIT_IP_SOURCES, TEST_CONCURRENCY, TEST_KINDS, TEST_NUMBER_SETTINGS,
-  type EntryDnsMode, type ExitIpFamilyMode,
-  type IpFamilyMode, type TestSettings,
+  TEST_CONCURRENCY, TEST_KINDS, TEST_NUMBER_SETTINGS,
+  type EntryDnsMode, type TestSettings,
 } from "../domain/settings.ts";
 
 export function bindTestSettings(initial: TestSettings, onChange: (settings: TestSettings) => void) {
@@ -28,9 +25,8 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     summary.loss.textContent = `探测 ${settings.lossAttempts} 次 · 并发 ${settings.lossConcurrency}`;
     summary.url204.textContent = `预热 ${seconds(settings.url204WarmupTimeoutMs)} · 测量 ${seconds(settings.url204MeasurementTimeoutMs)} · 并发 ${settings.url204Concurrency}`;
     summary.bandwidth.textContent = `时长 ${seconds(settings.bandwidthDurationMs)} · ${settings.bandwidthStreams} 流 · 并发 ${settings.bandwidthConcurrency}`;
-    summary.entry.textContent = `并发 ${settings.entryConcurrency} · DNS ${seconds(settings.entryDnsTimeoutMs)} · 重试 ${settings.entryDnsRetries} 次`;
-    const family = { auto: "自动", ipv4: "仅 IPv4", ipv6: "仅 IPv6" }[settings.exitIpFamily];
-    summary.exit.textContent = `${family} · ${settings.exitIpSources.length} 个来源 · 并发 ${settings.exitConcurrency} · 重试 ${settings.exitIpRetries} 次`;
+    summary.entry.textContent = `并发 ${settings.entryConcurrency} · 超时 ${seconds(settings.entryDnsTimeoutMs)} · 重试 ${settings.entryDnsRetries} 次`;
+    summary.exit.textContent = `并发 ${settings.exitConcurrency} · 超时 ${seconds(settings.exitIpTimeoutMs)} · 重试 ${settings.exitIpRetries} 次`;
   }
 
   const update = (patch: Partial<TestSettings>) => {
@@ -99,23 +95,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     customDnsRow.hidden = entryDnsMode !== "custom";
     update({ entryDnsMode });
   });
-
-  const ipFamilies = [
-    { value: "ipv4", title: "仅 IPv4" },
-    { value: "ipv6", title: "仅 IPv6" },
-  ] as const;
-  mountSegmentedSetting<IpFamilyMode>(byId("node-test-entry-ip-family"), [
-    { value: "all", title: "全部地址" }, ...ipFamilies,
-  ], settings.entryIpFamily, (entryIpFamily) => update({ entryIpFamily }));
-
-  mountSegmentedSetting<ExitIpFamilyMode>(byId("node-test-exit-ip-family"), [
-    { value: "auto", title: "自动" }, ...ipFamilies,
-  ], settings.exitIpFamily, (exitIpFamily) => {
-    update({ exitIpFamily });
-  });
-  mountOrderedChecklist(byId("node-test-exit-ip-sources"), EXIT_IP_SOURCES, settings.exitIpSources, (exitIpSources) => {
-    update({ exitIpSources, exitIpSourcesCustomOrder: true });
-  }, "至少保留一个出口 IP 查询源");
 
   const scheduling = {
     entry: byId<HTMLFieldSetElement>("node-test-entry-scheduling"),

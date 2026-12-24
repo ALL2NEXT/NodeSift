@@ -51,18 +51,29 @@ async function app(t, seed = {}, pageOptions = {}) {
       async invoke(command, args) {
         window.nativeCalls.push({ command, args });
         if (command === "plugin:event|listen") return 0;
+        const ipFields = (kind) => kind === "entry"
+          ? {
+              ipv4: ["203.0.113.8", "203.0.113.9"], ipv6: ["2001:db8::8"],
+              ipv4Status: "detected", ipv6Status: "detected", ipStack: "dual", ipCount: 3, detectionTimeMs: 12,
+            }
+          : kind === "exit"
+            ? {
+                ipv4: ["198.51.100.8"], ipv6: [],
+                ipv4Status: "detected", ipv6Status: "timeout", ipStack: "ipv4", ipCount: 1,
+                detectionTimeMs: 35, ipv6Error: "IPv6 出口查询超时",
+              }
+            : {};
         if (command === "run_node_test") {
           return {
-            success: true, latencyMs: 1500, downloadMbps: 42,
-            entryIps: ["203.0.113.8"], exitIp: "203.0.113.8", cdnTypeDetected: args.request.detectCdnType,
+            success: true, latencyMs: 1500, downloadMbps: 42, ...ipFields(args.request.kind),
+            cdnTypeDetected: args.request.detectCdnType,
           };
         }
         if (command === "run_node_test_group") {
           return { results: args.request.probes.map(probe => ({
             kind: probe.kind,
             response: {
-              success: true, latencyMs: 1500, downloadMbps: 42,
-              entryIps: ["203.0.113.8"], exitIp: "203.0.113.8",
+              success: true, latencyMs: 1500, downloadMbps: 42, ...ipFields(probe.kind),
               cdnTypeDetected: probe.detectCdnType,
               ...(probe.kind === "loss" ? {
                 lossRate: 10, lossAttempts: probe.lossAttempts ?? 10, lossSuccesses: 9,
@@ -297,12 +308,16 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal(settings.bandwidthConcurrency, 2);
 });
 
-test("link switches preserve dependent values and selected region methods and IP source priority affect requests", async (t) => {
+test("link switches preserve dependent values and selected region methods and simplified IP detection parameters affect requests", async (t) => {
   const page = await app(t);
   await openSettings(page, "ip-link-test", "入口分析");
+  assert.equal(await page.locator("#node-test-entry-ip-family").count(), 0);
+  assert.equal(await page.locator("#node-test-exit-ip-family").count(), 0);
+  assert.equal(await page.locator("#node-test-exit-ip-sources").count(), 0);
+  assert.equal(await page.locator("#node-test-entry-summary").textContent(), "并发 30 · 超时 5 秒 · 重试 0 次");
+  assert.equal(await page.locator("#node-test-exit-summary").textContent(), "并发 30 · 超时 10 秒 · 重试 0 次");
   await page.getByRole("combobox", { name: "DNS 查询方式" }).selectOption("custom");
   await edit(page, "node-test-entry-dns-url", "https://first.example.test/dns-query");
-  await page.locator("#node-test-entry-ip-family").getByText("仅 IPv4", { exact: true }).click();
   await number(page, "node-test-entry-dns-timeout", 4.5);
   await number(page, "node-test-entry-dns-retries", 5);
   await closeEditor(page);
@@ -345,13 +360,8 @@ test("link switches preserve dependent values and selected region methods and IP
   await number(page, "node-test-entry-concurrency", 7);
 
   await linkTab(page, "出口分析");
-  const sources = page.locator("#node-test-exit-ip-sources li");
-  await page.getByRole("button", { name: "上移ipify 双栈" }).press("Space");
-  await sources.nth(1).locator(".settings-drag-handle").dragTo(sources.nth(0));
-  assert.deepEqual((await read(page, testKey)).exitIpSources, ["ipify_dual", "ipify_ipv4", "ipify_ipv6"]);
   await number(page, "node-test-exit-ip-timeout", 3.25);
   await number(page, "node-test-exit-ip-retries", 5);
-  await page.locator("#node-test-exit-ip-family").getByText("仅 IPv6", { exact: true }).click();
   await linkTab(page, "出口地区");
   const exitMethod = page.locator("#exit-region-method");
   assert.equal(await exitMethod.getByRole("radio").count(), 2);
@@ -382,8 +392,11 @@ test("link switches preserve dependent values and selected region methods and IP
   await linkTab(page, "入口分析");
   assert.equal(await page.locator("#node-test-entry-concurrency-number").inputValue(), "7");
   await linkTab(page, "出口分析");
-  assert.equal(await sources.first().locator("input").inputValue(), "ipify_dual");
+  assert.equal(await page.locator("#node-test-exit-ip-timeout").count(), 1);
   assert.equal(await page.locator("#node-test-exit-concurrency-number").inputValue(), "5");
+  const storedTests = await read(page, testKey);
+  for (const removed of ["entryIpFamily", "exitIpFamily", "exitIpSources", "exitIpSourcesCustomOrder"])
+    assert.equal(removed in storedTests, false, removed);
   await linkTab(page, "出口地区");
   assert.equal(await page.locator("#exit-region-concurrency-number").inputValue(), "105");
   assert.ok(await page.locator("#exit-region-method").getByRole("radio", { name: "本地 GeoIP 数据库" }).isChecked());
@@ -395,15 +408,52 @@ test("link switches preserve dependent values and selected region methods and IP
   assert.equal(region.geoIpDatabasePath, null);
   const entry = await probe(page, "entry");
   assert.equal(entry.entryDnsUrl, "https://first.example.test/dns-query");
-  assert.equal(entry.entryIpFamily, "ipv4");
+  assert.equal("entryIpFamily" in entry, false);
   assert.equal(entry.timeoutMs, 4500);
   assert.equal(entry.entryDnsRetries, 5);
   assert.equal(entry.detectCdnType, false);
   const exit = await probe(page, "exit");
-  assert.deepEqual(exit.exitIpSources, ["ipify_dual", "ipify_ipv4", "ipify_ipv6"]);
-  assert.equal(exit.exitIpFamily, "ipv6");
+  assert.equal("exitIpSources" in exit, false);
+  assert.equal("exitIpFamily" in exit, false);
   assert.equal(exit.timeoutMs, 3250);
   assert.equal(exit.exitIpRetries, 5);
+});
+
+test("IP address detection columns show multi-address results, stacks, counts and full details", async (t) => {
+  const page = await app(t);
+  await convert(page, node, 1);
+  await probe(page, "entry");
+  await probe(page, "exit");
+  for (const key of ["entryIpStack", "entryIpCount", "exitIpStack", "exitIpCount"])
+    assert.equal(await page.locator(`col[data-column-key="${key}"]`).count(), 1, key);
+  const row = page.locator(rows).first();
+  const cell = key => row.locator(`td[data-column-key="${key}"]`);
+  assert.equal(await cell("entryIp").textContent(), "203.0.113.8, 203.0.113.9, 2001:db8::8");
+  const entryTitle = await cell("entryIp").getAttribute("title");
+  assert.match(entryTitle, /IPv4：203\.0\.113\.8, 203\.0\.113\.9/);
+  assert.match(entryTitle, /IPv6：2001:db8::8/);
+  assert.match(entryTitle, /检测耗时：12ms/);
+  assert.deepEqual(await cell("entryIpStack").locator(".ip-stack-badge").allTextContents(), ["4", "6"]);
+  assert.match(await cell("entryIpStack").getAttribute("title"), /双栈/);
+  assert.equal(await cell("entryIpCount").textContent(), "3");
+  assert.match(await cell("entryIpCount").getAttribute("title"), /IPv4 2 个.*IPv6 1 个/);
+  assert.equal(await cell("exitIp").textContent(), "198.51.100.8");
+  const exitTitle = await cell("exitIp").getAttribute("title");
+  assert.match(exitTitle, /IPv6：超时/);
+  assert.match(exitTitle, /IPv6 错误：IPv6 出口查询超时/);
+  assert.deepEqual(await cell("exitIpStack").locator(".ip-stack-badge").allTextContents(), ["4"]);
+  assert.equal(await cell("exitIpCount").textContent(), "1");
+  assert.match(await cell("exitIpCount").getAttribute("title"), /IPv4 1 个.*IPv6 0 个/);
+
+  await openSettings(page, "list");
+  await openEditor(page, "output-columns-ipQuality");
+  const group = page.locator('[data-output-column-group="ipQuality"]');
+  const entryStackToggle = group.getByRole("checkbox", { name: "显示入口 IP 栈列" });
+  assert.ok(await entryStackToggle.isChecked());
+  await entryStackToggle.uncheck();
+  assert.equal(await page.locator('col[data-column-key="entryIpStack"]').count(), 0);
+  await entryStackToggle.check();
+  assert.equal(await page.locator('col[data-column-key="entryIpStack"]').count(), 1);
 });
 
 test("subscription settings migrate the saved fixed count and retain custom text and bounded numbers", async (t) => {
@@ -826,10 +876,10 @@ test("search opens the correct page and parameter editor, locates controls and r
   assert.ok(await page.locator("#settings-editor-dialog").evaluate((dialog) => dialog.open));
 
   await closeEditor(page);
-  await search.fill("DNS 超时");
-  await page.locator("#settings-search-list").getByRole("button", { name: /DNS 查询超时/ }).click();
+  await search.fill("DNS 查询方式");
+  await page.locator("#settings-search-list").getByRole("button", { name: /DNS 查询方式/ }).click();
   assert.ok(await page.locator("#settings-editor-dialog").evaluate((dialog) => dialog.open));
-  assert.ok(await page.locator("#node-test-entry-dns-timeout").evaluate((row) => row.contains(document.activeElement)));
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "node-test-entry-dns-mode");
   await closeEditor(page);
   await page.locator("#node-test-entry-ip-enabled").uncheck();
   assert.equal(await page.locator("#node-test-entry-ip-enabled").isChecked(), false);
