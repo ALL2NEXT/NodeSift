@@ -419,31 +419,31 @@ test("link switches preserve dependent values and selected region methods and si
   assert.equal(exit.exitIpRetries, 5);
 });
 
-test("IP address detection columns show multi-address results, stacks, counts and full details", async (t) => {
+test("IP address detection columns show multi-address results, stacks and full details", async (t) => {
   const page = await app(t);
   await convert(page, node, 1);
   await probe(page, "entry");
   await probe(page, "exit");
-  for (const key of ["entryIpStack", "entryIpCount", "exitIpStack", "exitIpCount"])
+  for (const key of ["entryIpStack", "exitIpStack"])
     assert.equal(await page.locator(`col[data-column-key="${key}"]`).count(), 1, key);
+  for (const key of ["entryIpCount", "exitIpCount"])
+    assert.equal(await page.locator(`col[data-column-key="${key}"]`).count(), 0, key);
   const row = page.locator(rows).first();
   const cell = key => row.locator(`td[data-column-key="${key}"]`);
-  assert.equal(await cell("entryIp").textContent(), "203.0.113.8, 203.0.113.9, 2001:db8::8");
+  assert.equal(await cell("entryIp").textContent(), "203.0.113.8 +2");
+  assert.equal(await cell("entryIp").locator(".output-table-ip-more").textContent(), " +2");
   const entryTitle = await cell("entryIp").getAttribute("title");
   assert.match(entryTitle, /IPv4：203\.0\.113\.8, 203\.0\.113\.9/);
   assert.match(entryTitle, /IPv6：2001:db8::8/);
   assert.match(entryTitle, /检测耗时：12ms/);
   assert.deepEqual(await cell("entryIpStack").locator(".ip-stack-badge").allTextContents(), ["4", "6"]);
   assert.match(await cell("entryIpStack").getAttribute("title"), /双栈/);
-  assert.equal(await cell("entryIpCount").textContent(), "3");
-  assert.match(await cell("entryIpCount").getAttribute("title"), /IPv4 2 个.*IPv6 1 个/);
   assert.equal(await cell("exitIp").textContent(), "198.51.100.8");
+  assert.equal(await cell("exitIp").locator(".output-table-ip-more").count(), 0);
   const exitTitle = await cell("exitIp").getAttribute("title");
   assert.match(exitTitle, /IPv6：超时/);
   assert.match(exitTitle, /IPv6 错误：IPv6 出口查询超时/);
   assert.deepEqual(await cell("exitIpStack").locator(".ip-stack-badge").allTextContents(), ["4"]);
-  assert.equal(await cell("exitIpCount").textContent(), "1");
-  assert.match(await cell("exitIpCount").getAttribute("title"), /IPv4 1 个.*IPv6 0 个/);
 
   await openSettings(page, "list");
   await openEditor(page, "output-columns-ipQuality");

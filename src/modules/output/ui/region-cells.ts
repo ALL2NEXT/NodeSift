@@ -87,7 +87,19 @@ export function createRegionCells(
         : "未知";
       return textCell(label, "output-table-ip is-left output-table-result-cell is-done", title);
     }
-    return textCell(view.addresses.join(", "), "output-table-ip is-left", title);
+    const cell = document.createElement("td");
+    cell.className = "output-table-ip is-left";
+    cell.title = title;
+    const primary = document.createElement("span");
+    primary.textContent = view.addresses[0]!;
+    cell.append(primary);
+    if (view.addresses.length > 1) {
+      const more = document.createElement("span");
+      more.className = "output-table-ip-more";
+      more.textContent = ` +${view.addresses.length - 1}`;
+      cell.append(more);
+    }
+    return cell;
   }
 
   function detectionIpStackCell(
@@ -123,30 +135,6 @@ export function createRegionCells(
     }
     cell.append(badges);
     return cell;
-  }
-
-  function detectionIpCountCell(
-    entry: NodeRow,
-    kind: "entry" | "exit",
-  ): HTMLTableCellElement {
-    if (!isLinkDetectionEnabled(kind, "ip"))
-      return textCell("—", "output-table-result-cell state-idle", "未启用 IP 地址检测");
-    const state = testCellState(entry.id, kind);
-    if (state.state === "running")
-      return textCell("检测中", "output-table-result-cell is-running", state.title);
-    if (state.state === "unavailable")
-      return textCell("不具备条件", "output-table-result-cell is-unavailable", state.title);
-    if (state.state === "idle" || !state.result)
-      return textCell("—", "output-table-result-cell state-idle", state.title);
-    const view = ipDetectionView(state.result);
-    if (state.state === "error")
-      return textCell(ipFailureLabel(view), "output-table-result-cell is-error", ipCellTitle(view, state));
-    const title = `观测到 ${view.count} 个 IP 地址（IPv4 ${view.ipv4.length} 个 · IPv6 ${view.ipv6.length} 个）`;
-    return textCell(
-      `${view.count}`,
-      `output-table-result-cell is-done output-table-ip-count-cell${view.count === 0 ? " is-zero" : ""}`,
-      title,
-    );
   }
 
   function detectionRegionCell(
@@ -207,5 +195,5 @@ export function createRegionCells(
     return textCell(label, `output-table-result-cell is-${state.state}`, title);
   }
 
-  return { detectionIpCell, detectionIpStackCell, detectionIpCountCell, detectionRegionCell, detectionTypeCell };
+  return { detectionIpCell, detectionIpStackCell, detectionRegionCell, detectionTypeCell };
 }

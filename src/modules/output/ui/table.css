@@ -151,6 +151,13 @@ body.resizing-output-columns * {
   text-overflow: ellipsis;
 }
 
+.output-table-ip-more {
+  margin-left: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .ip-stack-badges {
   display: inline-flex;
   align-items: center;
@@ -175,9 +182,7 @@ body.resizing-output-columns * {
   border-radius: 3px;
 }
 
-.output-table-ip-count-cell.is-zero {
-  color: var(--text-secondary);
-}
+
 
 .output-table-primary {
   color: var(--text);

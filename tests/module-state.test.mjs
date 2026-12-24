@@ -301,8 +301,8 @@ test("output columns group link measurements and IP results by quality dimension
   for (const key of ["rtt", "loss", "http", "average", "peak", "perSecond"])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "linkQuality");
   for (const key of [
-    "entryIp", "entryIpStack", "entryIpCount", "entryRegion", "entryType",
-    "exitIp", "exitIpStack", "exitIpCount", "exitRegion", "exitType",
+    "entryIp", "entryIpStack", "entryRegion", "entryType",
+    "exitIp", "exitIpStack", "exitRegion", "exitType",
   ])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "ipQuality");
 });
