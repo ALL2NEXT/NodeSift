@@ -26,6 +26,7 @@ export function getImportElements() {
     qrScannerCancel: getElement<HTMLButtonElement>("qr-scanner-cancel"),
     qrScannerSourceBack: getElement<HTMLButtonElement>("qr-scanner-source-back"),
     qrScannerRetry: getElement<HTMLButtonElement>("qr-scanner-retry"),
+    qrScannerRetryLabel: getElement<HTMLButtonElement>("qr-scanner-retry").querySelector<HTMLSpanElement>(".button-label")!,
   };
 }
 

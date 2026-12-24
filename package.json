@@ -15,6 +15,8 @@
     "pretypecheck": "npm run xform:build",
     "pretest": "npm run xform:build && node scripts/build-engines.mjs",
     "xform:build": "node scripts/build-xform.mjs",
+    "icons:build": "node scripts/build-icons.mjs",
+    "prebuild": "node scripts/build-icons.mjs",
     "dev": "vite --port 1420 --strictPort",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
+    "lucide-static": "1.96.0",
     "playwright-core": "1.65.2",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"

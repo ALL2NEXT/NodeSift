@@ -1,0 +1,27 @@
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 主工具栏、下拉菜单与首页操作使用加粗纯黑图标；设置等次级界面保持默认描边。 */
+.main-toolbar .ui-icon,
+.toolbar-menu .ui-icon,
+.output-empty-state .ui-icon,
+.import-dialog .ui-icon,
+.qr-scanner .ui-icon,
+.log-panel .ui-icon {
+  color: #000000;
+  stroke-width: 2.4;
+}
+
+/* 蓝底主按钮保留白色图标。 */
+.main-toolbar .primary-button .ui-icon,
+.import-dialog .primary-button .ui-icon {
+  color: #ffffff;
+}

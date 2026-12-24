@@ -26,6 +26,9 @@
 }
 
 .text-button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
   padding: 4px 0;
   color: var(--text-secondary);
   font-size: 13px;

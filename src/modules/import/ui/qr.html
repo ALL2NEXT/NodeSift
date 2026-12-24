@@ -4,17 +4,20 @@
           <div>
             <h2 id="qr-scanner-title">识别二维码</h2>
           </div>
-          <button class="qr-scanner-close" id="qr-scanner-close" type="button" aria-label="关闭扫码">×</button>
+          <button class="qr-scanner-close" id="qr-scanner-close" type="button" aria-label="关闭扫码"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-close" /></svg></button>
         </header>
         <div class="qr-scanner-body">
           <section class="qr-scanner-source-options" id="qr-scanner-source-options" role="group" aria-label="二维码来源">
             <button class="qr-source-option" id="qr-scan-screen-button" type="button">
+              <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-screen" /></svg>
               <span class="qr-source-option-title">屏幕扫描</span>
             </button>
             <button class="qr-source-option" id="qr-select-image-button" type="button">
+              <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-image" /></svg>
               <span class="qr-source-option-title">选择图片</span>
             </button>
             <button class="qr-source-option" id="qr-scan-camera-button" type="button">
+              <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-camera" /></svg>
               <span class="qr-source-option-title">摄像头扫码</span>
             </button>
           </section>
@@ -26,9 +29,9 @@
           <p class="qr-scanner-status" id="qr-scanner-status" role="status" aria-live="polite" hidden></p>
         </div>
         <footer class="qr-scanner-actions">
-          <button class="secondary-button" id="qr-scanner-source-back" type="button" hidden>选择其他来源</button>
-          <button class="secondary-button" id="qr-scanner-retry" type="button" hidden>重试</button>
-          <button class="secondary-button" id="qr-scanner-cancel" type="button">取消</button>
+          <button class="secondary-button" id="qr-scanner-source-back" type="button" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-back" /></svg>选择其他来源</button>
+          <button class="secondary-button" id="qr-scanner-retry" type="button" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-restore" /></svg><span class="button-label">重试</span></button>
+          <button class="secondary-button" id="qr-scanner-cancel" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-close" /></svg>取消</button>
         </footer>
       </div>
     </dialog>

@@ -66,6 +66,11 @@
   cursor: pointer;
 }
 
+.qr-scanner-close .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
 .qr-scanner-close:hover {
   color: var(--text);
   background: var(--surface-soft);
@@ -85,9 +90,10 @@
 }
 
 .qr-source-option {
-  display: grid;
-  gap: 5px;
+  display: flex;
+  gap: 12px;
   width: 100%;
+  align-items: center;
   padding: 12px 14px;
   color: var(--text);
   text-align: left;
@@ -96,6 +102,11 @@
   border-radius: 2px;
   cursor: pointer;
   transition: border-color 150ms ease, background 150ms ease;
+}
+
+.qr-source-option .ui-icon {
+  width: 20px;
+  height: 20px;
 }
 
 .qr-source-option:hover {
@@ -160,6 +171,7 @@
 }
 
 .qr-scanner-actions .secondary-button {
+  gap: 6px;
   min-height: 34px;
   padding: 0 13px;
   font-size: 11px;

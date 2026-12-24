@@ -2,7 +2,7 @@
   <div class="adaptive-dialog-content">
     <header class="adaptive-dialog-header settings-titlebar">
       <h1 id="import-dialog-title">导入节点</h1>
-      <button class="settings-dialog-close" id="import-dialog-close" type="button" aria-label="关闭导入窗口">×</button>
+      <button class="settings-dialog-close" id="import-dialog-close" type="button" aria-label="关闭导入窗口"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-close" /></svg></button>
     </header>
     <div class="adaptive-dialog-body">
       <section class="operation-input-group" aria-labelledby="operation-input-title">
@@ -22,15 +22,16 @@
         </div>
 
         <div class="input-source-actions" role="group" aria-label="输入来源">
-          <button class="secondary-button" id="import-clipboard-button" type="button">剪贴板</button>
-          <button class="secondary-button" id="import-file-button" type="button">文件</button>
-          <button class="secondary-button" id="import-qr-button" type="button">二维码</button>
+          <button class="secondary-button" id="import-clipboard-button" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-clipboard" /></svg>剪贴板</button>
+          <button class="secondary-button" id="import-file-button" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-folder" /></svg>文件</button>
+          <button class="secondary-button" id="import-qr-button" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-qr" /></svg>二维码</button>
         </div>
 
         <div class="validation-message" id="validation-message" role="alert" hidden></div>
 
         <button class="primary-button operation-convert-button" id="convert-button" type="button">
           <span class="button-spinner" aria-hidden="true"></span>
+          <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-convert" /></svg>
           <span class="button-label">开始转换</span>
         </button>
       </section>

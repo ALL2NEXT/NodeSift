@@ -105,6 +105,11 @@
   cursor: pointer;
 }
 
+.settings-dialog-close .ui-icon {
+  width: 17px;
+  height: 17px;
+}
+
 .settings-dialog-close:hover {
   color: var(--text);
   background: var(--border);

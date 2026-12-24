@@ -75,17 +75,6 @@
   cursor: pointer;
 }
 
-.ui-icon {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .settings-setting-action-button .ui-icon {
   width: 15px;
   height: 15px;

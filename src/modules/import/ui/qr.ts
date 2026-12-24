@@ -94,7 +94,7 @@ export function mountQrImport({
     dom.qrScannerStatus.hidden = false;
     dom.qrScannerSourceBack.hidden = true;
     dom.qrScannerRetry.hidden = !retryable;
-    dom.qrScannerRetry.textContent = "重试摄像头";
+    dom.qrScannerRetryLabel.textContent = "重试摄像头";
   }
 
   function returnToQrSourceOptions() {

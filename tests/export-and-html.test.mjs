@@ -41,7 +41,7 @@ test("HTML assembly preserves control IDs and all seven test buttons", () => {
   }
   assert.doesNotMatch(html, /id="operation-panel"|class="panel-resizer"|operation-panel-groups/);
   assert.match(html, /role="toolbar"[^>]+aria-label="主要操作"/);
-  assert.match(html, /<summary class="log-summary"[^>]*>运行日志<\/summary>/);
+  assert.match(html, /<summary class="log-summary"[^>]*>[\s\S]*?运行日志<\/summary>/);
   for (const label of ["入口标签", "出口标签", "整条线路标签", "实时预览", "直连节点命名简化"]) {
     assert.ok(html.includes(label), label);
   }

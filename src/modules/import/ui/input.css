@@ -30,6 +30,7 @@
 }
 
 .input-source-actions .secondary-button {
+  gap: 6px;
   min-height: 32px;
   padding: 0 8px;
   font-size: 11px;

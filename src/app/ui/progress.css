@@ -115,6 +115,7 @@
 
 .log-summary {
   display: flex;
+  gap: 8px;
   min-height: 26px;
   align-items: center;
   padding: 0 12px;
@@ -129,18 +130,13 @@
   display: none;
 }
 
-.log-summary::before {
-  width: 0;
-  height: 0;
-  margin-right: 8px;
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-  border-left: 5px solid currentColor;
-  content: "";
+.log-summary-toggle {
+  width: 14px;
+  height: 14px;
   transition: transform 100ms ease;
 }
 
-.log-panel[open] .log-summary::before {
+.log-panel[open] .log-summary-toggle {
   transform: rotate(90deg);
 }
 

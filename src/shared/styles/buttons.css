@@ -57,6 +57,10 @@
   display: block;
 }
 
+.primary-button.busy > .ui-icon {
+  display: none;
+}
+
 .primary-button svg,
 .secondary-button svg {
   width: 16px;
