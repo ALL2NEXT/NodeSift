@@ -430,6 +430,12 @@ test("subscription settings migrate the saved fixed count and retain custom text
   await closeSettings(page);
   const remote = "https://first.example.test/sub";
   await convert(page, remote, 1);
+  const sourceColumn = page.locator('col[data-column-key="source"]');
+  const sourceColumnIndex = await sourceColumn.evaluate((column) =>
+    Array.from(column.parentElement.children).indexOf(column));
+  const sourceCell = page.locator(rows).first().locator("td").nth(sourceColumnIndex);
+  assert.equal(await sourceCell.textContent(), remote);
+  assert.match(await sourceCell.locator(".output-table-truncate").getAttribute("title"), /remote-1/);
   const [request] = await nativeCalls(page, "fetch_subscription");
   assert.equal(request.userAgent, "UI-Test/1.0");
   assert.equal(request.maxRedirects, 123);
@@ -468,6 +474,7 @@ test("column visibility, naming and cleaning affect the output and restore their
   const sourceSummary = page.locator("#output-column-summary-source-info");
   const beforeSourceSummary = await sourceSummary.textContent();
   assert.ok(await sourceGroup.getByRole("checkbox", { name: "显示序号列" }).isChecked());
+  assert.ok(await sourceGroup.getByRole("checkbox", { name: "显示来源列" }).isChecked());
   const conversionStatus = sourceGroup.getByRole("checkbox", { name: "显示转换状态列" });
   assert.ok(await conversionStatus.isChecked());
   assert.ok(await conversionStatus.isEnabled());

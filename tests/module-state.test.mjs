@@ -224,7 +224,7 @@ test("output columns group link measurements and IP results by quality dimension
   assert.deepEqual(OUTPUT_COLUMN_GROUPS.map(({ id, label }) => [id, label]), [
     ["basic", "节点信息"], ["sourceInfo", "来源信息"], ["linkQuality", "性能测试"], ["ipQuality", "拓扑测试"],
   ]);
-  for (const key of ["index", "conversionStatus"])
+  for (const key of ["index", "source", "conversionStatus"])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "sourceInfo");
   for (const key of ["name", "protocol", "securityLayer", "transport", "server", "port"])
     assert.equal(OUTPUT_COLUMN_GROUP_BY_KEY.get(key), "basic");

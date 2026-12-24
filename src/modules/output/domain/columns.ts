@@ -4,6 +4,7 @@ export const OUTPUT_PROTOCOLS = PROXY_PROTOCOL_OPTIONS;
 
 export const OUTPUT_COLUMN_DEFAULT_WIDTHS: Record<string, number> = {
   index: 52,
+  source: 180,
   name: 240,
   protocol: 84,
   securityLayer: 88,
@@ -50,7 +51,7 @@ export const OUTPUT_COLUMN_GROUP_BY_KEY = new Map<string, OutputColumnGroupId>([
   ...["name", "protocol", "securityLayer", "transport", "server", "port"].map(
     (key) => [key, "basic"] as const,
   ),
-  ...["index", "conversionStatus"].map(
+  ...["index", "source", "conversionStatus"].map(
     (key) => [key, "sourceInfo"] as const,
   ),
   ...["rtt", "loss", "http", "average", "peak", "perSecond"].map(

@@ -36,6 +36,29 @@ export function createColumnProjection(
         "is-centered",
       ),
       makeColumn(
+        "source",
+        "来源",
+        OUTPUT_COLUMN_DEFAULT_WIDTHS.source,
+        (entry) => {
+          const cell = document.createElement("td");
+          const label = document.createElement("span");
+          const names = [...new Set(entry.node.sources.map((source) =>
+            source.sourceName?.trim() || (source.sourceId === "local" ? "本地内容" : source.sourceId || "未知"),
+          ))];
+          const details = entry.node.sources.map((source) => {
+            const name = source.sourceName?.trim() || (source.sourceId === "local" ? "本地内容" : source.sourceId || "未知");
+            const meta = [source.sourceId, source.format, source.location].filter(Boolean).join(" · ");
+            return meta ? `${name}（${meta}）` : name;
+          });
+          label.className = "output-table-truncate";
+          label.textContent = names.join("、") || "未知";
+          label.title = details.join("\n") || "未知";
+          cell.append(label);
+          return cell;
+        },
+        "is-left",
+      ),
+      makeColumn(
         "name",
         "节点名称",
         OUTPUT_COLUMN_DEFAULT_WIDTHS.name,
