@@ -77,7 +77,7 @@ export function mountRenameController({
       return;
     }
     renderOutput();
-    showToast(`批量重命名完成：${renamed}/${entries.length} 个节点`);
+    showToast(`重命名完成：${renamed}/${entries.length} 个节点`);
   }
 
   bindFields("entry", { type: dom.entryType });

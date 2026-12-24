@@ -45,6 +45,10 @@ test("HTML assembly preserves control IDs and all seven test buttons", () => {
   for (const label of ["入口标签", "出口标签", "整条线路标签", "实时预览", "直连节点命名简化"]) {
     assert.ok(html.includes(label), label);
   }
+  assert.doesNotMatch(html, /批量重命名/);
+  assert.ok(html.includes("</svg>重命名</button>"));
+  assert.ok(html.includes("</svg>重命名规则</h2>"));
+  assert.ok(html.includes("<span>重命名规则</span>"));
   assert.deepEqual(ids.filter(id => /^rename-(entry|exit|route)-/.test(id)), [
     "rename-entry-type-title", "rename-entry-type",
     "rename-exit-type-title", "rename-exit-type",
