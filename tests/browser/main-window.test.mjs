@@ -310,12 +310,9 @@ test("table default widths, keyboard resizing and automatic width adjustment rem
   await page.keyboard.press("ArrowRight");
   assert.equal(await nameColumn.evaluate(column => Number.parseFloat(column.style.width)), 248);
 
-  await page.locator("#settings-button").click();
-  await page.locator("#settings-tab-list").click();
-  const autoFit = page.locator("#output-column-auto-fit-enabled");
+  const autoFit = page.locator("#main-toolbar #output-column-auto-fit-enabled");
   assert.equal(await autoFit.isChecked(), false);
   await autoFit.check();
-  await page.locator("#settings-dialog-close").click();
   await page.waitForFunction(() => Number.parseFloat(
     document.querySelector('col[data-column-key="name"]').style.width,
   ) !== 248);

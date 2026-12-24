@@ -64,6 +64,26 @@
   white-space: nowrap;
 }
 
+.toolbar-toggle {
+  display: inline-flex;
+  min-height: 32px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.toolbar-toggle:hover {
+  background: var(--surface-soft);
+  border-color: var(--border);
+}
+
 .toolbar-dropdown {
   position: relative;
 }
@@ -224,6 +244,7 @@
 
   .toolbar-cluster .primary-button,
   .toolbar-cluster .secondary-button,
+  .toolbar-toggle,
   .toolbar-settings.secondary-button {
     min-height: 32px;
     padding-inline: 9px;
@@ -238,6 +259,7 @@
 @media (max-width: 420px) {
   .toolbar-cluster .primary-button,
   .toolbar-cluster .secondary-button,
+  .toolbar-toggle,
   .toolbar-settings.secondary-button {
     padding-inline: 7px;
     font-size: 11px;
