@@ -69,6 +69,7 @@ export function bindSettingsSelectAll(
 export interface SegmentOption<Value extends string> {
   value: Value;
   title: string;
+  description?: string;
 }
 
 export function mountSegmentedSetting<Value extends string>(
@@ -98,8 +99,9 @@ export function createSegmentedControl<Value extends string>(
   group.setAttribute("role", "radiogroup");
   if ("labelledBy" in label) group.setAttribute("aria-labelledby", label.labelledBy);
   else group.setAttribute("aria-label", label.name);
-  for (const { value, title } of options) {
+  for (const { value, title, description } of options) {
     const label = document.createElement("label");
+    if (description) label.title = description;
     const input = document.createElement("input");
     input.type = "radio";
     input.name = name;

@@ -30,11 +30,8 @@ export const REGION_LOOKUP_OPTIONS: ReadonlyArray<{
   },
 ];
 
-export const DEFAULT_REGION_LOOKUP_METHODS: RegionLookupMethod[] = [
-  "NODE_NAME",
-  "LOCAL_GEOIP",
-  "REMOTE_API",
-];
+export const DEFAULT_ENTRY_REGION_METHOD: RegionLookupMethod = "NODE_NAME";
+export const DEFAULT_EXIT_REGION_METHOD: RegionLookupMethod = "LOCAL_GEOIP";
 
 export { UNKNOWN_REGION_CODE };
 
@@ -141,10 +138,4 @@ export function countryCodeFromNodeName(value: string): string | null {
 
 function normalizeText(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-export function nodeNameTakesPriority(methods: readonly RegionLookupMethod[]): boolean {
-  const nodeName = methods.indexOf("NODE_NAME");
-  const firstIp = methods.findIndex(method => method !== "NODE_NAME");
-  return nodeName >= 0 && (firstIp < 0 || nodeName < firstIp);
 }

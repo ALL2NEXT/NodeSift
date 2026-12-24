@@ -1,8 +1,15 @@
 import { REGION_LOOKUP_CONCURRENCY, type RegionSettings } from "../domain/preferences.ts";
 import { readPreference, writePreference } from "../../../core/storage/preferences.ts";
 import { normalizeIntegerSetting } from "../../../shared/model/numeric-setting.ts";
-import { DEFAULT_REGION_LOOKUP_METHODS, REGION_LOOKUP_OPTIONS, type RegionLookupMethod } from "../domain/region.ts";
+import {
+  DEFAULT_ENTRY_REGION_METHOD,
+  DEFAULT_EXIT_REGION_METHOD,
+  REGION_LOOKUP_OPTIONS,
+  type RegionLookupMethod,
+} from "../domain/region.ts";
 
+const ENTRY_REGION_METHOD_STORAGE_KEY = "nodesift.entry-region-method";
+const EXIT_REGION_METHOD_STORAGE_KEY = "nodesift.exit-region-method";
 const ENTRY_REGION_METHODS_STORAGE_KEY = "nodesift.entry-region-methods";
 const EXIT_REGION_METHODS_STORAGE_KEY = "nodesift.exit-region-methods";
 const ENTRY_REGION_CONCURRENCY_STORAGE_KEY = "nodesift.entry-region-concurrency";
@@ -22,7 +29,15 @@ const LEGACY_DETECTED_IP_REGION_CONCURRENCY_STORAGE_KEY =
 const LEGACY_DETECTED_IP_GEOIP_DATABASE_PATH_STORAGE_KEY =
   "nodesift.detected-ip-geoip-database-path";
 
-const DEFAULT_EXIT_REGION_METHODS: RegionLookupMethod[] = [
+const ENTRY_REGION_METHODS: RegionLookupMethod[] = REGION_LOOKUP_OPTIONS.map(
+  (option) => option.value,
+);
+const EXIT_REGION_METHODS: RegionLookupMethod[] = [
+  "LOCAL_GEOIP",
+  "REMOTE_API",
+];
+const LEGACY_REGION_LOOKUP_METHODS: RegionLookupMethod[] = [
+  "NODE_NAME",
   "LOCAL_GEOIP",
   "REMOTE_API",
 ];
@@ -34,10 +49,27 @@ function isRegionLookupMethod(value: unknown): value is RegionLookupMethod {
   );
 }
 
+function loadRegionMethodFromStorage(
+  storageKey: string,
+  availableMethods: readonly RegionLookupMethod[],
+  fallback: RegionLookupMethod,
+): RegionLookupMethod | null {
+  try {
+    const stored = readPreference(storageKey);
+    if (stored === null) return null;
+    const parsed: unknown = JSON.parse(stored);
+    return isRegionLookupMethod(parsed) && availableMethods.includes(parsed)
+      ? parsed
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function loadRegionMethodsFromStorage(
   storageKey: string,
-  availableMethods: RegionLookupMethod[],
-  fallback: RegionLookupMethod[],
+  availableMethods: readonly RegionLookupMethod[],
+  fallback: readonly RegionLookupMethod[],
 ): RegionLookupMethod[] | null {
   try {
     const stored = readPreference(storageKey);
@@ -57,13 +89,25 @@ function loadRegionMethodsFromStorage(
   }
 }
 
+function loadRegionMethodFromList(
+  storageKey: string,
+  availableMethods: readonly RegionLookupMethod[],
+  fallback: RegionLookupMethod,
+): RegionLookupMethod | null {
+  const stored = loadRegionMethodsFromStorage(storageKey, availableMethods, [
+    fallback,
+  ]);
+  if (stored === null) return null;
+  return stored[0] ?? fallback;
+}
+
 function loadLegacyRegionLookupMethods(): RegionLookupMethod[] {
   return (
     loadRegionMethodsFromStorage(
       LEGACY_REGION_LOOKUP_METHODS_STORAGE_KEY,
-      REGION_LOOKUP_OPTIONS.map((option) => option.value),
-      [...DEFAULT_REGION_LOOKUP_METHODS],
-    ) ?? [...DEFAULT_REGION_LOOKUP_METHODS]
+      LEGACY_REGION_LOOKUP_METHODS,
+      LEGACY_REGION_LOOKUP_METHODS,
+    ) ?? [...LEGACY_REGION_LOOKUP_METHODS]
   );
 }
 
@@ -71,40 +115,50 @@ function loadLegacyDetectedIpRegionMethods(): RegionLookupMethod[] {
   return (
     loadRegionMethodsFromStorage(
       LEGACY_DETECTED_IP_REGION_METHODS_STORAGE_KEY,
-      DEFAULT_EXIT_REGION_METHODS,
-      loadLegacyRegionLookupMethods().filter(
-        (method) => method !== "NODE_NAME",
-      ),
+      EXIT_REGION_METHODS,
+      EXIT_REGION_METHODS,
     ) ??
-    loadLegacyRegionLookupMethods().filter((method) => method !== "NODE_NAME")
+    loadLegacyRegionLookupMethods().filter(
+      (method) => method !== "NODE_NAME",
+    )
   );
 }
 
-function loadEntryRegionMethods(): RegionLookupMethod[] {
-  const stored = loadRegionMethodsFromStorage(
-    ENTRY_REGION_METHODS_STORAGE_KEY,
-    REGION_LOOKUP_OPTIONS.map((option) => option.value),
-    [...DEFAULT_REGION_LOOKUP_METHODS],
+function loadEntryRegionMethod(): RegionLookupMethod {
+  const stored = loadRegionMethodFromStorage(
+    ENTRY_REGION_METHOD_STORAGE_KEY,
+    ENTRY_REGION_METHODS,
+    DEFAULT_ENTRY_REGION_METHOD,
   );
   if (stored !== null) return stored;
+  const ordered = loadRegionMethodFromList(
+    ENTRY_REGION_METHODS_STORAGE_KEY,
+    ENTRY_REGION_METHODS,
+    DEFAULT_ENTRY_REGION_METHOD,
+  );
+  if (ordered !== null) return ordered;
   const legacyNodeMethods = loadLegacyRegionLookupMethods();
-  const legacyIpMethods = loadLegacyDetectedIpRegionMethods();
-  const migrated = [
-    ...(legacyNodeMethods.includes("NODE_NAME") ? ["NODE_NAME" as const] : []),
-    ...legacyIpMethods,
-  ];
-  return [
-    ...new Set(migrated.length ? migrated : DEFAULT_REGION_LOOKUP_METHODS),
-  ];
+  if (legacyNodeMethods.includes("NODE_NAME")) return "NODE_NAME";
+  return (
+    loadLegacyDetectedIpRegionMethods()[0] ?? DEFAULT_ENTRY_REGION_METHOD
+  );
 }
 
-function loadExitRegionMethods(): RegionLookupMethod[] {
+function loadExitRegionMethod(): RegionLookupMethod {
+  const stored = loadRegionMethodFromStorage(
+    EXIT_REGION_METHOD_STORAGE_KEY,
+    EXIT_REGION_METHODS,
+    DEFAULT_EXIT_REGION_METHOD,
+  );
+  if (stored !== null) return stored;
+  const ordered = loadRegionMethodFromList(
+    EXIT_REGION_METHODS_STORAGE_KEY,
+    EXIT_REGION_METHODS,
+    DEFAULT_EXIT_REGION_METHOD,
+  );
+  if (ordered !== null) return ordered;
   return (
-    loadRegionMethodsFromStorage(
-      EXIT_REGION_METHODS_STORAGE_KEY,
-      DEFAULT_EXIT_REGION_METHODS,
-      [...DEFAULT_EXIT_REGION_METHODS],
-    ) ?? loadLegacyDetectedIpRegionMethods()
+    loadLegacyDetectedIpRegionMethods()[0] ?? DEFAULT_EXIT_REGION_METHOD
   );
 }
 
@@ -177,8 +231,8 @@ function loadExitGeoIpDatabasePath(): string {
 
 export function loadRegionSettings(): RegionSettings {
   return {
-    entryMethods: loadEntryRegionMethods(),
-    exitMethods: loadExitRegionMethods(),
+    entryMethod: loadEntryRegionMethod(),
+    exitMethod: loadExitRegionMethod(),
     entryConcurrency: loadEntryRegionConcurrency(),
     exitConcurrency: loadExitRegionConcurrency(),
     entryGeoIpDatabasePath: loadEntryGeoIpDatabasePath(),
@@ -186,18 +240,12 @@ export function loadRegionSettings(): RegionSettings {
   };
 }
 
-export function saveEntryRegionMethods(methods: RegionLookupMethod[]) {
-  writePreference(
-    ENTRY_REGION_METHODS_STORAGE_KEY,
-    JSON.stringify(methods),
-  );
+export function saveEntryRegionMethod(method: RegionLookupMethod) {
+  writePreference(ENTRY_REGION_METHOD_STORAGE_KEY, JSON.stringify(method));
 }
 
-export function saveExitRegionMethods(methods: RegionLookupMethod[]) {
-  writePreference(
-    EXIT_REGION_METHODS_STORAGE_KEY,
-    JSON.stringify(methods),
-  );
+export function saveExitRegionMethod(method: RegionLookupMethod) {
+  writePreference(EXIT_REGION_METHOD_STORAGE_KEY, JSON.stringify(method));
 }
 
 export function saveEntryRegionConcurrency(concurrency: number) {
@@ -225,8 +273,8 @@ export function saveExitGeoIpDatabasePath(path: string) {
 export function migrateRegionSettings(settings: RegionSettings) {
   try {
     const entries: Array<[string, string]> = [
-      [ENTRY_REGION_METHODS_STORAGE_KEY, JSON.stringify(settings.entryMethods)],
-      [EXIT_REGION_METHODS_STORAGE_KEY, JSON.stringify(settings.exitMethods)],
+      [ENTRY_REGION_METHOD_STORAGE_KEY, JSON.stringify(settings.entryMethod)],
+      [EXIT_REGION_METHOD_STORAGE_KEY, JSON.stringify(settings.exitMethod)],
       [ENTRY_REGION_CONCURRENCY_STORAGE_KEY, String(settings.entryConcurrency)],
       [EXIT_REGION_CONCURRENCY_STORAGE_KEY, String(settings.exitConcurrency)],
       [ENTRY_GEOIP_DATABASE_PATH_STORAGE_KEY, settings.entryGeoIpDatabasePath],

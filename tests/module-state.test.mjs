@@ -341,13 +341,15 @@ test("settings migrate legacy values and remove obsolete rename tags independent
   assert.equal(JSON.parse(values.get("nodesift.node-test-settings")).schemaVersion, SETTINGS_SCHEMA_VERSION);
   assert.equal(loadCleaningSettings().bandwidthFailureThresholdMbps, 3);
   const location = loadRegionSettings();
-  assert.deepEqual(location.entryMethods, ["NODE_NAME", "LOCAL_GEOIP", "REMOTE_API"]);
-  assert.deepEqual(location.exitMethods, ["LOCAL_GEOIP", "REMOTE_API"]);
+  assert.equal(location.entryMethod, "NODE_NAME");
+  assert.equal(location.exitMethod, "LOCAL_GEOIP");
   assert.equal(location.entryConcurrency, 5);
   assert.equal(location.entryGeoIpDatabasePath, "D:/entry.dat");
   assert.equal(location.exitGeoIpDatabasePath, "D:/exit.dat");
   migrateRegionSettings(location);
   assert.deepEqual(loadRegionSettings(), location);
+  assert.equal(values.get("nodesift.entry-region-method"), JSON.stringify("NODE_NAME"));
+  assert.equal(values.get("nodesift.exit-region-method"), JSON.stringify("LOCAL_GEOIP"));
   assert.equal(values.get("nodesift.exit-geoip-database-path"), "D:/exit.dat");
   assert.deepEqual(loadOutputColumnWidths(), { name: 318, port: 36 });
   assert.deepEqual(loadOutputColumnVisibility(), { port: false });
@@ -421,32 +423,77 @@ test("subscription settings migrate the fixed count or default and retain the op
   assert.equal(loadSubscriptionSettings().concurrency, 10);
 });
 
-test("region resolution prioritizes the configured source and sends only IDs and hosts", async () => {
+test("region settings keep one method and migrate historical ordered lists", t => {
+  const values = preferencesFor(t, {
+    "nodesift.entry-region-methods": JSON.stringify(["LOCAL_GEOIP", "REMOTE_API"]),
+    "nodesift.exit-region-methods": JSON.stringify(["REMOTE_API", "LOCAL_GEOIP"]),
+  });
+  const location = loadRegionSettings();
+  assert.equal(location.entryMethod, "LOCAL_GEOIP");
+  assert.equal(location.exitMethod, "REMOTE_API");
+  migrateRegionSettings(location);
+  assert.equal(values.get("nodesift.entry-region-method"), JSON.stringify("LOCAL_GEOIP"));
+  assert.equal(values.get("nodesift.exit-region-method"), JSON.stringify("REMOTE_API"));
+
+  values.set("nodesift.entry-region-method", JSON.stringify("REMOTE_API"));
+  values.set("nodesift.exit-region-method", JSON.stringify("LOCAL_GEOIP"));
+  assert.equal(loadRegionSettings().entryMethod, "REMOTE_API");
+  assert.equal(loadRegionSettings().exitMethod, "LOCAL_GEOIP");
+
+  values.set("nodesift.entry-region-method", JSON.stringify("INVALID"));
+  values.set("nodesift.exit-region-method", JSON.stringify("NODE_NAME"));
+  assert.equal(loadRegionSettings().entryMethod, "NODE_NAME");
+  assert.equal(loadRegionSettings().exitMethod, "LOCAL_GEOIP");
+
+  for (const key of [...values.keys()]) values.delete(key);
+  assert.equal(loadRegionSettings().entryMethod, "NODE_NAME");
+  assert.equal(loadRegionSettings().exitMethod, "LOCAL_GEOIP");
+});
+
+test("region resolution uses the selected method without falling back to others and sends only IDs and hosts", async () => {
   const nodes = rowsFrom(`${rawUri.replace("#node", "#%E6%97%A5%E6%9C%AC")}\n${rawUri.replace("example.com", "lookup.example")}`);
   const calls = [];
   const lookup = createRegionLookup({
     getOutputEntries: () => nodes,
     getSettings: () => ({
-      entryMethods: ["NODE_NAME", "LOCAL_GEOIP", "REMOTE_API"], exitMethods: [],
+      entryMethod: "LOCAL_GEOIP", exitMethod: "REMOTE_API",
       entryConcurrency: 5, exitConcurrency: 8, entryGeoIpDatabasePath: "D:/geo.dat", exitGeoIpDatabasePath: "",
     }),
     testing: { getResult() {}, getLinkDetectionSettings: () => ({}) },
     query: async args => {
       calls.push(args);
-      return args.nodes.map(({ id }) => ({ id, countryCode: args.lookupMethod === "LOCAL_GEOIP" ? null : "us" }));
+      return args.nodes.map(({ id, server }) => ({ id, countryCode: server === "lookup.example" ? "us" : null }));
     },
     onNodesChanged() {}, onIpChanged() {}, appendLog() {},
   });
   await lookup.enrichOutputRegions();
-  assert.equal(lookup.getCountryCode(nodes[0].id), "JP");
+  assert.equal(lookup.getCountryCode(nodes[0].id), null);
   assert.equal(lookup.getCountryCode(nodes[1].id), "US");
-  assert.deepEqual(calls.map(call => call.lookupMethod), ["LOCAL_GEOIP", "REMOTE_API"]);
-  assert.ok(calls.every(call => call.concurrency === 5));
-  assert.deepEqual(calls[0].nodes, [{ id: nodes[1].id, server: "lookup.example" }]);
-  assert.deepEqual(calls.map(call => call.geoIpDatabasePath), ["D:/geo.dat", null]);
-  assert.equal(nodes[1].countryCode, undefined);
+  assert.deepEqual(calls.map(call => call.lookupMethod), ["LOCAL_GEOIP"]);
+  assert.equal(calls[0].concurrency, 5);
+  assert.deepEqual(calls[0].nodes, nodes.map(({ id, server }) => ({ id, server })));
+  assert.equal(calls[0].geoIpDatabasePath, "D:/geo.dat");
   lookup.resetLookupState();
   assert.equal(lookup.getCountryCode(nodes[1].id), null);
+
+  const nameCalls = [];
+  const nameLookup = createRegionLookup({
+    getOutputEntries: () => nodes,
+    getSettings: () => ({
+      entryMethod: "NODE_NAME", exitMethod: "REMOTE_API",
+      entryConcurrency: 5, exitConcurrency: 8, entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
+    }),
+    testing: { getResult() {}, getLinkDetectionSettings: () => ({}) },
+    query: async args => {
+      nameCalls.push(args);
+      return [];
+    },
+    onNodesChanged() {}, onIpChanged() {}, appendLog() {},
+  });
+  await nameLookup.enrichOutputRegions();
+  assert.equal(nameLookup.getCountryCode(nodes[0].id), "JP");
+  assert.equal(nameLookup.getCountryCode(nodes[1].id), null);
+  assert.deepEqual(nameCalls, []);
 });
 
 test("region summaries distinguish test states and keep entry and exit regions separate", async () => {
@@ -460,7 +507,7 @@ test("region summaries distinguish test states and keep entry and exit regions s
   const lookup = createRegionLookup({
     getOutputEntries: () => [row],
     getSettings: () => ({
-      entryMethods: ["REMOTE_API"], exitMethods: ["REMOTE_API"],
+      entryMethod: "REMOTE_API", exitMethod: "REMOTE_API",
       entryConcurrency: 4, exitConcurrency: 4,
       entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
     }),
@@ -505,7 +552,7 @@ test("region query failures remain distinct from successful unknown IP lookups",
   const lookup = createRegionLookup({
     getOutputEntries: () => [row],
     getSettings: () => ({
-      entryMethods: ["REMOTE_API"], exitMethods: [],
+      entryMethod: "REMOTE_API", exitMethod: "LOCAL_GEOIP",
       entryConcurrency: 4, exitConcurrency: 4,
       entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
     }),
@@ -527,7 +574,7 @@ test("region query failures remain distinct from successful unknown IP lookups",
   const unknownLookup = createRegionLookup({
     getOutputEntries: () => [row],
     getSettings: () => ({
-      entryMethods: ["REMOTE_API"], exitMethods: [],
+      entryMethod: "REMOTE_API", exitMethod: "LOCAL_GEOIP",
       entryConcurrency: 4, exitConcurrency: 4,
       entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
     }),

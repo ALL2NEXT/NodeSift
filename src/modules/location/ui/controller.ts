@@ -2,7 +2,7 @@
 import type { NodeRow } from "../../node/api.ts";
 import type { NodeTestController } from "../../testing/api.ts";
 import { mountNumberSetting } from "../../../shared/ui/settings-number.ts";
-import { mountOrderedChecklist } from "../../../shared/ui/settings-order.ts";
+import { mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
 import { failureFrom } from "../../../shared/util/failure.ts";
 import { REGION_LOOKUP_CONCURRENCY, type RegionSettings } from "../domain/preferences.ts";
 import { REGION_LOOKUP_OPTIONS, type RegionLookupMethod } from "../domain/region.ts";
@@ -24,8 +24,8 @@ interface Dependencies {
   initialSettings: RegionSettings;
   query: QueryRegions;
   selectDatabase: () => Promise<string | null>;
-  saveEntryRegionMethods: (methods: RegionLookupMethod[]) => void;
-  saveExitRegionMethods: (methods: RegionLookupMethod[]) => void;
+  saveEntryRegionMethod: (method: RegionLookupMethod) => void;
+  saveExitRegionMethod: (method: RegionLookupMethod) => void;
   saveEntryRegionConcurrency: (concurrency: number) => void;
   saveExitRegionConcurrency: (concurrency: number) => void;
   saveEntryGeoIpDatabasePath: (path: string) => void;
@@ -36,7 +36,7 @@ export function mountRegionPanel({
   dom, getOutputEntries, testing, isRunning, renderOutput,
   scheduleOutputRender, appendLog, showToast,
 }: RegionPanelOptions, {
-  initialSettings, query, selectDatabase, saveEntryRegionMethods, saveExitRegionMethods,
+  initialSettings, query, selectDatabase, saveEntryRegionMethod, saveExitRegionMethod,
   saveEntryRegionConcurrency, saveExitRegionConcurrency, saveEntryGeoIpDatabasePath, saveExitGeoIpDatabasePath,
 }: Dependencies) {
   const settings = { ...initialSettings };
@@ -50,16 +50,20 @@ export function mountRegionPanel({
   const preferences = (["entry", "exit"] as const).map((side) => {
     const entry = side === "entry";
     const elements = dom[side];
-    const methodsKey = `${side}Methods` as const;
+    const methodKey = `${side}Method` as const;
     const concurrencyKey = `${side}Concurrency` as const;
     const databaseKey = `${side}GeoIpDatabasePath` as const;
-    const persistMethods = entry ? saveEntryRegionMethods : saveExitRegionMethods;
+    const persistMethod = entry ? saveEntryRegionMethod : saveExitRegionMethod;
     const persistConcurrency = entry ? saveEntryRegionConcurrency : saveExitRegionConcurrency;
     const persistDatabase = entry ? saveEntryGeoIpDatabasePath : saveExitGeoIpDatabasePath;
     const options = entry ? REGION_LOOKUP_OPTIONS : REGION_LOOKUP_OPTIONS.filter((option) => option.value !== "NODE_NAME");
 
     function syncSummary() {
-      elements.summary.textContent = `${settings[methodsKey].length} 种来源 · 并发 ${settings[concurrencyKey]}`;
+      const method = settings[methodKey];
+      const label = options.find((option) => option.value === method)?.title ?? "";
+      elements.summary.textContent = method === "NODE_NAME"
+        ? label
+        : `${label} · 并发 ${settings[concurrencyKey]}`;
     }
 
     function refreshResults(refreshOutput = false) {
@@ -81,7 +85,7 @@ export function mountRegionPanel({
       elements.databaseName.textContent = path.split(/[\\/]/).pop() || "内置 geoip.dat";
       elements.databaseName.title = path || "自动使用安装包内置数据库";
       elements.clearDatabase.disabled = !path;
-      elements.databaseOptions.disabled = !settings[methodsKey].includes("LOCAL_GEOIP");
+      elements.databaseOptions.disabled = settings[methodKey] !== "LOCAL_GEOIP";
     }
 
     function updateDatabase(path: string) {
@@ -91,9 +95,9 @@ export function mountRegionPanel({
       refreshResults(true);
     }
 
-    mountOrderedChecklist(elements.methods, options, settings[methodsKey], (methods) => {
-      settings[methodsKey] = methods;
-      persistMethods(methods);
+    mountSegmentedSetting(elements.methods, options, settings[methodKey], (method) => {
+      settings[methodKey] = method;
+      persistMethod(method);
       syncSummary();
       syncDatabase();
       syncConcurrency();
@@ -112,7 +116,7 @@ export function mountRegionPanel({
     syncSummary();
 
     function syncConcurrency(busy = isRunning() || lookup.isLookupRunning()) {
-      concurrency.setDisabled(busy || !settings[methodsKey].some((method) => method !== "NODE_NAME"));
+      concurrency.setDisabled(busy || settings[methodKey] === "NODE_NAME");
     }
     syncConcurrency(false);
     return syncConcurrency;

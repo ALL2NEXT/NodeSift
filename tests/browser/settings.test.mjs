@@ -295,7 +295,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal(settings.bandwidthConcurrency, 2);
 });
 
-test("link switches preserve dependent values and both kinds of priority list affect requests", async (t) => {
+test("link switches preserve dependent values and selected region methods and IP source priority affect requests", async (t) => {
   const page = await app(t);
   await openSettings(page, "ip-link-test", "入口分析");
   await page.getByRole("combobox", { name: "DNS 查询方式" }).selectOption("custom");
@@ -316,19 +316,23 @@ test("link switches preserve dependent values and both kinds of priority list af
   assert.ok(await page.locator("#node-test-entry-dns-url").isEnabled());
 
   await linkTab(page, "入口地区");
-  const methods = page.locator("#entry-region-methods li");
-  await methods.nth(1).locator(".settings-drag-handle").dragTo(methods.nth(0));
-  assert.equal((await read(page, "nodesift.entry-region-methods"))[0], "LOCAL_GEOIP");
+  const entryMethod = page.locator("#entry-region-method");
+  assert.ok(await entryMethod.getByRole("radio", { name: "节点名称匹配地区" }).isChecked());
+  assert.ok(await page.locator("#entry-region-concurrency-number").isDisabled());
+  assert.ok(await page.locator("#choose-entry-geoip-database").isDisabled());
+  await entryMethod.getByText("本地 GeoIP 数据库", { exact: true }).click();
+  assert.equal(await read(page, "nodesift.entry-region-method"), "LOCAL_GEOIP");
   await number(page, "entry-region-concurrency", 999);
   assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "512");
+  assert.ok(await page.locator("#choose-entry-geoip-database").isEnabled());
   await page.locator("#choose-entry-geoip-database").click();
   await page.waitForFunction(() => localStorage.getItem("nodesift.entry-geoip-database-path") === "D:/fixtures/custom-geoip.dat");
-  const geoOption = page.locator("#entry-region-methods").getByRole("checkbox", { name: "本地 GeoIP 数据库" });
-  await geoOption.uncheck();
+  await entryMethod.getByText("远程 API", { exact: true }).click();
   assert.ok(await page.locator("#choose-entry-geoip-database").isDisabled());
-  await geoOption.check();
-  await page.getByRole("button", { name: "上移本地 GeoIP 数据库" }).press("Space");
-  await page.getByRole("button", { name: "上移本地 GeoIP 数据库" }).press("Space");
+  assert.ok(await page.locator("#entry-region-concurrency-number").isEnabled());
+  await entryMethod.getByText("本地 GeoIP 数据库", { exact: true }).click();
+  assert.ok(await page.locator("#choose-entry-geoip-database").isEnabled());
+  assert.equal(await read(page, "nodesift.entry-region-method"), "LOCAL_GEOIP");
   await closeEditor(page);
   await entryGroup.getByRole("switch", { name: "地区分析", exact: true }).press("Space");
   await linkTab(page, "入口地区");
@@ -351,6 +355,14 @@ test("link switches preserve dependent values and both kinds of priority list af
   await number(page, "node-test-exit-ip-retries", 5);
   await page.locator("#node-test-exit-ip-family").getByText("仅 IPv6", { exact: true }).click();
   await linkTab(page, "出口地区");
+  const exitMethod = page.locator("#exit-region-method");
+  assert.equal(await exitMethod.getByRole("radio").count(), 2);
+  assert.ok(await exitMethod.getByRole("radio", { name: "本地 GeoIP 数据库" }).isChecked());
+  await exitMethod.getByText("远程 API", { exact: true }).click();
+  assert.equal(await read(page, "nodesift.exit-region-method"), "REMOTE_API");
+  assert.ok(await page.locator("#choose-exit-geoip-database").isDisabled());
+  await exitMethod.getByText("本地 GeoIP 数据库", { exact: true }).click();
+  assert.ok(await page.locator("#choose-exit-geoip-database").isEnabled());
   await number(page, "exit-region-concurrency", 105);
   await page.locator("#choose-exit-geoip-database").click();
   await page.locator("#clear-exit-geoip-database").click();
@@ -373,6 +385,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await linkTab(page, "入口地区");
   assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "512");
   assert.equal(await page.locator("#entry-geoip-database-name").textContent(), "custom-geoip.dat");
+  assert.ok(await page.locator("#entry-region-method").getByRole("radio", { name: "本地 GeoIP 数据库" }).isChecked());
   await linkTab(page, "入口分析");
   assert.equal(await page.locator("#node-test-entry-concurrency-number").inputValue(), "7");
   await linkTab(page, "出口分析");
@@ -380,6 +393,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   assert.equal(await page.locator("#node-test-exit-concurrency-number").inputValue(), "5");
   await linkTab(page, "出口地区");
   assert.equal(await page.locator("#exit-region-concurrency-number").inputValue(), "105");
+  assert.ok(await page.locator("#exit-region-method").getByRole("radio", { name: "本地 GeoIP 数据库" }).isChecked());
   await closeSettings(page);
   await convert(page, node, 1);
   const region = (await nativeCalls(page, "lookup_node_regions"))[0];
