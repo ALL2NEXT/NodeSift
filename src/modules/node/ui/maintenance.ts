@@ -63,10 +63,10 @@ export function mountNodeMaintenance(
   }
 
   const thresholds = [
-    [dom.cleanTcpingThreshold, "tcpingFailureThresholdMs", { unit: "ms" }],
-    [dom.cleanLossThreshold, "lossRateFailureThresholdPercent", { unit: "%" }],
-    [dom.cleanUrl204Threshold, "url204FailureThresholdMs", { unit: "ms" }],
-    [dom.cleanBandwidthThreshold, "bandwidthFailureThresholdMbps", { unit: "Mbps" }],
+    [dom.cleanTcpingThreshold, "tcpingFailureThresholdMs", { unit: "ms", step: 100 }],
+    [dom.cleanLossThreshold, "lossRateFailureThresholdPercent", { unit: "%", step: 1 }],
+    [dom.cleanUrl204Threshold, "url204FailureThresholdMs", { unit: "ms", step: 100 }],
+    [dom.cleanBandwidthThreshold, "bandwidthFailureThresholdMbps", { unit: "Mbps", step: 1 }],
   ] as const;
   for (const [row, key, presentation] of thresholds) {
     mountNumberSetting(row, CLEANING_THRESHOLD_SETTINGS[key], cleaningSettings[key], presentation, (value) => {

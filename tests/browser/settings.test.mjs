@@ -229,7 +229,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal(await timeout.getAttribute("type"), "number");
   assert.equal(await timeout.getAttribute("min"), "0.5");
   assert.equal(await timeout.getAttribute("max"), "120");
-  assert.equal(await timeout.getAttribute("step"), "0.001");
+  assert.equal(await timeout.getAttribute("step"), "1");
   await number(page, "node-test-tcping-timeout", 5);
   assert.equal(await timeout.inputValue(), "5");
   await page.evaluate(() => { window.settingWrites = []; });
@@ -558,7 +558,7 @@ test("secondary dialogs adapt to content and keep headers visible while scrollin
   const editorContent = page.locator("#settings-editor-content");
   const shortSize = await editor.evaluate((dialog) => dialog.getBoundingClientRect().height);
   assert.equal(Math.round((await editor.boundingBox()).width), 820);
-  assert.equal(Math.round((await page.locator("#node-test-tcping-timeout-number").boundingBox()).width), 78);
+  assert.equal(Math.round((await page.locator("#node-test-tcping-timeout-number").boundingBox()).width), 60);
   assert.equal(await page.locator("#node-test-tcping-timeout-number").getAttribute("type"), "number");
   assert.ok(shortSize < 240, `single-setting editor should shrink to content, received ${shortSize}px`);
   assert.ok(await editorContent.evaluate((content) => content.scrollHeight <= content.clientHeight + 1));
@@ -676,6 +676,23 @@ test("settings rows stay aligned and live summaries adapt across categories", as
 
   await page.locator("#settings-tab-cleaning").click();
   const tcpingThreshold = page.locator("#clean-tcping-threshold-number");
+  assert.equal(await tcpingThreshold.inputValue(), "1000");
+  assert.equal(await tcpingThreshold.getAttribute("step"), "100");
+  assert.equal(await page.locator("#clean-url204-threshold-number").getAttribute("step"), "100");
+  assert.equal(await page.locator("#clean-loss-threshold-number").getAttribute("step"), "1");
+  assert.equal(await page.locator("#clean-bandwidth-threshold-number").getAttribute("step"), "1");
+  const stepper = page.locator("#clean-tcping-threshold .settings-number-stepper");
+  assert.deepEqual(await stepper.evaluate((element) => [...element.children].map((child) =>
+    child instanceof HTMLInputElement ? "input" : child.getAttribute("data-step-direction"))), ["decrease", "input", "increase"]);
+  const stepBoxes = await stepper.evaluate((element) => {
+    const [decrease, input, increase] = [...element.children].map((child) => child.getBoundingClientRect());
+    return { decreaseRight: decrease.right, inputLeft: input.left, inputRight: input.right, increaseLeft: increase.left };
+  });
+  assert.ok(stepBoxes.decreaseRight <= stepBoxes.inputLeft + 1);
+  assert.ok(stepBoxes.increaseLeft >= stepBoxes.inputRight - 1);
+  await page.getByRole("button", { name: "增加 TCPing 不合格清洗" }).click();
+  assert.equal(await tcpingThreshold.inputValue(), "1100");
+  await page.getByRole("button", { name: "减少 TCPing 不合格清洗" }).click();
   assert.equal(await tcpingThreshold.inputValue(), "1000");
   await number(page, "clean-tcping-threshold", 1750);
   assert.equal(await tcpingThreshold.inputValue(), "1750");

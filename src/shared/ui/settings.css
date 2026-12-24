@@ -355,9 +355,66 @@
   min-width: 29px;
 }
 
+.settings-number-stepper {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.settings-step-button {
+  display: grid;
+  width: 24px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.settings-step-button:first-child {
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+}
+
+.settings-step-button:last-child {
+  border-left: 0;
+  border-radius: 0 2px 2px 0;
+}
+
+.settings-step-button:hover:not(:disabled) {
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+}
+
+.settings-step-button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings-step-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .settings-number {
-  width: 78px;
-  text-align: right;
+  width: 60px;
+  padding-inline: 4px;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+  border-radius: 0;
+}
+
+.settings-number::-webkit-inner-spin-button,
+.settings-number::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
 .settings-options {
@@ -556,8 +613,12 @@
     width: 27px;
   }
 
+  .settings-step-button {
+    width: 22px;
+  }
+
   .settings-number {
-    width: 66px;
+    width: 52px;
   }
 }
 

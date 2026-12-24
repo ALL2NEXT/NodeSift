@@ -3,10 +3,10 @@ import { normalizeIntegerSetting, type IntegerSetting } from "../model/numeric-s
 interface NumberPresentation {
   unit: string;
   scale?: number;
-  inputStep?: number;
+  step?: number;
 }
 
-export const secondsFromMilliseconds = { unit: "秒", scale: 1_000, inputStep: 1 };
+export const secondsFromMilliseconds = { unit: "秒", scale: 1_000, step: 1 };
 
 export function mountNumberSetting(
   row: HTMLElement,
@@ -18,11 +18,26 @@ export function mountNumberSetting(
   const label = row.querySelector("label");
   if (!label) throw new Error(`缺少设置标签 #${row.id}`);
   label.id = `${row.id}-label`;
+  const settingName = (label.textContent ?? row.id).trim() || row.id;
 
   const control = document.createElement("div");
   control.className = "settings-number-control";
   const amount = document.createElement("span");
   amount.className = "settings-amount";
+  const stepper = document.createElement("span");
+  stepper.className = "settings-number-stepper";
+  const decrease = document.createElement("button");
+  const increase = document.createElement("button");
+  for (const [button, direction, symbol, verb] of [
+    [decrease, "decrease", "−", "减少"],
+    [increase, "increase", "+", "增加"],
+  ] as const) {
+    button.type = "button";
+    button.className = "settings-step-button";
+    button.dataset.stepDirection = direction;
+    button.textContent = symbol;
+    button.setAttribute("aria-label", `${verb} ${settingName}`);
+  }
   const numeric = document.createElement("input");
   const unit = document.createElement("span");
   numeric.id = `${row.id}-number`;
@@ -31,41 +46,59 @@ export function mountNumberSetting(
   numeric.setAttribute("aria-labelledby", `${label.id} ${row.id}-unit`);
   label.htmlFor = numeric.id;
   unit.id = `${row.id}-unit`;
-  amount.append(numeric, unit);
+  stepper.append(decrease, numeric, increase);
+  amount.append(stepper, unit);
   control.append(amount);
   row.append(control);
 
   const scale = presentation.scale ?? 1;
-  const inputStep = presentation.inputStep ?? 1;
+  const step = presentation.step ?? 1;
   let committed = normalizeIntegerSetting(initial, rule);
+  let controlDisabled = false;
 
   function showValue(value: number) {
     numeric.value = String(value / scale);
   }
 
+  function syncButtons() {
+    decrease.disabled = controlDisabled || committed <= rule.min;
+    increase.disabled = controlDisabled || (rule.max !== undefined && committed >= rule.max);
+  }
+
   function commit(value: number) {
-    const next = normalizeIntegerSetting(value, { ...rule, defaultValue: committed });
-    showValue(next);
-    if (next === committed) return;
-    committed = next;
-    onChange(next);
+    const previous = committed;
+    committed = normalizeIntegerSetting(value, { ...rule, defaultValue: committed });
+    showValue(committed);
+    syncButtons();
+    if (committed === previous) return;
+    onChange(committed);
+  }
+
+  function stepBy(direction: -1 | 1) {
+    const displayed = Number.isFinite(numeric.valueAsNumber) ? numeric.valueAsNumber : committed / scale;
+    commit((displayed + direction * step) * scale);
   }
 
   numeric.addEventListener("change", () => commit(numeric.valueAsNumber * scale));
   numeric.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) commit(numeric.valueAsNumber * scale);
   });
+  decrease.addEventListener("click", () => stepBy(-1));
+  increase.addEventListener("click", () => stepBy(1));
 
   unit.textContent = presentation.unit;
   numeric.min = String(rule.min / scale);
   if (rule.max !== undefined) numeric.max = String(rule.max / scale);
-  numeric.step = String(inputStep / scale);
+  numeric.step = String(step);
   numeric.inputMode = scale === 1 ? "numeric" : "decimal";
   showValue(committed);
+  syncButtons();
 
   return {
     setDisabled(disabled: boolean) {
+      controlDisabled = disabled;
       numeric.disabled = disabled;
+      syncButtons();
     },
   };
 }
