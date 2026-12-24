@@ -107,9 +107,9 @@ async function closeEditor(page) {
 
 async function linkTab(page, name) {
   const editors = {
-    "入口检测": "entry-ip",
+    "入口分析": "entry-ip",
     "入口地区": "entry-region",
-    "出口检测": "exit-ip",
+    "出口分析": "exit-ip",
     "出口地区": "exit-region",
   };
   const key = editors[name];
@@ -297,20 +297,21 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
 
 test("link switches preserve dependent values and both kinds of priority list affect requests", async (t) => {
   const page = await app(t);
-  await openSettings(page, "ip-link-test", "入口检测");
+  await openSettings(page, "ip-link-test", "入口分析");
   await page.getByRole("combobox", { name: "DNS 查询方式" }).selectOption("custom");
   await edit(page, "node-test-entry-dns-url", "https://first.example.test/dns-query");
   await page.locator("#node-test-entry-ip-family").getByText("仅 IPv4", { exact: true }).click();
   await number(page, "node-test-entry-dns-timeout", 4.5);
   await number(page, "node-test-entry-dns-retries", 5);
   await closeEditor(page);
-  await page.getByRole("switch", { name: "入口 IP 检测", exact: true }).press("Space");
+  const entryGroup = page.getByRole("region", { name: "入口分析" });
+  await entryGroup.getByRole("switch", { name: "IP 分析", exact: true }).press("Space");
   await openEditor(page, "entry-ip");
   assert.ok(await page.locator("#node-test-entry-dns-url").isDisabled());
   assert.ok(await page.locator("#node-test-entry-dns-url").isHidden());
   assert.equal(await page.locator("#node-test-entry-dns-url").inputValue(), "https://first.example.test/dns-query");
   await closeEditor(page);
-  await page.getByRole("switch", { name: "入口 IP 检测", exact: true }).press("Space");
+  await entryGroup.getByRole("switch", { name: "IP 分析", exact: true }).press("Space");
   await openEditor(page, "entry-ip");
   assert.ok(await page.locator("#node-test-entry-dns-url").isEnabled());
 
@@ -329,19 +330,19 @@ test("link switches preserve dependent values and both kinds of priority list af
   await page.getByRole("button", { name: "上移本地 GeoIP 数据库" }).press("Space");
   await page.getByRole("button", { name: "上移本地 GeoIP 数据库" }).press("Space");
   await closeEditor(page);
-  await page.getByRole("switch", { name: "入口地区检测", exact: true }).press("Space");
+  await entryGroup.getByRole("switch", { name: "地区分析", exact: true }).press("Space");
   await linkTab(page, "入口地区");
   assert.ok(await page.locator("#entry-region-concurrency-number").isDisabled());
   await closeEditor(page);
-  await page.getByRole("switch", { name: "入口地区检测", exact: true }).press("Space");
+  await entryGroup.getByRole("switch", { name: "地区分析", exact: true }).press("Space");
   await linkTab(page, "入口地区");
   await closeEditor(page);
-  await page.getByRole("switch", { name: /入口类型检测/ }).press("Space");
+  await entryGroup.getByRole("switch", { name: /类型分析/ }).press("Space");
   await openEditor(page, "entry-ip");
   await assertFixedConcurrency(page, "node-test-entry-concurrency", 30, 512);
   await number(page, "node-test-entry-concurrency", 7);
 
-  await linkTab(page, "出口检测");
+  await linkTab(page, "出口分析");
   const sources = page.locator("#node-test-exit-ip-sources li");
   await page.getByRole("button", { name: "上移ipify 双栈" }).press("Space");
   await sources.nth(1).locator(".settings-drag-handle").dragTo(sources.nth(0));
@@ -354,7 +355,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await page.locator("#choose-exit-geoip-database").click();
   await page.locator("#clear-exit-geoip-database").click();
   assert.equal(await page.locator("#exit-geoip-database-name").textContent(), "内置 geoip.dat");
-  const exitRegion = page.getByRole("switch", { name: "出口地区检测" });
+  const exitRegion = page.getByRole("region", { name: "出口分析" }).getByRole("switch", { name: "地区分析", exact: true });
   await closeEditor(page);
   await exitRegion.press("Space");
   await linkTab(page, "出口地区");
@@ -363,18 +364,18 @@ test("link switches preserve dependent values and both kinds of priority list af
   await exitRegion.press("Space");
   await linkTab(page, "出口地区");
   assert.equal(await page.locator("#exit-region-concurrency-number").inputValue(), "105");
-  await linkTab(page, "出口检测");
+  await linkTab(page, "出口分析");
   await assertFixedConcurrency(page, "node-test-exit-concurrency", 30, 512);
   await number(page, "node-test-exit-concurrency", 5);
 
   await page.reload();
-  await openSettings(page, "ip-link-test", "入口检测");
+  await openSettings(page, "ip-link-test", "入口分析");
   await linkTab(page, "入口地区");
   assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "512");
   assert.equal(await page.locator("#entry-geoip-database-name").textContent(), "custom-geoip.dat");
-  await linkTab(page, "入口检测");
+  await linkTab(page, "入口分析");
   assert.equal(await page.locator("#node-test-entry-concurrency-number").inputValue(), "7");
-  await linkTab(page, "出口检测");
+  await linkTab(page, "出口分析");
   assert.equal(await sources.first().locator("input").inputValue(), "ipify_dual");
   assert.equal(await page.locator("#node-test-exit-concurrency-number").inputValue(), "5");
   await linkTab(page, "出口地区");
@@ -441,7 +442,7 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   const other = "vless://123e4567-e89b-12d3-a456-426614174000@second.example.test:443#其他节点";
   await convert(page, `${node}\n${other}`, 2);
   await openSettings(page, "list");
-  await openEditor(page, "output-columns");
+  assert.equal(await page.locator('[data-settings-open-editor="output-columns"]').count(), 0);
   const group = page.locator('[data-output-column-group="basic"]');
   const master = group.getByRole("checkbox", { name: "显示全部基础信息列" });
   const type = group.getByRole("checkbox", { name: "显示协议列" });
@@ -492,7 +493,6 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   await convert(page, "trojan://fixture@reloaded.example.test:443#reloaded", 1);
   assert.equal(await page.locator('col[data-column-key="protocol"]').count(), 0);
   await openSettings(page, "list");
-  await openEditor(page, "output-columns");
   assert.equal(await type.isChecked(), false);
   assert.equal(await master.evaluate((input) => input.indeterminate), true);
   await openSettings(page, "cleaning");
@@ -623,7 +623,6 @@ test("settings rows stay aligned and live summaries adapt across categories", as
 
   const categories = ["list", "remote-fetch", "speed-test", "ip-link-test", "cleaning", "rename"];
   const summaries = {
-    list: ["output-column-summary"],
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
     "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary"],
     cleaning: ["clean-protocols-summary", "clean-regions-summary", "clean-tcping-summary", "clean-loss-summary", "clean-url204-summary", "clean-bandwidth-summary"],
@@ -646,13 +645,11 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   }
 
   await page.locator("#settings-tab-list").click();
-  const columnSummary = page.locator("#output-column-summary");
-  const beforeColumns = await columnSummary.textContent();
-  await page.locator('[data-settings-open-editor="output-columns"]').click();
   const firstColumn = page.locator('[data-output-column-group="basic"] input[type="checkbox"]:not([data-output-column-master]):not(:disabled)').first();
+  const beforeColumn = await firstColumn.isChecked();
   await firstColumn.click();
-  assert.notEqual(await columnSummary.textContent(), beforeColumns);
-  await page.locator("#settings-editor-close").click();
+  assert.notEqual(await firstColumn.isChecked(), beforeColumn);
+  assert.equal(await page.locator("#settings-editor-dialog").evaluate((dialog) => dialog.open), false);
 
   await page.locator("#settings-tab-speed-test").click();
   const tcpingSummary = page.locator("#node-test-tcping-summary");

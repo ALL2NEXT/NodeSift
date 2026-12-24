@@ -18,7 +18,7 @@ TypeScript 命令与参数由 `src/shared/model/native-contracts.ts` 声明。`c
 
 `run_node_test` 继续接受单个探针，兼容旧调用。`run_node_test_group` 接受同一节点的探针列表；`tcping`、`loss` 和 `entry` 直连执行，其余代理探针在同一个 `CoreProcess` 生命周期内顺序执行。丢包探针默认连续尝试 10 次，间隔 100 毫秒，单次超时 1500 毫秒；可通过 `lossAttempts` 配置次数。结果在 `lossRate` 中返回百分比，并附带 `lossAttempts` 和 `lossSuccesses` 样本计数。核心配置不可用或启动失败时，代理探针各自返回失败响应，直连探针结果仍会返回。旧调用可省略可选字段或传 `null`。成功响应仍省略为 `None` 的检查明细和空采样数组。不可用探针由前端记录为 `unavailable`。原生返回的 `success: false` 仍表示相应执行结果。
 
-TCPing 的 `timeoutMs` 取值范围为 500 至 120000 毫秒。出口检测按 `exitIpSources` 给出的顺序尝试符合所选地址族的查询源。自动地址族使用默认查询源时，优先尝试与节点地址族匹配的来源。
+TCPing 的 `timeoutMs` 取值范围为 500 至 120000 毫秒。出口分析按 `exitIpSources` 给出的顺序尝试符合所选地址族的查询源。自动地址族使用默认查询源时，优先尝试与节点地址族匹配的来源。
 
 远程订阅拉取和各节点测试的批次并发由 TypeScript 调度。`fetch_subscription` 和旧版 `run_node_test` 每次接收一项任务；`run_node_test_group` 每次接收一个节点的一组探针。`lookup_node_regions` 的 `concurrency` 继续控制地区查询并发。
 

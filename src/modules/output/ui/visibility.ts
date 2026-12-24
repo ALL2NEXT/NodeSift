@@ -35,7 +35,6 @@ export function createColumnVisibility(
 
   function commitVisibility() {
     saveOutputColumnVisibility(outputColumnVisibility);
-    syncSummary();
     renderOutput();
   }
 
@@ -46,13 +45,6 @@ export function createColumnVisibility(
         visibility[column.key] = false;
     }
     return visibility;
-  }
-
-  function syncSummary() {
-    const columns = getOutputTableColumns();
-    const visibility = getTableVisibility();
-    const visibleCount = columns.filter((column) => visibility[column.key] !== false).length;
-    dom.outputColumnSummary.textContent = `已启用 ${visibleCount}/${columns.length} 列`;
   }
 
   function renderOutputColumnVisibilityOptions() {
@@ -82,7 +74,6 @@ export function createColumnVisibility(
       toggle.addEventListener("change", () => {
         outputColumnGroupVisibility[group.id] = toggle.checked;
         saveOutputColumnGroupVisibility(outputColumnGroupVisibility);
-        syncSummary();
         renderOutput();
       });
       const selectableOptions = groupOptions.filter((option) => !option.input.disabled);
@@ -125,7 +116,6 @@ export function createColumnVisibility(
       );
       syncMaster();
     }
-    syncSummary();
   }
   return { renderOutputColumnVisibilityOptions, getVisibility: getTableVisibility };
 }

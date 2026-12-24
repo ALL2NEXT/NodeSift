@@ -58,14 +58,14 @@ npm run test:ui
 
 HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI。Xray JSON 的 `shadowsocks` 映射为 `ss`；Xray Hysteria 仅识别 version 2。列表以解析器成功创建 `ProxyNode` 为边界：SSR、Snell、Hysteria 1、Juicity、Mieru、ShadowTLS 等未接入协议，以及无法识别的 URI scheme，不会创建节点行，会在解析诊断中报告或跳过。
 
-上表中的 URI 转换支持与节点测试支持是两项能力。TCPing 和丢包率检测需要有效服务器地址和端口，入口检测需要有效服务器地址；204 URL、带宽和出口检测需要可用的代理核心配置。不满足某项条件的节点会标记为“不具备条件”，不会计入网络测试失败。NaiveProxy 目前只能转换 URI。
+上表中的 URI 转换支持与节点测试支持是两项能力。TCPing 和丢包率检测需要有效服务器地址和端口，入口分析需要有效服务器地址；204 URL、带宽和出口分析需要可用的代理核心配置。不满足某项条件的节点会标记为“不具备条件”，不会计入网络测试失败。NaiveProxy 目前只能转换 URI。
 
 代理测试按协议固定选核。VLESS 使用 Xray，其他协议使用 sing-box，不自动回退。VMess 和 Trojan 的 XHTTP、非 Cloudflare MASQUE、AmneziaWG 以及无法映射的 TLS 扩展会显示为不具备测试条件。Xray 不能单独关闭 REALITY 混合密钥协商，也不支持直接跳过 TLS 证书验证。
 
 ### 测试、地区与维护
 
-- 六项节点测试：TCPing、丢包率、204 URL、带宽、入口 IP 和出口 IP。入口/出口检测可识别 Cloudflare、CloudFront、Fastly 和 Gcore 网段。
-- 204 URL、带宽和出口检测通过随应用打包的 sing-box 或 Xray 运行；测试设置可调整地址、超时、并发及 DNS/IP 来源。
+- 六项节点测试：TCPing、丢包率、204 URL、带宽、入口 IP 和出口 IP。入口/出口分析可识别 Cloudflare、CloudFront、Fastly 和 Gcore 网段。
+- 204 URL、带宽和出口分析通过随应用打包的 sing-box 或 Xray 运行；测试设置可调整地址、超时、并发及 DNS/IP 来源。
 - 入口地区按节点名称、本地 GeoIP、远程 API 的顺序识别；出口地区支持本地 GeoIP 和远程 API。两侧并发默认 8，可分别设置 GeoIP 数据库。
 - 输出表格可显示或隐藏列、拖动列宽，并按当前节点列表自动适配列宽。
 - 清洗是手动操作：按节点清洗规则删除测试不合格、名单规则选中或重复的节点。转换过程不会自动去重；清洗适用于列表中的全部节点，包括无 URI 节点。

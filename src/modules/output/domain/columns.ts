@@ -40,8 +40,8 @@ export const OUTPUT_COLUMN_GROUPS: Array<{
   label: string;
 }> = [
   { id: "basic", label: "基础信息" },
-  { id: "linkQuality", label: "链路质量测试" },
-  { id: "ipQuality", label: "IP 质量测试" },
+  { id: "linkQuality", label: "性能测试" },
+  { id: "ipQuality", label: "拓扑测试" },
 ];
 
 export const OUTPUT_COLUMN_GROUP_BY_KEY = new Map<string, OutputColumnGroupId>([
