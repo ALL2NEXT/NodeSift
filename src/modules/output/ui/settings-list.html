@@ -3,8 +3,35 @@
     <h2 id="settings-list-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-table" /></svg>列表展示设置</h2>
   </header>
 
-  <div class="settings-group-grid">
-    <section class="settings-page-group" data-settings-group aria-labelledby="settings-list-basic-title">
+  <div class="settings-setting-list">
+    <div class="settings-setting-row">
+      <div class="settings-setting-copy">
+        <span class="settings-setting-name" data-settings-search>基础信息</span>
+        <output class="settings-summary" id="output-column-summary-basic" data-output-column-summary="basic" aria-label="基础信息已启用列数"></output>
+      </div>
+      <span class="settings-setting-placeholder" aria-hidden="true"></span>
+      <button class="settings-setting-action-button" type="button" data-settings-open-editor="output-columns-basic" data-settings-editor-title="基础信息"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+    </div>
+    <div class="settings-setting-row">
+      <div class="settings-setting-copy">
+        <span class="settings-setting-name" data-settings-search>性能测试</span>
+        <output class="settings-summary" id="output-column-summary-link-quality" data-output-column-summary="linkQuality" aria-label="性能测试已启用列数"></output>
+      </div>
+      <span class="settings-setting-placeholder" aria-hidden="true"></span>
+      <button class="settings-setting-action-button" type="button" data-settings-open-editor="output-columns-linkQuality" data-settings-editor-title="性能测试"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+    </div>
+    <div class="settings-setting-row">
+      <div class="settings-setting-copy">
+        <span class="settings-setting-name" data-settings-search>拓扑测试</span>
+        <output class="settings-summary" id="output-column-summary-ip-quality" data-output-column-summary="ipQuality" aria-label="拓扑测试已启用列数"></output>
+      </div>
+      <span class="settings-setting-placeholder" aria-hidden="true"></span>
+      <button class="settings-setting-action-button" type="button" data-settings-open-editor="output-columns-ipQuality" data-settings-editor-title="拓扑测试"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+    </div>
+  </div>
+
+  <div class="settings-editor-templates" hidden>
+    <section class="settings-page-group" data-settings-editor-panel="output-columns-basic" data-settings-group aria-labelledby="settings-list-basic-title" hidden>
       <div class="settings-column-group-heading">
         <h3 class="settings-group-title" id="settings-list-basic-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-list" /></svg>基础信息</h3>
         <span data-output-column-toggle="basic"></span>
@@ -12,7 +39,7 @@
       <div class="settings-options" data-output-column-group="basic" role="group" aria-labelledby="settings-list-basic-title"></div>
     </section>
 
-    <section class="settings-page-group" data-settings-group aria-labelledby="settings-list-link-quality-title">
+    <section class="settings-page-group" data-settings-editor-panel="output-columns-linkQuality" data-settings-group aria-labelledby="settings-list-link-quality-title" hidden>
       <div class="settings-column-group-heading">
         <h3 class="settings-group-title" id="settings-list-link-quality-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-link" /></svg>性能测试</h3>
         <span data-output-column-toggle="linkQuality"></span>
@@ -20,7 +47,7 @@
       <div class="settings-options" data-output-column-group="linkQuality" role="group" aria-labelledby="settings-list-link-quality-title"></div>
     </section>
 
-    <section class="settings-page-group" data-settings-group aria-labelledby="settings-list-ip-quality-title">
+    <section class="settings-page-group" data-settings-editor-panel="output-columns-ipQuality" data-settings-group aria-labelledby="settings-list-ip-quality-title" hidden>
       <div class="settings-column-group-heading">
         <h3 class="settings-group-title" id="settings-list-ip-quality-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-ip" /></svg>拓扑测试</h3>
         <span data-output-column-toggle="ipQuality"></span>

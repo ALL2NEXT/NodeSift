@@ -437,26 +437,30 @@ test("subscription settings migrate the saved fixed count and retain custom text
   assert.equal(request.skipCertificateVerification, false);
 });
 
-test("tri-state columns, naming and cleaning affect the output and restore their settings", async (t) => {
+test("column visibility, naming and cleaning affect the output and restore their settings", async (t) => {
   const page = await app(t);
   const other = "vless://123e4567-e89b-12d3-a456-426614174000@second.example.test:443#其他节点";
   await convert(page, `${node}\n${other}`, 2);
   await openSettings(page, "list");
-  assert.equal(await page.locator('[data-settings-open-editor="output-columns"]').count(), 0);
+  assert.equal(await page.locator('[data-settings-open-editor^="output-columns-"]').count(), 3);
+  const columnSummary = page.locator("#output-column-summary-basic");
+  const initialColumnSummary = await columnSummary.textContent();
+  assert.match(initialColumnSummary, /^已启用 \d+\/\d+ 列$/);
+  assert.match(await page.locator("#output-column-summary-link-quality").textContent(), /^已启用 \d+\/\d+ 列$/);
+  assert.match(await page.locator("#output-column-summary-ip-quality").textContent(), /^已启用 \d+\/\d+ 列$/);
+  await openEditor(page, "output-columns-basic");
   const group = page.locator('[data-output-column-group="basic"]');
-  const master = group.getByRole("checkbox", { name: "显示全部基础信息列" });
+  assert.equal(await group.getByRole("checkbox", { name: /显示全部/ }).count(), 0);
   const type = group.getByRole("checkbox", { name: "显示协议列" });
   await type.uncheck();
-  assert.equal(await master.evaluate((input) => input.indeterminate), true);
-  await master.press("Space");
-  assert.ok(await type.isChecked());
-  await master.press("Space");
-  assert.equal(await master.evaluate((input) => input.indeterminate), false);
-  assert.equal(await master.isChecked(), false);
+  assert.notEqual(await columnSummary.textContent(), initialColumnSummary);
   assert.ok(await group.getByRole("checkbox", { name: "显示转换状态列" }).isChecked());
   assert.equal(await page.locator('col[data-column-key="protocol"]').count(), 0);
-  await master.press("Space");
+  await type.check();
+  assert.equal(await columnSummary.textContent(), initialColumnSummary);
+  assert.equal(await page.locator('col[data-column-key="protocol"]').count(), 1);
   await type.uncheck();
+  await closeEditor(page);
 
   await openSettings(page, "rename");
   const preview = page.locator("#rename-preview");
@@ -499,8 +503,11 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   await convert(page, "trojan://fixture@reloaded.example.test:443#reloaded", 1);
   assert.equal(await page.locator('col[data-column-key="protocol"]').count(), 0);
   await openSettings(page, "list");
+  assert.notEqual(await page.locator("#output-column-summary-basic").textContent(), initialColumnSummary);
+  await openEditor(page, "output-columns-basic");
   assert.equal(await type.isChecked(), false);
-  assert.equal(await master.evaluate((input) => input.indeterminate), true);
+  assert.equal(await page.getByRole("checkbox", { name: /显示全部/ }).count(), 0);
+  await closeEditor(page);
   await openSettings(page, "cleaning");
   assert.equal(await page.locator("#clean-tcping-threshold-number").inputValue(), "1200");
   assert.equal(await page.locator("#clean-loss-threshold-number").inputValue(), "12");
@@ -632,6 +639,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
 
   const categories = ["list", "remote-fetch", "speed-test", "ip-link-test", "cleaning", "rename"];
   const summaries = {
+    list: ["output-column-summary-basic", "output-column-summary-link-quality", "output-column-summary-ip-quality"],
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
     "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary"],
     cleaning: ["clean-batch-summary", "clean-protocols-summary", "clean-regions-summary"],
@@ -654,11 +662,16 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   }
 
   await page.locator("#settings-tab-list").click();
-  const firstColumn = page.locator('[data-output-column-group="basic"] input[type="checkbox"]:not([data-output-column-master]):not(:disabled)').first();
+  const columnSummary = page.locator("#output-column-summary-basic");
+  const beforeColumnSummary = await columnSummary.textContent();
+  assert.equal(await page.locator("#settings-editor-dialog").evaluate((dialog) => dialog.open), false);
+  await openEditor(page, "output-columns-basic");
+  const firstColumn = page.locator('[data-output-column-group="basic"] input[type="checkbox"]:not(:disabled)').first();
   const beforeColumn = await firstColumn.isChecked();
   await firstColumn.click();
   assert.notEqual(await firstColumn.isChecked(), beforeColumn);
-  assert.equal(await page.locator("#settings-editor-dialog").evaluate((dialog) => dialog.open), false);
+  assert.notEqual(await columnSummary.textContent(), beforeColumnSummary);
+  await closeEditor(page);
 
   await page.locator("#settings-tab-speed-test").click();
   const tcpingSummary = page.locator("#node-test-tcping-summary");

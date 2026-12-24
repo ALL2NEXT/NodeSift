@@ -35,6 +35,7 @@ export function createColumnVisibility(
 
   function commitVisibility() {
     saveOutputColumnVisibility(outputColumnVisibility);
+    syncSummary();
     renderOutput();
   }
 
@@ -45,6 +46,20 @@ export function createColumnVisibility(
         visibility[column.key] = false;
     }
     return visibility;
+  }
+
+  function syncSummary() {
+    const columns = getOutputTableColumns();
+    const visibility = getTableVisibility();
+    for (const group of OUTPUT_COLUMN_GROUPS) {
+      const summary = dom.outputColumnSummaries.find(
+        (element) => element.dataset.outputColumnSummary === group.id,
+      );
+      if (!summary) continue;
+      const groupColumns = columns.filter((column) => groupFor(column.key) === group.id);
+      const visibleCount = groupColumns.filter((column) => visibility[column.key] !== false).length;
+      summary.textContent = `已启用 ${visibleCount}/${groupColumns.length} 列`;
+    }
   }
 
   function renderOutputColumnVisibilityOptions() {
@@ -74,48 +89,19 @@ export function createColumnVisibility(
       toggle.addEventListener("change", () => {
         outputColumnGroupVisibility[group.id] = toggle.checked;
         saveOutputColumnGroupVisibility(outputColumnGroupVisibility);
+        syncSummary();
         renderOutput();
       });
-      const selectableOptions = groupOptions.filter((option) => !option.input.disabled);
-      const master = createSettingCheckbox(`显示全部${group.label}列`, false);
-      master.input.setAttribute("aria-label", `显示全部${group.label}列`);
-      master.input.dataset.outputColumnMaster = group.id;
-
-      function selectableInputs() {
-        return selectableOptions.map(({ input }) => input);
-      }
-
-      function syncMaster() {
-        const inputs = selectableInputs();
-        const selected = inputs.filter((input) => input.checked).length;
-        master.input.checked = inputs.length > 0 && selected === inputs.length;
-        master.input.indeterminate = selected > 0 && selected < inputs.length;
-      }
-
       for (const option of groupOptions) {
         option.input.addEventListener("change", () => {
           outputColumnVisibility[option.key] = option.input.checked;
-          syncMaster();
           commitVisibility();
         });
       }
-      master.input.addEventListener("change", () => {
-        const inputs = selectableInputs();
-        const showAll = !inputs.every((input) => input.checked);
-        for (const option of selectableOptions) {
-          option.input.checked = showAll;
-          outputColumnVisibility[option.key] = showAll;
-        }
-        syncMaster();
-        commitVisibility();
-      });
       toggleHost.replaceChildren(toggle);
-      container.replaceChildren(
-        master.label,
-        ...groupOptions.map((option) => option.label),
-      );
-      syncMaster();
+      container.replaceChildren(...groupOptions.map((option) => option.label));
     }
+    syncSummary();
   }
   return { renderOutputColumnVisibilityOptions, getVisibility: getTableVisibility };
 }
