@@ -307,13 +307,13 @@ test("link switches preserve dependent values and selected region methods and IP
   await number(page, "node-test-entry-dns-retries", 5);
   await closeEditor(page);
   const entryGroup = page.getByRole("region", { name: "入口分析" });
-  await entryGroup.getByRole("switch", { name: "IP 分析", exact: true }).press("Space");
+  await entryGroup.getByRole("switch", { name: "IP 地址检测", exact: true }).press("Space");
   await openEditor(page, "entry-ip");
   assert.ok(await page.locator("#node-test-entry-dns-url").isDisabled());
   assert.ok(await page.locator("#node-test-entry-dns-url").isHidden());
   assert.equal(await page.locator("#node-test-entry-dns-url").inputValue(), "https://first.example.test/dns-query");
   await closeEditor(page);
-  await entryGroup.getByRole("switch", { name: "IP 分析", exact: true }).press("Space");
+  await entryGroup.getByRole("switch", { name: "IP 地址检测", exact: true }).press("Space");
   await openEditor(page, "entry-ip");
   assert.ok(await page.locator("#node-test-entry-dns-url").isEnabled());
 
