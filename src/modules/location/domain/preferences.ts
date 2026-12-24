@@ -8,6 +8,4 @@ export interface RegionSettings {
   exitMethod: RegionLookupMethod;
   entryConcurrency: number;
   exitConcurrency: number;
-  entryGeoIpDatabasePath: string;
-  exitGeoIpDatabasePath: string;
 }

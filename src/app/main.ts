@@ -77,7 +77,6 @@ function mountApp() {
     renderOutput: output.render,
     scheduleOutputRender: output.scheduleRender,
     appendLog: status.appendLog,
-    showToast: status.showToast,
   });
   const maintenance = mountMaintenance({
     nodes, testing, isRunning,

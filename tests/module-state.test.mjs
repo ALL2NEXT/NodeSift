@@ -316,9 +316,6 @@ test("settings migrate legacy values and remove obsolete rename tags independent
     "nodesift.region-lookup-methods": JSON.stringify(["NODE_NAME", "REMOTE_API"]),
     "nodesift.detected-ip-region-methods": JSON.stringify(["LOCAL_GEOIP", "REMOTE_API"]),
     "nodesift.detected-ip-region-concurrency": "5",
-    "nodesift.geoip-database-path": "D:/entry.dat",
-    "nodesift.detected-ip-geoip-database-path": "D:/legacy-exit.dat",
-    "nodesift.exit-geoip-database-path": "D:/exit.dat",
     "nodesift.output-table-column-widths.v2": JSON.stringify({ name: 318, port: 2, invalid: -1 }),
     "nodesift.output-table-column-visibility.v1": JSON.stringify({ port: false, invalid: 3 }),
   });
@@ -344,13 +341,10 @@ test("settings migrate legacy values and remove obsolete rename tags independent
   assert.equal(location.entryMethod, "NODE_NAME");
   assert.equal(location.exitMethod, "LOCAL_GEOIP");
   assert.equal(location.entryConcurrency, 5);
-  assert.equal(location.entryGeoIpDatabasePath, "D:/entry.dat");
-  assert.equal(location.exitGeoIpDatabasePath, "D:/exit.dat");
   migrateRegionSettings(location);
   assert.deepEqual(loadRegionSettings(), location);
   assert.equal(values.get("nodesift.entry-region-method"), JSON.stringify("NODE_NAME"));
   assert.equal(values.get("nodesift.exit-region-method"), JSON.stringify("LOCAL_GEOIP"));
-  assert.equal(values.get("nodesift.exit-geoip-database-path"), "D:/exit.dat");
   assert.deepEqual(loadOutputColumnWidths(), { name: 318, port: 36 });
   assert.deepEqual(loadOutputColumnVisibility(), { port: false });
 });
@@ -457,7 +451,7 @@ test("region resolution uses the selected method without falling back to others 
     getOutputEntries: () => nodes,
     getSettings: () => ({
       entryMethod: "LOCAL_GEOIP", exitMethod: "REMOTE_API",
-      entryConcurrency: 5, exitConcurrency: 8, entryGeoIpDatabasePath: "D:/geo.dat", exitGeoIpDatabasePath: "",
+      entryConcurrency: 5, exitConcurrency: 8,
     }),
     testing: { getResult() {}, getLinkDetectionSettings: () => ({}) },
     query: async args => {
@@ -472,7 +466,7 @@ test("region resolution uses the selected method without falling back to others 
   assert.deepEqual(calls.map(call => call.lookupMethod), ["LOCAL_GEOIP"]);
   assert.equal(calls[0].concurrency, 5);
   assert.deepEqual(calls[0].nodes, nodes.map(({ id, server }) => ({ id, server })));
-  assert.equal(calls[0].geoIpDatabasePath, "D:/geo.dat");
+  assert.equal(calls[0].geoIpDatabasePath, null);
   lookup.resetLookupState();
   assert.equal(lookup.getCountryCode(nodes[1].id), null);
 
@@ -481,7 +475,7 @@ test("region resolution uses the selected method without falling back to others 
     getOutputEntries: () => nodes,
     getSettings: () => ({
       entryMethod: "NODE_NAME", exitMethod: "REMOTE_API",
-      entryConcurrency: 5, exitConcurrency: 8, entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
+      entryConcurrency: 5, exitConcurrency: 8,
     }),
     testing: { getResult() {}, getLinkDetectionSettings: () => ({}) },
     query: async args => {
@@ -509,7 +503,6 @@ test("region summaries distinguish test states and keep entry and exit regions s
     getSettings: () => ({
       entryMethod: "REMOTE_API", exitMethod: "REMOTE_API",
       entryConcurrency: 4, exitConcurrency: 4,
-      entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
     }),
     testing,
     query: async ({ nodes }) => nodes.map(({ id, server }) => ({
@@ -554,7 +547,6 @@ test("region query failures remain distinct from successful unknown IP lookups",
     getSettings: () => ({
       entryMethod: "REMOTE_API", exitMethod: "LOCAL_GEOIP",
       entryConcurrency: 4, exitConcurrency: 4,
-      entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
     }),
     testing: {
       getResult: () => state.current,
@@ -576,7 +568,6 @@ test("region query failures remain distinct from successful unknown IP lookups",
     getSettings: () => ({
       entryMethod: "REMOTE_API", exitMethod: "LOCAL_GEOIP",
       entryConcurrency: 4, exitConcurrency: 4,
-      entryGeoIpDatabasePath: "", exitGeoIpDatabasePath: "",
     }),
     testing: {
       getResult: () => state.current,

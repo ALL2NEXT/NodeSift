@@ -14,20 +14,14 @@ const ENTRY_REGION_METHODS_STORAGE_KEY = "nodesift.entry-region-methods";
 const EXIT_REGION_METHODS_STORAGE_KEY = "nodesift.exit-region-methods";
 const ENTRY_REGION_CONCURRENCY_STORAGE_KEY = "nodesift.entry-region-concurrency";
 const EXIT_REGION_CONCURRENCY_STORAGE_KEY = "nodesift.exit-region-concurrency";
-const ENTRY_GEOIP_DATABASE_PATH_STORAGE_KEY =
-  "nodesift.entry-geoip-database-path";
-const EXIT_GEOIP_DATABASE_PATH_STORAGE_KEY = "nodesift.exit-geoip-database-path";
 const LEGACY_REGION_LOOKUP_METHODS_STORAGE_KEY =
   "nodesift.region-lookup-methods";
 const LEGACY_REGION_LOOKUP_CONCURRENCY_STORAGE_KEY =
   "nodesift.region-lookup-concurrency";
-const LEGACY_GEOIP_DATABASE_PATH_STORAGE_KEY = "nodesift.geoip-database-path";
 const LEGACY_DETECTED_IP_REGION_METHODS_STORAGE_KEY =
   "nodesift.detected-ip-region-methods";
 const LEGACY_DETECTED_IP_REGION_CONCURRENCY_STORAGE_KEY =
   "nodesift.detected-ip-region-concurrency";
-const LEGACY_DETECTED_IP_GEOIP_DATABASE_PATH_STORAGE_KEY =
-  "nodesift.detected-ip-geoip-database-path";
 
 const ENTRY_REGION_METHODS: RegionLookupMethod[] = REGION_LOOKUP_OPTIONS.map(
   (option) => option.value,
@@ -193,50 +187,12 @@ function loadExitRegionConcurrency(): number {
   );
 }
 
-function loadEntryGeoIpDatabasePath(): string {
-  try {
-    const stored = readPreference(
-      ENTRY_GEOIP_DATABASE_PATH_STORAGE_KEY,
-    );
-    if (stored !== null) return stored;
-    const nodePath = readPreference(
-      LEGACY_GEOIP_DATABASE_PATH_STORAGE_KEY,
-    );
-    const detectedPath = readPreference(
-      LEGACY_DETECTED_IP_GEOIP_DATABASE_PATH_STORAGE_KEY,
-    );
-    return nodePath ?? detectedPath ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function loadExitGeoIpDatabasePath(): string {
-  try {
-    const stored = readPreference(
-      EXIT_GEOIP_DATABASE_PATH_STORAGE_KEY,
-    );
-    if (stored !== null) return stored;
-    const detectedPath = readPreference(
-      LEGACY_DETECTED_IP_GEOIP_DATABASE_PATH_STORAGE_KEY,
-    );
-    const nodePath = readPreference(
-      LEGACY_GEOIP_DATABASE_PATH_STORAGE_KEY,
-    );
-    return detectedPath ?? nodePath ?? "";
-  } catch {
-    return "";
-  }
-}
-
 export function loadRegionSettings(): RegionSettings {
   return {
     entryMethod: loadEntryRegionMethod(),
     exitMethod: loadExitRegionMethod(),
     entryConcurrency: loadEntryRegionConcurrency(),
     exitConcurrency: loadExitRegionConcurrency(),
-    entryGeoIpDatabasePath: loadEntryGeoIpDatabasePath(),
-    exitGeoIpDatabasePath: loadExitGeoIpDatabasePath(),
   };
 }
 
@@ -262,14 +218,6 @@ export function saveExitRegionConcurrency(concurrency: number) {
   );
 }
 
-export function saveEntryGeoIpDatabasePath(path: string) {
-  writePreference(ENTRY_GEOIP_DATABASE_PATH_STORAGE_KEY, path);
-}
-
-export function saveExitGeoIpDatabasePath(path: string) {
-  writePreference(EXIT_GEOIP_DATABASE_PATH_STORAGE_KEY, path);
-}
-
 export function migrateRegionSettings(settings: RegionSettings) {
   try {
     const entries: Array<[string, string]> = [
@@ -277,8 +225,6 @@ export function migrateRegionSettings(settings: RegionSettings) {
       [EXIT_REGION_METHOD_STORAGE_KEY, JSON.stringify(settings.exitMethod)],
       [ENTRY_REGION_CONCURRENCY_STORAGE_KEY, String(settings.entryConcurrency)],
       [EXIT_REGION_CONCURRENCY_STORAGE_KEY, String(settings.exitConcurrency)],
-      [ENTRY_GEOIP_DATABASE_PATH_STORAGE_KEY, settings.entryGeoIpDatabasePath],
-      [EXIT_GEOIP_DATABASE_PATH_STORAGE_KEY, settings.exitGeoIpDatabasePath],
     ];
     for (const [key, value] of entries) {
       if (readPreference(key) === null)

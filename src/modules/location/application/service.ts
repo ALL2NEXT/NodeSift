@@ -54,11 +54,10 @@ export function createRegionLookup({
   async function byId(
     method: IpRegionLookupMethod,
     nodes: RegionLookupRequest["nodes"],
-    database: string,
     concurrency: number,
   ) {
     const results = await query({ nodes: nodes.map(({ id, server }) => ({ id, server })), lookupMethod: method, concurrency,
-      geoIpDatabasePath: method === "LOCAL_GEOIP" ? database : null });
+      geoIpDatabasePath: null });
     return new Map(results.map(({ id, countryCode }) => [id, normalizeRegionCode(countryCode)]));
   }
 
@@ -72,7 +71,7 @@ export function createRegionLookup({
   async function enrichOutputRegions() {
     const runId = ++regionLookupRunId;
     const entries = getOutputEntries();
-    const { entryMethod, entryConcurrency, entryGeoIpDatabasePath } = getSettings();
+    const { entryMethod, entryConcurrency } = getSettings();
     countryCodes.clear();
     if (entries.length === 0) {
       regionLookupState = "idle";
@@ -93,7 +92,7 @@ export function createRegionLookup({
       }
     } else {
       try {
-        const resultById = await byId(entryMethod, [...entries], entryGeoIpDatabasePath, entryConcurrency);
+        const resultById = await byId(entryMethod, [...entries], entryConcurrency);
         if (runId !== regionLookupRunId) return;
         for (const entry of entries) {
           const countryCode = resultById.get(entry.id);
@@ -144,14 +143,13 @@ export function createRegionLookup({
           }
           continue;
         }
-        const database = kind === "entry" ? settings.entryGeoIpDatabasePath : settings.exitGeoIpDatabasePath;
         const concurrency = kind === "entry" ? settings.entryConcurrency : settings.exitConcurrency;
         const unresolved = new Set(addresses);
         let lookupFailed = false;
 
         try {
           const nodes = Array.from(unresolved, address => ({ id: address, server: address }));
-          const resultById = await byId(method, nodes, database, concurrency);
+          const resultById = await byId(method, nodes, concurrency);
           if (runId !== detectedIpRegionLookupRunId) return;
           for (const address of unresolved) {
             const countryCode = resultById.get(address);
@@ -222,8 +220,7 @@ export function createRegionLookup({
     changedKind?: NodeTestKind,
   ) {
     const linkDetectionSettings = testing.getLinkDetectionSettings();
-    const { entryMethod, exitMethod, entryConcurrency, exitConcurrency,
-      entryGeoIpDatabasePath, exitGeoIpDatabasePath } = getSettings();
+    const { entryMethod, exitMethod, entryConcurrency, exitConcurrency } = getSettings();
     const entryRegionEnabled =
       linkDetectionSettings?.entryRegionEnabled ?? true;
     const exitRegionEnabled = linkDetectionSettings?.exitRegionEnabled ?? true;
@@ -234,8 +231,6 @@ export function createRegionLookup({
       entryConcurrency,
       exitMethod,
       exitConcurrency,
-      entryIpMethod === "LOCAL_GEOIP" ? entryGeoIpDatabasePath : "",
-      exitIpMethod === "LOCAL_GEOIP" ? exitGeoIpDatabasePath : "",
       entryRegionEnabled,
       exitRegionEnabled,
     ]);

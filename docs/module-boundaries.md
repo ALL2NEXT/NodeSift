@@ -25,7 +25,7 @@
 | node | `nodesift.cleaning-settings`。兼容 `nodesift.node-test-settings` 中历史带宽清洗阈值，并将历史协议/地区名单设置迁移为清洗规则 |
 | rename | `nodesift.batch-rename-settings`，schema 3。迁移 schema 2 与旧平铺字段，保留可选标签设置并移除地区开关 |
 | testing | `nodesift.node-test-settings`，当前 schema 11。保存拓扑测试子项选择、丢包探测次数；超时保存为毫秒，并发保存为固定数量。迁移时优先恢复已保存的固定数量 |
-| location | `nodesift.entry-region-method`、`nodesift.exit-region-method`、`nodesift.entry-region-concurrency`、`nodesift.exit-region-concurrency`、`nodesift.entry-geoip-database-path`、`nodesift.exit-geoip-database-path`。历史键为有序列表 `nodesift.entry-region-methods`、`nodesift.exit-region-methods`（迁移时取原首选方式），以及 `nodesift.region-lookup-methods`、`nodesift.region-lookup-concurrency`、`nodesift.geoip-database-path` 及 `nodesift.detected-ip-region-methods`、`nodesift.detected-ip-region-concurrency`、`nodesift.detected-ip-geoip-database-path` |
+| location | `nodesift.entry-region-method`、`nodesift.exit-region-method`、`nodesift.entry-region-concurrency`、`nodesift.exit-region-concurrency`。历史键为有序列表 `nodesift.entry-region-methods`、`nodesift.exit-region-methods`（迁移时取原首选方式），以及 `nodesift.region-lookup-methods`、`nodesift.region-lookup-concurrency`、`nodesift.geoip-database-path` 及 `nodesift.detected-ip-region-methods`、`nodesift.detected-ip-region-concurrency`、`nodesift.detected-ip-geoip-database-path`；自定义 GeoIP 数据库路径键 `nodesift.entry-geoip-database-path`、`nodesift.exit-geoip-database-path` 已停用 |
 | output | `nodesift.output-table-column-widths.v2`、`nodesift.output-table-column-visibility.v1` |
 | subscription | `nodesift.subscription-settings`。远程请求并发保存为固定数量。TypeScript 和 Rust 在构建时使用同一份 `shared/model/subscription-user-agents.json` |
 | settings | `nodesift.settings-category`，记忆最近打开的一级分类 |
