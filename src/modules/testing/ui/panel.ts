@@ -39,19 +39,18 @@ export function initNodeTestUi(
     options.onTestProgress(done, total, "正在执行" + [...progress.keys()].map(kindLabel).join("、"));
   }
   let settings = initial;
-  const settingControls = bindTestSettings(initial, next => {
+  bindTestSettings(initial, next => {
     settings = next;
     saveSettings(settings);
     refreshButtons();
     options.onResultsChanged();
   });
 
-  function refreshButtons(total = options.getEntries().length): void {
+  function refreshButtons(): void {
     for (const button of kindButtons) {
       const kind = button.dataset.nodeTestKind as NodeTestKind | undefined;
       button.disabled = !kind || scheduler.isRunning(kind) || !testEnabled(kind, settings);
     }
-    settingControls.refreshEstimates(total);
   }
 
   async function run(kind: NodeTestKind): Promise<void> {
@@ -64,7 +63,7 @@ export function initNodeTestUi(
     const result = await scheduler.run([kind], entries, settings, {
       onStarted() {
         options.onTestStarted(label);
-        refreshButtons(entries.length);
+        refreshButtons();
         setStatus("");
       },
       onProgress(done, entryId, completedKinds) {

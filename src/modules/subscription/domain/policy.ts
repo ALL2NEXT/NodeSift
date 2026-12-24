@@ -9,7 +9,7 @@ export interface RemoteRequestSettings {
   skipCertificateVerification: boolean;
 }
 
-export const FETCH_CONCURRENCY_RULE = { min: 1, defaultValue: 10 } satisfies IntegerSetting;
+export const FETCH_CONCURRENCY_RULE = { min: 1, max: 512, defaultValue: 10 } satisfies IntegerSetting;
 export const REDIRECT_LIMIT = { min: 0, defaultValue: 5 } satisfies IntegerSetting;
 export const REMOTE_TIMEOUT_SECONDS = { min: 1, defaultValue: 10 } satisfies IntegerSetting;
 export const MIN_REMOTE_BATCH_BYTES = 1024 * 1024;

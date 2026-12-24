@@ -158,15 +158,16 @@ test("quality groups submit one probe batch per node and keep direct IP checks i
 test("fixed concurrency respects each probe limit and the number of pending tasks", () => {
   const settings = normalizeTestSettings(null);
   for (const kind of ["tcping", "loss", "url204", "bandwidth", "entry", "exit"]) {
-    const limit = kind === "bandwidth" ? 3 : 32;
     const defaultCount = kind === "bandwidth" ? 3 : 30;
-    assert.equal(testConcurrency(kind, settings, 90), defaultCount);
-    assert.equal(testConcurrency(kind, { ...settings, [`${kind}Concurrency`]: 80 }, 90), limit);
+    assert.equal(testConcurrency(kind, settings, 900), defaultCount);
+    assert.equal(testConcurrency(kind, { ...settings, [`${kind}Concurrency`]: 80 }, 900), 80);
+    assert.equal(testConcurrency(kind, { ...settings, [`${kind}Concurrency`]: 999 }, 900), 512);
     assert.equal(testConcurrency(kind, settings, 2), 2);
     assert.equal(testConcurrency(kind, settings, 0), 0);
   }
   assert.equal(resolveFetchConcurrency(10, 3), 3);
   assert.equal(resolveFetchConcurrency(45, 100), 45);
+  assert.equal(resolveFetchConcurrency(999, 1000), 512);
   assert.equal(resolveFetchConcurrency(10, 0), 0);
   assert.equal(testEnabled("entry", settings), true);
   assert.equal(testEnabled("exit", settings), true);
@@ -355,7 +356,7 @@ test("test settings migrate remembered or active fixed counts and discard obsole
   assert.deepEqual([
     oldGlobal.tcpingConcurrency, oldGlobal.lossConcurrency, oldGlobal.url204Concurrency, oldGlobal.bandwidthConcurrency,
     oldGlobal.entryConcurrency, oldGlobal.exitConcurrency,
-  ], [7, 7, 7, 3, 7, 7]);
+  ], [7, 7, 7, 7, 7, 7]);
 });
 
 test("subscription settings migrate the fixed count or default and retain the open numeric range", t => {
@@ -365,7 +366,7 @@ test("subscription settings migrate the fixed count or default and retain the op
     concurrencyMode: "percent", concurrencyValues: { percent: 42, fixed: 2305 } };
   values.set(key, JSON.stringify(legacy));
   const settings = loadSubscriptionSettings();
-  assert.equal(settings.concurrency, 2305);
+  assert.equal(settings.concurrency, 512);
   assert.ok(!("enabled" in settings));
   assert.equal(settings.timeoutSeconds, 75);
   assert.equal(settings.customUserAgent, "Fixture/1.0");

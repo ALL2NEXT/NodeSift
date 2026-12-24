@@ -4,7 +4,7 @@ import { bindSettingSwitch, bindSettingText, mountSegmentedSetting } from "../..
 import { mountNumberSetting, secondsFromMilliseconds } from "../../../shared/ui/settings-number.ts";
 import { mountOrderedChecklist } from "../../../shared/ui/settings-order.ts";
 import type { LinkDetectionSettings } from "../domain/model.ts";
-import { testConcurrency, testEnabled } from "../domain/plans.ts";
+import { testEnabled } from "../domain/plans.ts";
 import {
   DEFAULT_204_URL, DEFAULT_BANDWIDTH_URL, DEFAULT_CUSTOM_DNS_URL,
   EXIT_IP_SOURCES, TEST_CONCURRENCY, TEST_KINDS, TEST_NUMBER_SETTINGS,
@@ -14,7 +14,6 @@ import {
 
 export function bindTestSettings(initial: TestSettings, onChange: (settings: TestSettings) => void) {
   let settings = initial;
-  let nodeCount = 0;
   const summary = {
     tcping: byId<HTMLOutputElement>("node-test-tcping-summary"),
     loss: byId<HTMLOutputElement>("node-test-loss-summary"),
@@ -70,14 +69,11 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
     (lossAttempts) => update({ lossAttempts }),
   );
 
-  const concurrencyControls = TEST_KINDS.map((kind) => {
+  for (const kind of TEST_KINDS) {
     const rule = TEST_CONCURRENCY[kind];
-    return mountNumberSetting(byId(`node-test-${kind}-concurrency`), rule, settings[rule.key], { unit: "个" },
-      (value) => update({ [rule.key]: value }), (value) => {
-        const effective = testEnabled(kind, settings) ? testConcurrency(kind, { ...settings, [rule.key]: value }, nodeCount) : 0;
-        return `预计并发 ${effective} 个 · 调度上限 ${rule.max} 个`;
-    });
-  });
+    mountNumberSetting(byId(`node-test-${kind}-concurrency`), rule, settings[rule.key], { unit: "个" },
+      (value) => update({ [rule.key]: value }));
+  }
 
   const urls = [
     ["url204", "url204", DEFAULT_204_URL],
@@ -147,11 +143,5 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
 
   renderSummaries();
 
-  return {
-    update,
-    refreshEstimates(total: number) {
-      nodeCount = total;
-      for (const control of concurrencyControls) control.refreshEstimate();
-    },
-  };
+  return { update };
 }

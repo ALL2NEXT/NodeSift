@@ -14,7 +14,6 @@ export function mountNumberSetting(
   initial: number,
   presentation: NumberPresentation,
   onChange: (value: number) => void,
-  describeEstimate?: (value: number) => string,
 ) {
   const label = row.querySelector("label");
   if (!label) throw new Error(`缺少设置标签 #${row.id}`);
@@ -35,30 +34,13 @@ export function mountNumberSetting(
   amount.append(numeric, unit);
   control.append(amount);
   row.append(control);
-  const estimate = describeEstimate ? document.createElement("p") : null;
-  if (estimate) {
-    estimate.id = `${row.id}-estimate`;
-    estimate.className = "settings-concurrency-estimate";
-    row.classList.add("settings-row-with-estimate");
-    row.append(estimate);
-    numeric.setAttribute("aria-describedby", estimate.id);
-  }
 
   const scale = presentation.scale ?? 1;
   const inputStep = presentation.inputStep ?? 1;
   let committed = normalizeIntegerSetting(initial, rule);
-  let previewValue = committed;
 
-  function refreshEstimate() {
-    if (!estimate || !describeEstimate) return;
-    const text = describeEstimate(previewValue);
-    if (estimate.textContent !== text) estimate.textContent = text;
-  }
-
-  function showValue(value: number, fromNumber = false) {
-    if (!fromNumber) numeric.value = String(value / scale);
-    previewValue = value;
-    refreshEstimate();
+  function showValue(value: number) {
+    numeric.value = String(value / scale);
   }
 
   function commit(value: number) {
@@ -69,12 +51,6 @@ export function mountNumberSetting(
     onChange(next);
   }
 
-  numeric.addEventListener("input", () => {
-    const value = numeric.valueAsNumber * scale;
-    if (!Number.isFinite(value)) return;
-    const normalized = normalizeIntegerSetting(value, rule);
-    showValue(normalized, true);
-  });
   numeric.addEventListener("change", () => commit(numeric.valueAsNumber * scale));
   numeric.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) commit(numeric.valueAsNumber * scale);
@@ -88,7 +64,6 @@ export function mountNumberSetting(
   showValue(committed);
 
   return {
-    refreshEstimate,
     setDisabled(disabled: boolean) {
       numeric.disabled = disabled;
     },

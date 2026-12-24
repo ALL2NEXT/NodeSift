@@ -43,12 +43,12 @@ export const DEFAULT_BANDWIDTH_URL = "https://speed.cloudflare.com/__down?bytes=
 export const DEFAULT_CUSTOM_DNS_URL = "https://cloudflare-dns.com/dns-query";
 
 export const TEST_CONCURRENCY = {
-  tcping: { key: "tcpingConcurrency", min: 1, max: 32, defaultValue: 30 },
-  loss: { key: "lossConcurrency", min: 1, max: 32, defaultValue: 30 },
-  url204: { key: "url204Concurrency", min: 1, max: 32, defaultValue: 30 },
-  bandwidth: { key: "bandwidthConcurrency", min: 1, max: 3, defaultValue: 3 },
-  entry: { key: "entryConcurrency", min: 1, max: 32, defaultValue: 30 },
-  exit: { key: "exitConcurrency", min: 1, max: 32, defaultValue: 30 },
+  tcping: { key: "tcpingConcurrency", min: 1, max: 512, defaultValue: 30 },
+  loss: { key: "lossConcurrency", min: 1, max: 512, defaultValue: 30 },
+  url204: { key: "url204Concurrency", min: 1, max: 512, defaultValue: 30 },
+  bandwidth: { key: "bandwidthConcurrency", min: 1, max: 512, defaultValue: 3 },
+  entry: { key: "entryConcurrency", min: 1, max: 512, defaultValue: 30 },
+  exit: { key: "exitConcurrency", min: 1, max: 512, defaultValue: 30 },
 } as const satisfies Record<NodeTestKind, IntegerSetting & { key: keyof TestSettings }>;
 
 export const TEST_KINDS = Object.keys(TEST_CONCURRENCY) as NodeTestKind[];

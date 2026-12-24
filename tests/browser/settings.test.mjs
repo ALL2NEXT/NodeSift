@@ -240,19 +240,19 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal(await timeout.inputValue(), "0.753");
 
   const tcpingConcurrency = "node-test-tcping-concurrency";
-  await assertFixedConcurrency(page, tcpingConcurrency, 6, 32);
-  await number(page, tcpingConcurrency, 72);
-  assert.equal(await page.locator(`#${tcpingConcurrency}-number`).inputValue(), "32");
+  await assertFixedConcurrency(page, tcpingConcurrency, 6, 512);
+  await number(page, tcpingConcurrency, 999);
+  assert.equal(await page.locator(`#${tcpingConcurrency}-number`).inputValue(), "512");
   await number(page, tcpingConcurrency, 9);
 
   assert.equal(await page.locator("#node-test-loss-attempts-number").inputValue(), "10");
   await number(page, "node-test-loss-attempts", 12);
-  await assertFixedConcurrency(page, "node-test-loss-concurrency", 30, 32);
+  await assertFixedConcurrency(page, "node-test-loss-concurrency", 30, 512);
   await number(page, "node-test-loss-concurrency", 14);
 
   await openEditor(page, "url204");
   assert.ok(await page.locator("#node-test-url204-settings").isVisible());
-  await assertFixedConcurrency(page, "node-test-url204-concurrency", 30, 32);
+  await assertFixedConcurrency(page, "node-test-url204-concurrency", 30, 512);
   await edit(page, "node-test-url204", "https://first.example.test/204");
   await edit(page, "node-test-url204-backup", "https://second.example.test/204");
   await number(page, "node-test-url204-warmup-timeout", 2.75);
@@ -264,7 +264,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   await edit(page, "node-test-bandwidth-url", "https://first.example.test/download");
   await number(page, "node-test-bandwidth-duration", 4.125);
   await number(page, "node-test-bandwidth-streams", 8);
-  await assertFixedConcurrency(page, "node-test-bandwidth-concurrency", 3, 3);
+  await assertFixedConcurrency(page, "node-test-bandwidth-concurrency", 3, 512);
   await number(page, "node-test-bandwidth-concurrency", 2);
 
   await page.reload();
@@ -318,7 +318,8 @@ test("link switches preserve dependent values and both kinds of priority list af
   const methods = page.locator("#entry-region-methods li");
   await methods.nth(1).locator(".settings-drag-handle").dragTo(methods.nth(0));
   assert.equal((await read(page, "nodesift.entry-region-methods"))[0], "LOCAL_GEOIP");
-  await number(page, "entry-region-concurrency", 2048);
+  await number(page, "entry-region-concurrency", 999);
+  assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "512");
   await page.locator("#choose-entry-geoip-database").click();
   await page.waitForFunction(() => localStorage.getItem("nodesift.entry-geoip-database-path") === "D:/fixtures/custom-geoip.dat");
   const geoOption = page.locator("#entry-region-methods").getByRole("checkbox", { name: "本地 GeoIP 数据库" });
@@ -337,7 +338,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await closeEditor(page);
   await page.getByRole("switch", { name: /入口类型检测/ }).press("Space");
   await openEditor(page, "entry-ip");
-  await assertFixedConcurrency(page, "node-test-entry-concurrency", 30, 32);
+  await assertFixedConcurrency(page, "node-test-entry-concurrency", 30, 512);
   await number(page, "node-test-entry-concurrency", 7);
 
   await linkTab(page, "出口检测");
@@ -363,13 +364,13 @@ test("link switches preserve dependent values and both kinds of priority list af
   await linkTab(page, "出口地区");
   assert.equal(await page.locator("#exit-region-concurrency-number").inputValue(), "105");
   await linkTab(page, "出口检测");
-  await assertFixedConcurrency(page, "node-test-exit-concurrency", 30, 32);
+  await assertFixedConcurrency(page, "node-test-exit-concurrency", 30, 512);
   await number(page, "node-test-exit-concurrency", 5);
 
   await page.reload();
   await openSettings(page, "ip-link-test", "入口检测");
   await linkTab(page, "入口地区");
-  assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "2048");
+  assert.equal(await page.locator("#entry-region-concurrency-number").inputValue(), "512");
   assert.equal(await page.locator("#entry-geoip-database-name").textContent(), "custom-geoip.dat");
   await linkTab(page, "入口检测");
   assert.equal(await page.locator("#node-test-entry-concurrency-number").inputValue(), "7");
@@ -382,7 +383,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   await convert(page, node, 1);
   const region = (await nativeCalls(page, "lookup_node_regions"))[0];
   assert.equal(region.lookupMethod, "LOCAL_GEOIP");
-  assert.equal(region.concurrency, 2048);
+  assert.equal(region.concurrency, 512);
   assert.equal(region.geoIpDatabasePath, "D:/fixtures/custom-geoip.dat");
   const entry = await probe(page, "entry");
   assert.equal(entry.entryDnsUrl, "https://first.example.test/dns-query");
@@ -397,7 +398,7 @@ test("link switches preserve dependent values and both kinds of priority list af
   assert.equal(exit.exitIpRetries, 5);
 });
 
-test("subscription settings migrate the saved fixed count and retain custom text and open-ended numbers", async (t) => {
+test("subscription settings migrate the saved fixed count and retain custom text and bounded numbers", async (t) => {
   const page = await app(t, { [subscriptionKey]: JSON.stringify({
     enabled: false,
     concurrencyMode: "percent", concurrencyValues: { percent: 81, fixed: 23 },
@@ -411,17 +412,17 @@ test("subscription settings migrate the saved fixed count and retain custom text
   await page.getByRole("switch", { name: "跳过证书验证" }).press("Space");
   await number(page, "remote-timeout-seconds", 540);
   await number(page, "max-redirects", 123);
-  await assertFixedConcurrency(page, "fetch-concurrency", 23, null);
+  await assertFixedConcurrency(page, "fetch-concurrency", 23, 512);
   await number(page, "fetch-concurrency", 2305);
-  await assertFixedConcurrency(page, "fetch-concurrency", 2305, null);
+  await assertFixedConcurrency(page, "fetch-concurrency", 512, 512);
   await closeSettings(page);
 
   await page.reload();
   await openSettings(page, "remote-fetch");
   assert.equal(await page.locator("#custom-user-agent").inputValue(), "UI-Test/1.0");
-  assert.equal(await page.locator("#fetch-concurrency-number").inputValue(), "2305");
+  assert.equal(await page.locator("#fetch-concurrency-number").inputValue(), "512");
   const settings = await read(page, subscriptionKey);
-  assert.equal(settings.concurrency, 2305);
+  assert.equal(settings.concurrency, 512);
   assert.ok(!("enabled" in settings));
   assert.ok(!("concurrencyMode" in settings));
   assert.ok(!("concurrencyValues" in settings));
@@ -746,25 +747,23 @@ test("search opens the correct page and parameter editor, locates controls and r
   assert.ok(await page.locator("#settings-pane-ip-link-test").isVisible());
 });
 
-test("concurrency estimates and subscription dispatch use fixed counts and deduplicated requests", async (t) => {
+test("concurrency settings and subscription dispatch use fixed counts and deduplicated requests", async (t) => {
   const page = await app(t);
   const nodes = Array.from({ length: 5 }, (_, index) => `trojan://fixture@node${index}.example.test:443#node${index}`);
   await convert(page, nodes.join("\n"), nodes.length);
   await openSettings(page, "speed-test");
-  const estimate = page.locator("#node-test-tcping-concurrency-estimate");
-  assert.equal(await estimate.textContent(), "预计并发 5 个 · 调度上限 32 个");
+  assert.equal(await page.locator("#node-test-tcping-concurrency-estimate").count(), 0);
   await number(page, "node-test-tcping-concurrency", 3);
-  assert.equal(await estimate.textContent(), "预计并发 3 个 · 调度上限 32 个");
+  assert.equal(await page.locator("#node-test-tcping-concurrency-number").inputValue(), "3");
   await closeSettings(page);
 
   await page.locator("#open-import-button").click();
   await page.locator("#subscription-urls").fill("https://example.test/one\nhttps://example.test/one\nhttps://example.test/two");
   await page.locator("#import-dialog-close").click();
   await openSettings(page, "remote-fetch");
-  const remote = page.locator("#fetch-concurrency-estimate");
-  assert.match(await remote.textContent(), /预计并发 2 个 · 调度上限 2 个/);
+  assert.equal(await page.locator("#fetch-concurrency-estimate").count(), 0);
   await number(page, "fetch-concurrency", 1);
-  assert.match(await remote.textContent(), /预计并发 1 个 · 调度上限 2 个/);
+  assert.equal(await page.locator("#fetch-concurrency-number").inputValue(), "1");
   await closeSettings(page);
 
   await page.evaluate(() => {

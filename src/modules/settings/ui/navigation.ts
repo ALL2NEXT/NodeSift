@@ -5,7 +5,6 @@ export function createSettingsNavigation(
   dom: SettingsElements,
   storedCategory: string | null,
   rememberCategory: (category: string) => void,
-  onCategoryOpen: (category: string) => void,
   openEditorForTarget: (target: HTMLElement) => void,
   closeEditor: () => void,
 ) {
@@ -34,7 +33,6 @@ export function createSettingsNavigation(
       else button.removeAttribute("aria-current");
     }
     dom.content.scrollTop = 0;
-    onCategoryOpen(category);
   }
 
   function showTab(tab: HTMLButtonElement) {

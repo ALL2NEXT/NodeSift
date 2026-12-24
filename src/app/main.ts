@@ -154,8 +154,6 @@ function mountApp() {
 
   mountSettings(() => {
     output.showColumnSettings();
-  }, (category) => {
-    if (category === "remote-fetch") subscriptions.preferences.setRequestCount(input.countRemoteRequests());
   });
   output.render();
   output.bind();

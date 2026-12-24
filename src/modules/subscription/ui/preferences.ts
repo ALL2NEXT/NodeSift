@@ -2,7 +2,7 @@
 import { bindSettingSwitch, bindSettingText } from "../../../shared/ui/settings-controls.ts";
 import { mountNumberSetting } from "../../../shared/ui/settings-number.ts";
 import { failureFrom } from "../../../shared/util/failure.ts";
-import { FETCH_CONCURRENCY_RULE, REDIRECT_LIMIT, REMOTE_TIMEOUT_SECONDS, resolveFetchConcurrency } from "../domain/policy.ts";
+import { FETCH_CONCURRENCY_RULE, REDIRECT_LIMIT, REMOTE_TIMEOUT_SECONDS } from "../domain/policy.ts";
 import { remoteRequestSettings, type SubscriptionSettings } from "../domain/preferences.ts";
 import type { SubscriptionElements } from "./elements.ts";
 
@@ -14,7 +14,6 @@ export function mountSubscriptionPreferences(
   isValidationVisible: () => boolean,
 ) {
   let settings = initial;
-  let requestCount = 0;
 
   function update(patch: Partial<SubscriptionSettings>) {
     settings = { ...settings, ...patch };
@@ -39,17 +38,10 @@ export function mountSubscriptionPreferences(
     { unit: "次" }, (maxRedirects) => update({ maxRedirects }));
   mountNumberSetting(dom.remoteTimeoutSeconds, REMOTE_TIMEOUT_SECONDS, settings.timeoutSeconds,
     { unit: "秒" }, (timeoutSeconds) => update({ timeoutSeconds }));
-  const concurrency = mountNumberSetting(dom.fetchConcurrency, FETCH_CONCURRENCY_RULE, settings.concurrency,
-    { unit: "个" }, (value) => update({ concurrency: value }), (value) => {
-      const effective = resolveFetchConcurrency(value, requestCount);
-      return `预计并发 ${effective} 个 · 调度上限 ${requestCount} 个（本批请求数）`;
-    });
+  mountNumberSetting(dom.fetchConcurrency, FETCH_CONCURRENCY_RULE, settings.concurrency,
+    { unit: "个" }, (value) => update({ concurrency: value }));
 
   return {
-    setRequestCount(total: number) {
-      requestCount = total;
-      concurrency.refreshEstimate();
-    },
     read() {
       try {
         return remoteRequestSettings(settings);
