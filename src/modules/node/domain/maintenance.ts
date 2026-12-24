@@ -77,30 +77,21 @@ export function cleaningRulesError(rules: NodeCleaningRules): string | null {
     !rules.duplicatesEnabled
   ) return "请在“节点清洗”的“批量清洗”中至少选择一项规则";
   if (rules.protocolsEnabled && !rules.protocols.length)
-    return "协议名单已启用，请至少选择一个协议";
+    return "请至少选择一个要删除的协议";
   if (rules.regionsEnabled && !rules.regions.length)
-    return "地区名单已启用，请至少选择一个地区";
+    return "请至少选择一个要删除的地区";
   return null;
 }
 
-/** 按名单模式返回本次手动清洗要删除的节点行 ID。 */
+/** 返回本次手动清洗中命中指定协议或指定地区的节点行 ID。 */
 export function cleaningListRowIds(
   rows: readonly NodeRow[],
   getCountryCode: (id: string) => string | null,
   rules: NodeCleaningRules,
 ): string[] {
-  // 白名单要求所有已启用条件都匹配；黑名单命中任一条件就删除。
-  const matches = (entry: NodeRow) => {
-    const protocolMatches = rules.protocolsEnabled && rules.protocols.includes(entry.protocol);
-    const regionMatches = rules.regionsEnabled &&
-      rules.regions.includes(getCountryCode(entry.id) ?? "??");
-    return rules.mode === "whitelist"
-      ? (!rules.protocolsEnabled || protocolMatches) &&
-          (!rules.regionsEnabled || regionMatches)
-      : protocolMatches || regionMatches;
-  };
+  const matches = (entry: NodeRow) =>
+    (rules.protocolsEnabled && rules.protocols.includes(entry.protocol)) ||
+    (rules.regionsEnabled && rules.regions.includes(getCountryCode(entry.id) ?? "??"));
 
-  return rows
-    .filter((entry) => rules.mode === "whitelist" ? !matches(entry) : matches(entry))
-    .map((entry) => entry.id);
+  return rows.filter(matches).map((entry) => entry.id);
 }

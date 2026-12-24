@@ -1,5 +1,5 @@
 import { mountDropdownMenu } from "../../../shared/ui/menu.ts";
-import { createSettingCheckbox, mountSegmentedSetting } from "../../../shared/ui/settings-controls.ts";
+import { createSettingCheckbox } from "../../../shared/ui/settings-controls.ts";
 import { PROXY_PROTOCOL_OPTIONS } from "../../../shared/model/proxy-protocols.ts";
 import type { NodeTestController } from "../../testing/api.ts";
 import { mountNumberSetting } from "../../../shared/ui/settings-number.ts";
@@ -11,7 +11,7 @@ import {
   hasFailedTestCleanupRule,
   hasFailedTestResult,
 } from "../domain/maintenance.ts";
-import type { CleaningListMode, CleaningSettings, NodeCleaningRules, NodeRow } from "../domain/model.ts";
+import type { CleaningSettings, NodeCleaningRules, NodeRow } from "../domain/model.ts";
 import type { NodeElements } from "./elements.ts";
 import { CLEANING_THRESHOLD_SETTINGS } from "../domain/preferences.ts";
 
@@ -47,13 +47,19 @@ export function mountNodeMaintenance(
 ) {
   let cleaningSettings = initialCleaning;
   let cleaningRules = initialRules;
+  const actions = [
+    ["protocolsEnabled", "按协议删除"],
+    ["regionsEnabled", "按地区删除"],
+    ["failedTcpingEnabled", "删除高 TCPing 延迟节点"],
+    ["failedLossEnabled", "删除高丢包率节点"],
+    ["failedUrl204Enabled", "删除高 URL 延迟节点"],
+    ["failedBandwidthEnabled", "删除低下载速度节点"],
+    ["duplicatesEnabled", "删除重复节点"],
+  ] as const;
   function renderSummaries() {
+    dom.cleanBatchSummary.textContent = `已选 ${actions.filter(([key]) => cleaningRules[key]).length} 项`;
     dom.cleanProtocolsSummary.textContent = `已选 ${cleaningRules.protocols.length} 种`;
     dom.cleanRegionsSummary.textContent = `已选 ${cleaningRules.regions.length} 个地区`;
-    dom.cleanTcpingSummary.textContent = `超过 ${cleaningSettings.tcpingFailureThresholdMs.toLocaleString("zh-CN")} ms`;
-    dom.cleanLossSummary.textContent = `超过 ${cleaningSettings.lossRateFailureThresholdPercent}%`;
-    dom.cleanUrl204Summary.textContent = `超过 ${cleaningSettings.url204FailureThresholdMs.toLocaleString("zh-CN")} ms`;
-    dom.cleanBandwidthSummary.textContent = `低于 ${cleaningSettings.bandwidthFailureThresholdMbps.toLocaleString("zh-CN")} Mbps`;
   }
 
   const thresholds = [
@@ -66,7 +72,6 @@ export function mountNodeMaintenance(
     mountNumberSetting(row, CLEANING_THRESHOLD_SETTINGS[key], cleaningSettings[key], presentation, (value) => {
       cleaningSettings = { ...cleaningSettings, [key]: value };
       saveCleaningSettings(cleaningSettings);
-      renderSummaries();
     });
   }
 
@@ -81,6 +86,7 @@ export function mountNodeMaintenance(
     options: readonly { value: Value; label: string }[],
     selected: readonly Value[],
     onChange: (values: Value[]) => void,
+    invertButton: HTMLButtonElement,
     searchInput?: HTMLInputElement,
   ) {
     const items = options.map(({ value, label: caption }) => {
@@ -88,11 +94,14 @@ export function mountNodeMaintenance(
       option.input.value = value;
       return { ...option, value };
     });
+    const commitChecked = () => onChange(items.filter(({ input }) => input.checked).map(({ value }) => value));
     for (const item of items) {
-      item.input.addEventListener("change", () => {
-        onChange(items.filter(({ input }) => input.checked).map(({ value }) => value));
-      });
+      item.input.addEventListener("change", commitChecked);
     }
+    invertButton.addEventListener("click", () => {
+      for (const item of items) item.input.checked = !item.input.checked;
+      commitChecked();
+    });
     const renderVisibleOptions = () => {
       const query = searchInput?.value.trim().toLocaleLowerCase() ?? "";
       const visible = query
@@ -116,32 +125,16 @@ export function mountNodeMaintenance(
     PROXY_PROTOCOL_OPTIONS,
     cleaningRules.protocols,
     (protocols) => updateRules({ protocols }),
+    dom.cleanProtocolsInvert,
   );
   renderOptions(
     dom.cleanRegionsOptions,
     regionOptions,
     cleaningRules.regions,
     (regions) => updateRules({ regions }),
+    dom.cleanRegionsInvert,
     dom.cleanRegionsSearch,
   );
-  mountSegmentedSetting<CleaningListMode>(
-    dom.cleanListMode,
-    [
-      { value: "whitelist", title: "白名单" },
-      { value: "blacklist", title: "黑名单" },
-    ],
-    cleaningRules.mode,
-    (mode) => updateRules({ mode }),
-  );
-  const actions = [
-    ["protocolsEnabled", "按协议删除"],
-    ["regionsEnabled", "按地区删除"],
-    ["failedTcpingEnabled", "删除高 TCPing 延迟节点"],
-    ["failedLossEnabled", "删除高丢包率节点"],
-    ["failedUrl204Enabled", "删除高 URL 延迟节点"],
-    ["failedBandwidthEnabled", "删除低下载速度节点"],
-    ["duplicatesEnabled", "删除重复节点"],
-  ] as const;
   for (const [key, label] of actions) {
     const option = createSettingCheckbox(label, cleaningRules[key]);
     option.input.addEventListener("change", () => updateRules({ [key]: option.input.checked }));
@@ -181,7 +174,7 @@ export function mountNodeMaintenance(
       const ids = cleaningListRowIds(remaining, getCountryCode, rules);
       ids.forEach((id) => deletedIds.add(id));
       remaining = remaining.filter((entry) => !deletedIds.has(entry.id));
-      details.push(`${rules.mode === "whitelist" ? "白名单" : "黑名单"} ${ids.length} 个`);
+      details.push(`指定协议/地区 ${ids.length} 个`);
     }
 
     if (hasFailedTestCleanupRule(rules)) {

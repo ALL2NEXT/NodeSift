@@ -3,8 +3,8 @@ import test from "node:test";
 import { convertText, encodeProxyNode } from "../src/modules/conversion/api.ts";
 import { conversionRows } from "../src/modules/conversion/application/results.ts";
 import { createNodeCollection } from "../src/modules/node/api.ts";
-import { duplicateRowIds, hasFailedTestResult } from "../src/modules/node/domain/maintenance.ts";
-import { loadCleaningSettings } from "../src/modules/node/data/settings.ts";
+import { cleaningListRowIds, cleaningRulesError, duplicateRowIds, hasFailedTestResult } from "../src/modules/node/domain/maintenance.ts";
+import { loadCleaningSettings, loadNodeCleaningRules } from "../src/modules/node/data/settings.ts";
 import { RENAME_SETTINGS_SCHEMA_VERSION } from "../src/modules/rename/api.ts";
 import { loadRenameSettings } from "../src/modules/rename/data/settings.ts";
 import { createTestScheduler } from "../src/modules/testing/application/scheduler.ts";
@@ -83,6 +83,44 @@ test("cleanup distinguishes unavailable tests, failed probes, thresholds and ser
     : undefined, thresholds, enabledRules), false);
   assert.equal(caseFor("entry", { state: "error" }), false);
   assert.equal(caseFor("tcping", { state: "error" }, { ...enabledRules, failedTcpingEnabled: false }), false);
+});
+
+test("cleaning list rules delete selected protocols and regions and migrate whitelist lists", t => {
+  const key = "nodesift.node-cleaning-list-rules.v1";
+  const values = preferencesFor(t, {
+    [key]: JSON.stringify({ mode: "whitelist", protocolsEnabled: true, protocols: ["trojan"],
+      regionsEnabled: true, regions: ["JP"] }),
+  });
+  const migrated = loadNodeCleaningRules();
+  assert.equal("mode" in migrated, false);
+  assert.equal(migrated.protocols.includes("trojan"), false);
+  assert.equal(migrated.protocols.includes("vless"), true);
+  assert.equal(migrated.regions.includes("JP"), false);
+  assert.equal(migrated.regions.includes("US"), true);
+
+  values.set(key, JSON.stringify({ mode: "blacklist", protocolsEnabled: true, protocols: ["trojan"],
+    regionsEnabled: false, regions: [] }));
+  assert.deepEqual(loadNodeCleaningRules().protocols, ["trojan"]);
+
+  const rows = rowsFrom(`${rawUri}\nvless://123e4567-e89b-12d3-a456-426614174000@other.example.com:443#other`);
+  const countries = new Map([[rows[0].id, "JP"], [rows[1].id, "US"]]);
+  const baseRules = {
+    protocolsEnabled: false, protocols: [], regionsEnabled: false, regions: [],
+    failedTcpingEnabled: false, failedLossEnabled: false, failedUrl204Enabled: false,
+    failedBandwidthEnabled: false, duplicatesEnabled: false,
+  };
+  const getCountry = id => countries.get(id) ?? null;
+  assert.deepEqual(cleaningListRowIds(rows, getCountry, {
+    ...baseRules, protocolsEnabled: true, protocols: ["trojan"],
+  }), [rows[0].id]);
+  assert.deepEqual(cleaningListRowIds(rows, getCountry, {
+    ...baseRules, regionsEnabled: true, regions: ["US"],
+  }), [rows[1].id]);
+  assert.deepEqual(cleaningListRowIds(rows, getCountry, {
+    ...baseRules, protocolsEnabled: true, protocols: ["trojan"], regionsEnabled: true, regions: ["US"],
+  }), [rows[0].id, rows[1].id]);
+  assert.match(cleaningRulesError({ ...baseRules, protocolsEnabled: true }) ?? "", /要删除的协议/);
+  assert.match(cleaningRulesError({ ...baseRules, regionsEnabled: true }) ?? "", /要删除的地区/);
 });
 
 test("test scheduler refills fixed workers and keeps unavailable separate from failure", { timeout: 3000 }, async () => {

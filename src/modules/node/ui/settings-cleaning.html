@@ -6,7 +6,16 @@
   <div class="settings-page-groups">
     <section class="settings-page-group" data-settings-group aria-labelledby="clean-batch-title">
       <h3 class="settings-group-title" id="clean-batch-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-clean" /></svg>批量清洗</h3>
-      <fieldset class="settings-fieldset settings-options" id="clean-batch-options" aria-labelledby="clean-batch-title"></fieldset>
+      <div class="settings-setting-list">
+        <div class="settings-setting-row">
+          <div class="settings-setting-copy">
+            <span class="settings-setting-name" data-settings-search>批量清洗规则</span>
+            <output class="settings-summary" id="clean-batch-summary" aria-label="已选择规则数"></output>
+          </div>
+          <span class="settings-setting-placeholder" aria-hidden="true"></span>
+          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-batch" data-settings-editor-title="批量清洗"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+        </div>
+      </div>
     </section>
 
     <section class="settings-page-group" data-settings-group aria-labelledby="clean-list-group-title">
@@ -14,22 +23,19 @@
       <div class="settings-setting-list">
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>协议名单</span>
+            <span class="settings-setting-name" data-settings-search>删除指定协议</span>
             <output class="settings-summary" id="clean-protocols-summary" aria-label="已选择协议数"></output>
           </div>
           <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-protocols" data-settings-editor-title="协议名单参数"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
+          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-protocols" data-settings-editor-title="删除指定协议"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
         </div>
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>地区名单</span>
+            <span class="settings-setting-name" data-settings-search>删除指定地区</span>
             <output class="settings-summary" id="clean-regions-summary" aria-label="已选择地区数"></output>
           </div>
           <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-regions" data-settings-editor-title="地区名单参数"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
-        </div>
-        <div class="settings-inline-setting" id="clean-list-mode" data-settings-search="名单模式">
-          <label data-settings-search>名单模式</label>
+          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-regions" data-settings-editor-title="删除指定地区"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-sliders" /></svg>参数</button>
         </div>
       </div>
     </section>
@@ -37,73 +43,42 @@
     <section class="settings-page-group" data-settings-group aria-labelledby="clean-quality-group-title">
       <h3 class="settings-group-title" id="clean-quality-group-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-bandwidth" /></svg>质量清洗</h3>
       <div class="settings-setting-list">
-        <div class="settings-setting-row">
-          <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>TCPing 不合格清洗</span>
-            <output class="settings-summary" id="clean-tcping-summary"></output>
-          </div>
-          <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-tcping-threshold" data-settings-editor-title="TCPing 阈值"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-bandwidth" /></svg>阈值</button>
-        </div>
-        <div class="settings-setting-row">
-          <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>丢包率不合格清洗</span>
-            <output class="settings-summary" id="clean-loss-summary"></output>
-          </div>
-          <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-loss-threshold" data-settings-editor-title="丢包率阈值"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-bandwidth" /></svg>阈值</button>
-        </div>
-        <div class="settings-setting-row">
-          <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>204 URL 不合格清洗</span>
-            <output class="settings-summary" id="clean-url204-summary"></output>
-          </div>
-          <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-url204-threshold" data-settings-editor-title="204 URL 阈值"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-bandwidth" /></svg>阈值</button>
-        </div>
-        <div class="settings-setting-row">
-          <div class="settings-setting-copy">
-            <span class="settings-setting-name" data-settings-search>带宽不合格清洗</span>
-            <output class="settings-summary" id="clean-bandwidth-summary"></output>
-          </div>
-          <span class="settings-setting-placeholder" aria-hidden="true"></span>
-          <button class="settings-setting-action-button" type="button" data-settings-open-editor="clean-bandwidth-threshold" data-settings-editor-title="带宽阈值"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-bandwidth" /></svg>阈值</button>
-        </div>
+        <div class="settings-inline-setting" id="clean-tcping-threshold"><label data-settings-search>TCPing 不合格清洗</label></div>
+        <div class="settings-inline-setting" id="clean-loss-threshold"><label data-settings-search>丢包率不合格清洗</label></div>
+        <div class="settings-inline-setting" id="clean-url204-threshold"><label data-settings-search>204 URL 不合格清洗</label></div>
+        <div class="settings-inline-setting" id="clean-bandwidth-threshold"><label data-settings-search>带宽不合格清洗</label></div>
       </div>
     </section>
   </div>
 
   <div class="settings-editor-templates" hidden>
+    <section class="settings-page-group" data-settings-editor-panel="clean-batch" data-settings-group hidden>
+      <div class="settings-filter-group">
+        <h3 class="settings-subheading" data-settings-search>批量清洗</h3>
+        <fieldset class="settings-fieldset settings-options" id="clean-batch-options" aria-label="批量清洗规则" data-settings-collapse></fieldset>
+      </div>
+    </section>
+
     <section class="settings-page-group" data-settings-editor-panel="clean-protocols" data-settings-group hidden>
       <div class="settings-filter-group">
-        <h3 class="settings-subheading" data-settings-search>协议名单</h3>
-        <fieldset class="settings-fieldset settings-options" id="clean-protocol-options" aria-label="协议名单" data-settings-collapse></fieldset>
+        <div class="settings-filter-heading">
+          <h3 class="settings-subheading" data-settings-search>删除指定协议</h3>
+          <button class="settings-button" id="clean-protocols-invert" type="button">反选</button>
+        </div>
+        <fieldset class="settings-fieldset settings-options" id="clean-protocol-options" aria-label="删除指定协议" data-settings-collapse></fieldset>
       </div>
     </section>
 
     <section class="settings-page-group" data-settings-editor-panel="clean-regions" data-settings-group hidden>
       <div class="settings-filter-group">
-        <h3 class="settings-subheading" data-settings-search>地区名单</h3>
-        <fieldset class="settings-fieldset settings-options" id="clean-region-options" aria-label="地区名单" data-settings-collapse>
+        <div class="settings-filter-heading">
+          <h3 class="settings-subheading" data-settings-search>删除指定地区</h3>
+          <button class="settings-button" id="clean-regions-invert" type="button">反选</button>
+        </div>
+        <fieldset class="settings-fieldset settings-options" id="clean-region-options" aria-label="删除指定地区" data-settings-collapse>
           <input class="settings-control settings-filter-search" id="clean-region-search" type="search" placeholder="搜索国家或地区" aria-label="搜索国家或地区" />
         </fieldset>
       </div>
-    </section>
-
-    <section class="settings-page-group" data-settings-editor-panel="clean-tcping-threshold" data-settings-group hidden>
-      <div class="settings-row" id="clean-tcping-threshold"><label>TCPing 延迟上限</label></div>
-    </section>
-
-    <section class="settings-page-group" data-settings-editor-panel="clean-loss-threshold" data-settings-group hidden>
-      <div class="settings-row" id="clean-loss-threshold"><label>丢包率上限</label></div>
-    </section>
-
-    <section class="settings-page-group" data-settings-editor-panel="clean-url204-threshold" data-settings-group hidden>
-      <div class="settings-row" id="clean-url204-threshold"><label>204 URL 不合格阈值</label></div>
-    </section>
-
-    <section class="settings-page-group" data-settings-editor-panel="clean-bandwidth-threshold" data-settings-group hidden>
-      <div class="settings-row" id="clean-bandwidth-threshold"><label>带宽低速阈值</label></div>
     </section>
   </div>
 </section>

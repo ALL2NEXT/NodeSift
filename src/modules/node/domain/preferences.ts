@@ -41,7 +41,6 @@ export function normalizeNodeCleaningRules(
   const failureRule = (value: unknown) =>
     typeof value === "boolean" ? value : legacyFailedTestsEnabled;
   return {
-    mode: input.mode === "whitelist" ? "whitelist" : "blacklist",
     protocolsEnabled: input.protocolsEnabled === true,
     protocols,
     regionsEnabled: input.regionsEnabled === true,

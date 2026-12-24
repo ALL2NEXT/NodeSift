@@ -22,7 +22,8 @@
   border-bottom: 1px solid var(--border);
 }
 
-.settings-setting-row:last-child {
+.settings-setting-row:last-child,
+.settings-inline-setting:last-child {
   border-bottom: 0;
 }
 

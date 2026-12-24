@@ -477,13 +477,19 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   await number(page, "clean-url204-threshold", 980);
   await number(page, "clean-bandwidth-threshold", 6);
   await closeEditor(page);
+  await page.locator('[data-settings-open-editor="clean-batch"]').click();
   await page.getByRole("checkbox", { name: "删除重复节点" }).check();
+  assert.equal(await page.locator("#clean-batch-summary").textContent(), "已选 1 项");
+  await closeEditor(page);
   await closeSettings(page);
   await page.locator("#clean-nodes-button").click();
   await page.locator("#clean-configured").click();
   assert.equal(await page.locator(rows).count(), 2);
   await openSettings(page, "cleaning");
+  await page.locator('[data-settings-open-editor="clean-batch"]').click();
   await page.getByRole("checkbox", { name: "删除高 TCPing 延迟节点" }).check();
+  assert.equal(await page.locator("#clean-batch-summary").textContent(), "已选 2 项");
+  await closeEditor(page);
   await closeSettings(page);
   await page.locator("#clean-nodes-button").click();
   await page.locator("#clean-configured").click();
@@ -500,11 +506,13 @@ test("tri-state columns, naming and cleaning affect the output and restore their
   assert.equal(await page.locator("#clean-loss-threshold-number").inputValue(), "12");
   assert.equal(await page.locator("#clean-url204-threshold-number").inputValue(), "980");
   assert.equal(await page.locator("#clean-bandwidth-threshold-number").inputValue(), "6");
+  await page.locator('[data-settings-open-editor="clean-batch"]').click();
   assert.ok(await page.getByRole("checkbox", { name: "删除高 TCPing 延迟节点" }).isChecked());
   assert.ok(await page.getByRole("checkbox", { name: "删除重复节点" }).isChecked());
   assert.equal(await page.getByRole("checkbox", { name: "删除高丢包率节点" }).isChecked(), false);
   assert.equal(await page.getByRole("checkbox", { name: "删除高 URL 延迟节点" }).isChecked(), false);
   assert.equal(await page.getByRole("checkbox", { name: "删除低下载速度节点" }).isChecked(), false);
+  await closeEditor(page);
   await openSettings(page, "rename");
   assert.ok(await page.getByRole("switch", { name: "自动编号" }).isChecked());
   assert.ok(await page.getByRole("switch", { name: "直连节点命名简化" }).isChecked());
@@ -541,22 +549,22 @@ test("secondary dialogs adapt to content and keep headers visible while scrollin
   const page = await app(t, {}, { deviceScaleFactor: 2 });
   assert.equal(await page.evaluate(() => window.devicePixelRatio), 2);
   await page.locator("#settings-button").click();
-  await page.locator("#settings-tab-cleaning").click();
+  await page.locator("#settings-tab-speed-test").click();
 
   const settingsDialog = page.locator("#app-settings-dialog");
   assert.equal(Math.round((await settingsDialog.boundingBox()).height), 640);
-  await page.locator('[data-settings-open-editor="clean-tcping-threshold"]').click();
+  await page.locator('[data-settings-open-editor="tcping"]').click();
   const editor = page.locator("#settings-editor-dialog");
   const editorContent = page.locator("#settings-editor-content");
   const shortSize = await editor.evaluate((dialog) => dialog.getBoundingClientRect().height);
   assert.equal(Math.round((await editor.boundingBox()).width), 820);
-  assert.equal(Math.round((await page.locator("#clean-tcping-threshold-number").boundingBox()).width), 78);
-  assert.equal(await page.locator("#clean-tcping-threshold-number").getAttribute("type"), "number");
+  assert.equal(Math.round((await page.locator("#node-test-tcping-timeout-number").boundingBox()).width), 78);
+  assert.equal(await page.locator("#node-test-tcping-timeout-number").getAttribute("type"), "number");
   assert.ok(shortSize < 240, `single-setting editor should shrink to content, received ${shortSize}px`);
   assert.ok(await editorContent.evaluate((content) => content.scrollHeight <= content.clientHeight + 1));
 
-  await page.setViewportSize({ width: 390, height: 240 });
-  const expandedPanel = page.locator('[data-settings-editor-panel="clean-tcping-threshold"]');
+  await page.setViewportSize({ width: 390, height: 420 });
+  const expandedPanel = page.locator('[data-settings-editor-panel="tcping"]');
   await expandedPanel.evaluate((panel) => {
     for (let index = 0; index < 12; index += 1) {
       const row = document.createElement("div");
@@ -572,8 +580,8 @@ test("secondary dialogs adapt to content and keep headers visible while scrollin
     return { height: rect.height, top: rect.top, left: rect.left, width: rect.width };
   });
   assert.equal(expandedSize.width, 354);
-  assert.ok(expandedSize.height <= 204, `editor should stay within the short viewport, received ${expandedSize.height}px`);
-  assert.ok(Math.abs(expandedSize.top + expandedSize.height / 2 - 120) <= 1);
+  assert.ok(expandedSize.height <= 384, `editor should stay within the short viewport, received ${expandedSize.height}px`);
+  assert.ok(Math.abs(expandedSize.top + expandedSize.height / 2 - 210) <= 1);
   assert.ok(Math.abs(expandedSize.left + expandedSize.width / 2 - 195) <= 1);
   assert.ok(await editorContent.evaluate((content) => content.scrollHeight > content.clientHeight));
   assert.ok(await editorContent.evaluate((content) => content.scrollWidth <= content.clientWidth + 1));
@@ -586,7 +594,7 @@ test("secondary dialogs adapt to content and keep headers visible while scrollin
   assert.ok(collapsedSize < expandedSize.height);
   assert.ok(await editorContent.evaluate((content) => content.scrollHeight <= content.clientHeight + 1));
   await page.locator("#settings-editor-close").click();
-  const editorOpener = page.locator('[data-settings-open-editor="clean-tcping-threshold"]');
+  const editorOpener = page.locator('[data-settings-open-editor="tcping"]');
   assert.ok(await editorOpener.evaluate((button) => button === document.activeElement));
   await editorOpener.click();
   await page.keyboard.press("Escape");
@@ -594,6 +602,7 @@ test("secondary dialogs adapt to content and keep headers visible while scrollin
   assert.ok(await editorOpener.evaluate((button) => button === document.activeElement));
   await page.locator("#settings-dialog-close").click();
 
+  await page.setViewportSize({ width: 390, height: 240 });
   await page.locator("#open-import-button").click();
   await page.locator("#import-qr-button").click();
   const qrDialog = page.locator("#qr-scanner-dialog");
@@ -625,7 +634,7 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   const summaries = {
     "speed-test": ["node-test-tcping-summary", "node-test-loss-summary", "node-test-url204-summary", "node-test-bandwidth-summary"],
     "ip-link-test": ["node-test-entry-summary", "entry-region-summary", "node-test-exit-summary", "exit-region-summary"],
-    cleaning: ["clean-protocols-summary", "clean-regions-summary", "clean-tcping-summary", "clean-loss-summary", "clean-url204-summary", "clean-bandwidth-summary"],
+    cleaning: ["clean-batch-summary", "clean-protocols-summary", "clean-regions-summary"],
   };
   for (const category of categories) {
     await page.locator(`#settings-tab-${category}`).click();
@@ -666,25 +675,42 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   assert.equal(await remoteTimeout.inputValue(), "37");
 
   await page.locator("#settings-tab-cleaning").click();
-  const cleaningSummary = page.locator("#clean-tcping-summary");
-  const previousThreshold = await cleaningSummary.textContent();
-  await page.locator('[data-settings-open-editor="clean-tcping-threshold"]').click();
+  const tcpingThreshold = page.locator("#clean-tcping-threshold-number");
+  assert.equal(await tcpingThreshold.inputValue(), "1000");
   await number(page, "clean-tcping-threshold", 1750);
-  assert.notEqual(await cleaningSummary.textContent(), previousThreshold);
-  assert.match((await cleaningSummary.textContent()).replaceAll(",", ""), /1750/);
-  await page.locator("#settings-editor-close").click();
+  assert.equal(await tcpingThreshold.inputValue(), "1750");
+  assert.equal(await page.locator("#settings-editor-dialog").evaluate((dialog) => dialog.open), false);
+  assert.equal(await page.locator('[data-settings-open-editor="clean-tcping-threshold"]').count(), 0);
   assert.equal(await page.locator("#settings-pane-cleaning [role=switch]").count(), 0);
+  await page.locator('[data-settings-open-editor="clean-batch"]').click();
   assert.equal(await page.locator("#clean-batch-options input[type=checkbox]").count(), 7);
   await page.getByRole("checkbox", { name: "按协议删除" }).check();
+  assert.equal(await page.locator("#clean-batch-summary").textContent(), "已选 1 项");
+  await page.locator("#settings-editor-close").click();
+  assert.equal(await page.locator("#clean-list-mode").count(), 0);
   const protocolSummary = page.locator("#clean-protocols-summary");
   const previousProtocols = await protocolSummary.textContent();
   await page.locator('[data-settings-open-editor="clean-protocols"]').click();
-  await page.locator("#clean-protocol-options input[type=checkbox]").first().click();
+  const protocolOptions = page.locator("#clean-protocol-options input[type=checkbox]");
+  await protocolOptions.first().click();
+  assert.equal(await protocolSummary.textContent(), "已选 1 种");
+  await page.locator("#clean-protocols-invert").click();
+  const protocolCount = await protocolOptions.count();
+  assert.equal(await protocolSummary.textContent(), `已选 ${protocolCount - 1} 种`);
   assert.notEqual(await protocolSummary.textContent(), previousProtocols);
   await page.locator("#settings-editor-close").click();
-  assert.equal(await page.locator("#clean-list-mode .settings-segments").count(), 1);
-  assert.equal(await page.locator('#clean-list-mode input[type="radio"]').count(), 2);
-  assert.equal(await page.locator('[data-settings-open-editor="clean-list-mode"]').count(), 0);
+
+  const regionSummary = page.locator("#clean-regions-summary");
+  await page.locator('[data-settings-open-editor="clean-regions"]').click();
+  const regionOptions = page.locator("#clean-region-options input[type=checkbox]");
+  const regionCount = await regionOptions.count();
+  await page.locator("#clean-regions-invert").click();
+  const selectedRegions = await regionOptions.evaluateAll((inputs) => inputs.filter((input) => input.checked).length);
+  assert.equal(selectedRegions, regionCount);
+  assert.equal(await regionSummary.textContent(), `已选 ${regionCount} 个地区`);
+  await page.locator("#clean-regions-invert").click();
+  assert.equal(await regionSummary.textContent(), "已选 0 个地区");
+  await page.locator("#settings-editor-close").click();
 
   await page.setViewportSize({ width: 900, height: 480 });
   await page.locator("#settings-tab-rename").click();

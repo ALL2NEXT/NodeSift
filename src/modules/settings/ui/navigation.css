@@ -336,6 +336,18 @@
   border-bottom: 0;
 }
 
+.settings-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.settings-filter-heading .settings-subheading {
+  margin: 0;
+}
+
 .settings-filter-group .settings-options {
   padding: 0 0 8px;
 }

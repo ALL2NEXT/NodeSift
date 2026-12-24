@@ -21,10 +21,7 @@ export interface CleaningSettings {
   bandwidthFailureThresholdMbps: number;
 }
 
-export type CleaningListMode = "whitelist" | "blacklist";
-
 export interface NodeCleaningRules {
-  mode: CleaningListMode;
   protocolsEnabled: boolean;
   protocols: ProxyProtocol[];
   regionsEnabled: boolean;

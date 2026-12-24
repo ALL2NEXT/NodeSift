@@ -25,4 +25,4 @@
 
 ## 验证
 
-`tests/browser/settings.test.mjs` 覆盖分类布局、摘要刷新、参数入口、内联名单模式、搜索定位、窄视口和高 DPI 下的横向溢出，以及重命名预览滚动行为。样式和 HTML 片段由 `npm run build` 验证。
+`tests/browser/settings.test.mjs` 覆盖分类布局、摘要刷新、参数入口、名单反选、搜索定位、窄视口和高 DPI 下的横向溢出，以及重命名预览滚动行为。样式和 HTML 片段由 `npm run build` 验证。
