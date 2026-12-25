@@ -9,6 +9,9 @@ export type FieldCompatibilityStatus =
   | "conflict"
   | "unknown";
 
+export type ConversionTarget = "uri" | "sing-box";
+export type DiagnosticCategory = "metadata" | "default" | "disabled" | "unsupported" | "semantic_loss" | "invalid" | "represented";
+
 export interface Diagnostic {
   sourceId: string;
   location?: string;
@@ -19,6 +22,9 @@ export interface Diagnostic {
   message: string;
   field?: string;
   compatibility?: FieldCompatibilityStatus;
+  target?: ConversionTarget;
+  category?: DiagnosticCategory;
+  origin?: "submorph" | "nodesift";
 }
 
 export interface DiagnosticContext {

@@ -3,37 +3,29 @@
     "server": "example.test",
     "port": 443,
     "kind": "url204",
-    "core": "xray",
-    "outbound": { "protocol": "freedom", "tag": "proxy" },
+    "core": "sing-box",
+    "outbound": { "type": "direct", "tag": "proxy" },
     "endpoint": null,
     "url": "https://example.test/204",
-    "backupUrl": "https://example.test/backup",
     "timeoutMs": 1000,
     "lossAttempts": null,
     "entryDnsUrl": null,
     "entryDnsRetries": null,
     "detectCdnType": null,
     "exitIpRetries": null,
-    "warmupTimeoutMs": 4000,
-    "measurementTimeoutMs": 1000,
     "durationMs": null,
     "bandwidthStreams": null
   },
   "nodeTestResponse": {
     "success": true,
     "latencyMs": 20,
-    "latencyMinMs": 15,
-    "latencyMaxMs": 25,
-    "latencyJitterMs": 2.5,
     "lossRate": 10.0,
     "lossAttempts": 10,
     "lossSuccesses": 9,
-    "latencySamplesMs": [15, 20, 25],
     "downloadMbps": 14.5,
     "downloadMaxMbps": 16.5,
     "downloadJitterMbps": 1.5,
     "downloadSamples": [{ "durationMs": 1000, "mbps": 14.5 }],
-    "statusCode": 204,
     "ipv4": ["8.8.8.8", "1.1.1.1"],
     "ipv6": ["2001:4860:4860::8888"],
     "ipv4Status": "detected",
@@ -51,27 +43,24 @@
     "probes": [
       {
         "server": "example.test", "port": 443, "kind": "tcping", "core": null,
-        "outbound": null, "endpoint": null, "url": null, "backupUrl": null,
+        "outbound": null, "endpoint": null, "url": null,
         "timeoutMs": 1000, "lossAttempts": null, "entryDnsUrl": null,
         "entryDnsRetries": null, "detectCdnType": null, "exitIpRetries": null,
-        "warmupTimeoutMs": null, "measurementTimeoutMs": null, "durationMs": null,
-        "bandwidthStreams": null
-      },
-      {
-        "server": "example.test", "port": 443, "kind": "exit", "core": "xray",
-        "outbound": { "protocol": "freedom", "tag": "proxy" }, "endpoint": null,
-        "url": null, "backupUrl": null, "timeoutMs": 10000, "lossAttempts": null,
-        "entryDnsUrl": null, "entryDnsRetries": null, "detectCdnType": true,
-        "exitIpRetries": 0, "warmupTimeoutMs": null, "measurementTimeoutMs": null,
         "durationMs": null, "bandwidthStreams": null
       },
       {
+        "server": "example.test", "port": 443, "kind": "exit", "core": "sing-box",
+        "outbound": { "type": "direct", "tag": "proxy" }, "endpoint": null,
+        "url": null, "timeoutMs": 10000, "lossAttempts": null,
+        "entryDnsUrl": null, "entryDnsRetries": null, "detectCdnType": true,
+        "exitIpRetries": 0, "durationMs": null, "bandwidthStreams": null
+      },
+      {
         "server": "example.test", "port": 443, "kind": "loss", "core": null,
-        "outbound": null, "endpoint": null, "url": null, "backupUrl": null,
+        "outbound": null, "endpoint": null, "url": null,
         "timeoutMs": null, "lossAttempts": 10, "entryDnsUrl": null,
         "entryDnsRetries": null, "detectCdnType": null, "exitIpRetries": null,
-        "warmupTimeoutMs": null, "measurementTimeoutMs": null, "durationMs": null,
-        "bandwidthStreams": null
+        "durationMs": null, "bandwidthStreams": null
       }
     ]
   },

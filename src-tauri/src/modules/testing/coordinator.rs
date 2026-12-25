@@ -19,11 +19,9 @@ use tokio::task::JoinSet;
 const DEFAULT_TEST_TIMEOUT_MS: u64 = 10_000;
 const DEFAULT_TCPING_TIMEOUT_MS: u64 = 2_000;
 const DEFAULT_ENTRY_DNS_TIMEOUT_MS: u64 = 5_000;
-const DEFAULT_204_WARMUP_TIMEOUT_MS: u64 = 4_000;
-const DEFAULT_204_MEASUREMENT_TIMEOUT_MS: u64 = 1_000;
+const DEFAULT_204_TIMEOUT_MS: u64 = 5_000;
 const DEFAULT_BANDWIDTH_DURATION_MS: u64 = 3_000;
 const DEFAULT_204_URL: &str = "https://www.google.com/generate_204";
-const DEFAULT_204_BACKUP_URL: &str = "https://www.gstatic.com/generate_204";
 const DEFAULT_BANDWIDTH_URL: &str = "https://speed.cloudflare.com/__down?bytes=25000000";
 
 struct ProxyCoreConfiguration {
@@ -56,17 +54,18 @@ fn shared_proxy_configuration(
 }
 
 fn timeout_ms(request: &NodeTestRequest) -> u64 {
-    let (default_timeout_ms, min_timeout_ms) = match request.kind.as_str() {
-        "tcping" => (DEFAULT_TCPING_TIMEOUT_MS, 500),
-        "loss" => (DEFAULT_LOSS_TIMEOUT_MS, 500),
-        "entry" => (DEFAULT_ENTRY_DNS_TIMEOUT_MS, 1_000),
-        "url204" => (DEFAULT_204_MEASUREMENT_TIMEOUT_MS, 1_000),
-        _ => (DEFAULT_TEST_TIMEOUT_MS, 1_000),
+    // 204 超时传给内核 Clash API，其 timeout 参数按 int16 解析，上限 30 秒。
+    let (default_timeout_ms, min_timeout_ms, max_timeout_ms) = match request.kind.as_str() {
+        "tcping" => (DEFAULT_TCPING_TIMEOUT_MS, 500, 120_000),
+        "loss" => (DEFAULT_LOSS_TIMEOUT_MS, 500, 120_000),
+        "entry" => (DEFAULT_ENTRY_DNS_TIMEOUT_MS, 1_000, 120_000),
+        "url204" => (DEFAULT_204_TIMEOUT_MS, 1_000, 30_000),
+        _ => (DEFAULT_TEST_TIMEOUT_MS, 1_000, 120_000),
     };
     request
         .timeout_ms
         .unwrap_or(default_timeout_ms)
-        .clamp(min_timeout_ms, 120_000)
+        .clamp(min_timeout_ms, max_timeout_ms)
 }
 
 fn is_proxy_probe(kind: &str) -> bool {
@@ -107,26 +106,14 @@ async fn run_proxy_probe(core: &CoreProcess, request: &NodeTestRequest) -> NodeT
     }
 
     let timeout_ms = timeout_ms(request);
-    let warmup_timeout_ms = request
-        .warmup_timeout_ms
-        .unwrap_or_else(|| {
-            if request.kind == "url204" {
-                DEFAULT_204_WARMUP_TIMEOUT_MS
-            } else {
-                timeout_ms
-            }
-        })
-        .clamp(1_000, 120_000);
-    let measurement_timeout_ms = request
-        .measurement_timeout_ms
-        .unwrap_or_else(|| {
-            if request.kind == "url204" {
-                DEFAULT_204_MEASUREMENT_TIMEOUT_MS
-            } else {
-                timeout_ms
-            }
-        })
-        .clamp(1_000, 120_000);
+    if request.kind == "url204" {
+        let url = request
+            .url
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or(DEFAULT_204_URL);
+        return test_url204(core, url, timeout_ms).await;
+    }
     let bandwidth_duration_ms = request
         .duration_ms
         .unwrap_or(DEFAULT_BANDWIDTH_DURATION_MS)
@@ -135,29 +122,12 @@ async fn run_proxy_probe(core: &CoreProcess, request: &NodeTestRequest) -> NodeT
         timeout_ms.max(bandwidth_duration_ms + BANDWIDTH_WARMUP_MS + 5_000)
     } else {
         timeout_ms
-            .max(warmup_timeout_ms)
-            .max(measurement_timeout_ms)
     };
     let client = match core.proxy_client(client_timeout_ms) {
         Ok(client) => client,
         Err(error) => return NodeTestResponse::error(error),
     };
     match request.kind.as_str() {
-        "url204" => {
-            test_url204(
-                &client,
-                request.url.as_deref().unwrap_or(DEFAULT_204_URL),
-                Some(
-                    request
-                        .backup_url
-                        .as_deref()
-                        .unwrap_or(DEFAULT_204_BACKUP_URL),
-                ),
-                warmup_timeout_ms,
-                measurement_timeout_ms,
-            )
-            .await
-        }
         "bandwidth" => {
             test_bandwidth(
                 core,
@@ -194,6 +164,7 @@ pub(super) async fn run_test(
         request.core.unwrap_or(CoreKind::SingBox),
         request.outbound.clone(),
         request.endpoint.clone(),
+        request.kind == "url204",
     )
     .await?;
     Ok(run_proxy_probe(&core, &request).await)
@@ -240,6 +211,7 @@ pub(super) async fn run_test_group(
         }
     }
 
+    let url204 = proxy_probes.iter().any(|(_, probe)| probe.kind == "url204");
     if !proxy_probes.is_empty() {
         match shared_proxy_configuration(&proxy_probes) {
             Err(error) => {
@@ -267,6 +239,7 @@ pub(super) async fn run_test_group(
                     configuration.kind,
                     configuration.outbound,
                     configuration.endpoint,
+                    url204,
                 )
                 .await
                 {
@@ -337,19 +310,16 @@ mod tests {
             server: "example.test".to_string(),
             port: 443,
             kind: kind.to_string(),
-            core: Some(CoreKind::Xray),
+            core: Some(CoreKind::SingBox),
             outbound,
             endpoint: None,
             url: None,
-            backup_url: None,
             timeout_ms: None,
             loss_attempts: None,
             entry_dns_url: None,
             entry_dns_retries: None,
             detect_cdn_type: None,
             exit_ip_retries: None,
-            warmup_timeout_ms: None,
-            measurement_timeout_ms: None,
             duration_ms: None,
             bandwidth_streams: None,
         }
@@ -357,13 +327,13 @@ mod tests {
 
     #[test]
     fn proxy_probe_group_resolves_one_shared_core_configuration() {
-        let outbound = json!({ "protocol": "freedom", "tag": "proxy" });
+        let outbound = json!({ "type": "direct", "tag": "proxy" });
         let probes = vec![
             (1, probe("url204", Some(outbound.clone()))),
             (2, probe("exit", Some(outbound.clone()))),
         ];
         let configuration = shared_proxy_configuration(&probes).unwrap().unwrap();
-        assert_eq!(configuration.kind, CoreKind::Xray);
+        assert_eq!(configuration.kind, CoreKind::SingBox);
         assert_eq!(configuration.outbound, Some(outbound));
         assert_eq!(configuration.endpoint, None);
         assert_eq!(probes.len(), 2);
@@ -382,8 +352,8 @@ mod tests {
     #[test]
     fn proxy_probe_group_rejects_mixed_core_profiles() {
         let probes = vec![
-            (0, probe("url204", Some(json!({ "protocol": "freedom" })))),
-            (1, probe("exit", Some(json!({ "protocol": "blackhole" })))),
+            (0, probe("url204", Some(json!({ "type": "direct" })))),
+            (1, probe("exit", Some(json!({ "type": "block" })))),
         ];
         assert!(shared_proxy_configuration(&probes).is_err());
     }

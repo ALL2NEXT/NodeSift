@@ -91,7 +91,7 @@ export function parseStandard(uri: string, source: NodeSource, ordinal: number):
       mlkemParameter,
     ));
   }
-  if (url.searchParams.has("mode") && !["xhttp", "splithttp", "split-http"].includes(url.searchParams.get("type")?.toLowerCase() ?? "")) {
+  if (url.searchParams.has("mode") && !["grpc", "xhttp", "splithttp", "split-http"].includes(url.searchParams.get("type")?.toLowerCase() ?? "")) {
     extensions.mode = url.searchParams.get("mode") ?? "";
   }
   if (url.searchParams.has("extra") && !["xhttp", "splithttp", "split-http"].includes(url.searchParams.get("type")?.toLowerCase() ?? "")) {

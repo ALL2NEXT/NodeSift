@@ -1,6 +1,6 @@
 export type NodeTestKind = "tcping" | "loss" | "url204" | "bandwidth" | "entry" | "exit";
 
-export type TestCore = "sing-box" | "xray";
+export type TestCore = "sing-box";
 
 export interface NodeProxyTestProfile {
   core: TestCore;
@@ -16,15 +16,12 @@ export interface NodeTestRequest {
   outbound?: Record<string, unknown> | null;
   endpoint?: Record<string, unknown> | null;
   url?: string | null;
-  backupUrl?: string | null;
   timeoutMs?: number | null;
   lossAttempts?: number | null;
   entryDnsUrl?: string | null;
   entryDnsRetries?: number | null;
   detectCdnType?: boolean | null;
   exitIpRetries?: number | null;
-  warmupTimeoutMs?: number | null;
-  measurementTimeoutMs?: number | null;
   durationMs?: number | null;
   bandwidthStreams?: number | null;
 }
@@ -39,18 +36,13 @@ export type IpStack = "dual" | "ipv4" | "ipv6" | "unknown";
 export interface NodeTestResponse {
   readonly success: boolean;
   readonly latencyMs?: number;
-  readonly latencyMinMs?: number;
-  readonly latencyMaxMs?: number;
-  readonly latencyJitterMs?: number;
   readonly lossRate?: number;
   readonly lossAttempts?: number;
   readonly lossSuccesses?: number;
-  readonly latencySamplesMs?: readonly number[];
   readonly downloadMbps?: number;
   readonly downloadMaxMbps?: number;
   readonly downloadJitterMbps?: number;
   readonly downloadSamples?: ReadonlyArray<{ readonly durationMs: number; readonly mbps: number }>;
-  readonly statusCode?: number;
   readonly ipv4?: readonly string[];
   readonly ipv6?: readonly string[];
   readonly ipv4Status?: IpFamilyStatus;

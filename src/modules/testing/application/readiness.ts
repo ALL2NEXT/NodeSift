@@ -1,3 +1,4 @@
+import type { Diagnostic } from "../../../shared/model/diagnostic.ts";
 import { buildNodeProxyTestProfile } from "../../../core/engine/profile.ts";
 import type { NodeProxyTestProfile, NodeTestKind } from "../../../shared/model/native-contracts.ts";
 import type { ProxyNode } from "../../../shared/model/proxy-node.ts";
@@ -7,6 +8,7 @@ export interface NodeTestReadiness {
   available: boolean;
   profile?: NodeProxyTestProfile;
   reason?: string;
+  diagnostics?: Diagnostic[];
 }
 
 function isValidServerAddress(value: string): boolean {
@@ -41,8 +43,9 @@ export function assessNodeTestReadiness(
   if (!result.profile) {
     return {
       available: false,
+      diagnostics: result.diagnostics,
       reason: result.error ?? "无法生成节点测试配置",
     };
   }
-  return { available: true, profile: result.profile };
+  return { available: true, profile: result.profile, diagnostics: result.diagnostics };
 }

@@ -167,7 +167,7 @@ test("传输、TLS、SS 和 WireGuard 扩展参数保持完整", () => {
   assert.equal(vmess.xhttpOptions.extra.scMaxEachPostBytes, 1000000);
 });
 
-test("sing-box 与 Xray 原生字段可以转换为客户端 URI", () => {
+test("sing-box 原生字段可以转换为客户端 URI", () => {
   const singBox = new URL(convertUris(JSON.stringify({
     outbounds: [{
       type: "vless", tag: "sing-box", server: "sing.example", server_port: 443, uuid,
@@ -184,17 +184,6 @@ test("sing-box 与 Xray 原生字段可以转换为客户端 URI", () => {
   assert.equal(singBox.searchParams.get("key_share"), "key-share");
   assert.equal(singBox.searchParams.get("fragment"), "true");
   assert.equal(singBox.searchParams.get("type"), "xhttp");
-
-  const xray = new URL(convertUris(JSON.stringify({
-    protocol: "vless",
-    settings: { vnext: [{ address: "xray.example", port: 443, users: [{ id: uuid, encryption: "none" }] }] },
-    streamSettings: {
-      network: "tcp", security: "reality",
-      realitySettings: { serverName: "sni.example", publicKey: "public-key", shortId: "abcd", keyShare: "key-share" },
-    },
-  }))[0]);
-  assert.equal(xray.searchParams.get("encryption"), "none");
-  assert.equal(xray.searchParams.get("key_share"), "key-share");
 });
 
 test("直接节点 URI 覆盖客户端全部协议", () => {

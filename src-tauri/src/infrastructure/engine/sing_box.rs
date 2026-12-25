@@ -4,6 +4,7 @@ pub(super) fn config(
     port: u16,
     outbound: Option<Value>,
     endpoint: Option<Value>,
+    clash_api_port: Option<u16>,
 ) -> Result<Value, String> {
     if outbound.is_none() && endpoint.is_none() {
         return Err("当前节点没有可用的 sing-box 配置".to_string());
@@ -33,6 +34,11 @@ pub(super) fn config(
         }
         config["endpoints"] = json!([endpoint]);
     }
+    if let Some(api_port) = clash_api_port {
+        config["experimental"] = json!({
+            "clash_api": { "external_controller": format!("127.0.0.1:{api_port}") }
+        });
+    }
     Ok(config)
 }
 
@@ -52,7 +58,7 @@ mod tests {
             "tls":{"enabled":true,"server_name":"www.cloudflare.com","alpn":["h2"],
                 "client_key":key.serialize_pem(),"certificate_public_key_sha256":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="]}
         });
-        let cfg = config(12345, None, Some(endpoint)).unwrap();
+        let cfg = config(12345, None, Some(endpoint), None).unwrap();
         let mut child = Command::new(concat!(env!("OUT_DIR"), "/sing-box.exe"))
             .args(["check", "-c", "stdin"])
             .stdin(Stdio::piped())

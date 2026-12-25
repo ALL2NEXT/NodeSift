@@ -6,8 +6,7 @@ const parameters: Record<NodeTestKind, (settings: TestSettings) => Partial<NodeT
   tcping: s => ({ timeoutMs: s.tcpingTimeoutMs }),
   loss: s => ({ lossAttempts: s.lossAttempts }),
   url204: s => ({
-    url: s.url204, backupUrl: s.url204Backup, timeoutMs: s.url204MeasurementTimeoutMs,
-    warmupTimeoutMs: s.url204WarmupTimeoutMs, measurementTimeoutMs: s.url204MeasurementTimeoutMs,
+    url: s.url204, timeoutMs: s.url204TimeoutMs,
   }),
   bandwidth: s => ({
     url: s.bandwidthUrl, timeoutMs: s.bandwidthDurationMs + 6_000,

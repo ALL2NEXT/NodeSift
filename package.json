@@ -5,16 +5,16 @@
   "description": "An all-in-one proxy node studio for collecting, converting, testing, filtering, renaming, and exporting proxy nodes.",
   "type": "module",
   "imports": {
-    "#xform": "./xform/index.js",
-    "#xform-bytes": {
-      "node": "./xform/node.js",
-      "default": "./xform/browser.js"
+    "#submorph": "./submorph/index.js",
+    "#submorph-bytes": {
+      "node": "./submorph/node.js",
+      "default": "./submorph/browser.js"
     }
   },
   "scripts": {
-    "pretypecheck": "npm run xform:build",
-    "pretest": "npm run xform:build && node scripts/build-engines.mjs",
-    "xform:build": "node scripts/build-xform.mjs",
+    "pretypecheck": "npm run submorph:build",
+    "pretest": "npm run submorph:build && node scripts/build-engines.mjs",
+    "submorph:build": "node scripts/build-submorph.mjs",
     "icons:build": "node scripts/build-icons.mjs",
     "prebuild": "node scripts/build-icons.mjs",
     "dev": "vite --port 1420 --strictPort",

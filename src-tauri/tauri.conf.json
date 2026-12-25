@@ -34,7 +34,7 @@
       "resources/GEOIP-NOTICE.txt",
       "resources/GEOIP-LICENSE.txt",
       "resources/SING-BOX-LICENSE.txt",
-      "resources/XRAY-LICENSE.txt"
+      "resources/SUBMORPH-LICENSE.txt"
     ],
     "shortDescription": "All-in-One Proxy Node Studio",
     "longDescription": "An all-in-one proxy node studio for collecting, converting, testing, filtering, renaming, and exporting proxy nodes.",

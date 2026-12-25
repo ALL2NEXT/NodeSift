@@ -31,6 +31,7 @@ export function parseVmess(uri: string, source: NodeSource, ordinal: number): Ur
   for (const key of ["path", "serviceName", "ed", "eh"]) {
     if (payload[key] !== undefined) transportQuery.set(key, String(payload[key]));
   }
+  if (payload.type === "http") transportQuery.set("headerType", "http");
   if (payload.host !== undefined) transportQuery.set("host", Array.isArray(payload.host) ? payload.host.join(",") : String(payload.host));
   if (payload.xhttpOptions !== undefined) transportQuery.set("xhttpOptions", JSON.stringify(payload.xhttpOptions));
   transportSettings(settings, transportQuery);

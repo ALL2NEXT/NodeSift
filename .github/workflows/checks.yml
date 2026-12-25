@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: third_party/*/go.sum
       - run: npm ci
       - run: npm run typecheck
+      - run: cargo fmt --manifest-path submorph/Cargo.toml --all -- --check
+      - run: cargo clippy --manifest-path submorph/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
       - run: npm run architecture
       - run: npm run architecture:test
       - run: npm test

@@ -5,7 +5,7 @@ import { extractUris, isJsonContent, isYamlContent } from "../input/text.ts";
 import { clashParser } from "./clash-parser.ts";
 import { detectNativeFormat, nativeParser, parseNativeContent } from "./native-parser.ts";
 import { parseUriNode } from "./uri-parser.ts";
-import { fromXform } from "../xform.ts";
+import { fromSubmorph } from "../submorph.ts";
 import { childLocation, parserResult, type ContentParser, type ParserResult } from "./types.ts";
 
 export const uriParser: ContentParser = {
@@ -25,7 +25,7 @@ export const uriParser: ContentParser = {
         const result = parseUriNode(uri, { ...source, format: "uri", location: childLocation(source, `uri[${index}]`) }, index);
         return parserResult(result.node ? [result.node] : [], result.diagnostics);
       };
-      const result = fromXform(uri, source, 1, compatibility, index) ?? compatibility();
+      const result = fromSubmorph(uri, source, 1, compatibility, index) ?? compatibility();
       diagnostics.push(...result.diagnostics);
       nodes.push(...result.nodes);
     }
@@ -53,7 +53,6 @@ function nativeFormatParser(id: string, format: string): ContentParser {
   };
 }
 
-export const xrayParser = nativeFormatParser("xray-json", "xray-json");
 export const singBoxParser = nativeFormatParser("sing-box-json", "sing-box-json");
 export const clashJsonParser = nativeFormatParser("clash-json", "clash-json");
 
@@ -106,7 +105,6 @@ export class ParserRegistry {
 }
 
 export const parserRegistry = new ParserRegistry([
-  xrayParser,
   singBoxParser,
   clashJsonParser,
   mihomoParser,
@@ -127,5 +125,5 @@ export function detectContentFormat(content: string): string {
 export function parseContent(content: string, source: NodeSource, maxNodes = Number.POSITIVE_INFINITY): ParserResult {
   if (detectContentFormat(content) === "uri") return uriParser.parse(content, source, maxNodes);
   const compatibility = () => parserRegistry.parse(content, source, maxNodes);
-  return fromXform(content, source, maxNodes, compatibility) ?? compatibility();
+  return fromSubmorph(content, source, maxNodes, compatibility) ?? compatibility();
 }

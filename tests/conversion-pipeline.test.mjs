@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { convertSource, convertSources, convertSourcesAsync, convertText } from "../src/modules/conversion/api.ts";
 import { buildLossyConversionLog } from "../src/modules/export/domain/lossy-log.ts";
-import { detectNativeFormat, parseNativeValue } from "../src/modules/conversion/domain/parsers/native-parser.ts";
+import { parseNativeValue } from "../src/modules/conversion/domain/parsers/native-parser.ts";
 import { parseUriNode } from "../src/modules/conversion/domain/parsers/uri-parser.ts";
 import { assessNodeTestReadiness } from "../src/modules/testing/api.ts";
 
@@ -386,7 +386,8 @@ test("Hysteria2 hop interval is retained as a loss because the URI has no interv
 
 test("Shadowsocks dialer-proxy remains a diagnosed proxy-chain limitation", () => {
   const result = convertText(`proxies:\n  - type: ss\n    server: edge.example\n    port: 8388\n    cipher: aes-128-gcm\n    password: secret\n    dialer-proxy: relay`, "ss-chain");
-  assert.equal(result.encoded[0].status, "lossy");
+  assert.equal(result.encoded[0].status, "unsupported");
+  assert.equal(result.encoded[0].uri, null);
   assert.equal(result.nodes[0].settings["dialer-proxy"], "relay");
   assert.ok(result.diagnostics.some(item => item.field === "dialer-proxy" && /chain/.test(item.message)));
 });
@@ -519,13 +520,6 @@ test("unsupported native candidates do not consume the valid node budget", () =>
   assert.match(result.uris[0], /valid\.example/);
 });
 
-test("Xray outbounds are not labelled as sing-box", () => {
-  const value = {
-    outbounds: [{ protocol: "vless", settings: { vnext: [] } }],
-  };
-  assert.equal(detectNativeFormat(value), "xray-json");
-});
-
 test("sing-box parser builds a ProxyNode directly and retains native fields", () => {
   const outbound = {
     type: "vless",
@@ -548,20 +542,7 @@ test("sing-box parser builds a ProxyNode directly and retains native fields", ()
   assert.equal(parsed.nodes[0].raw, outbound);
 });
 
-test("Xray and sing-box YAML configurations enter the native parser registry", () => {
-  const xray = convertText(`outbounds:
-  - protocol: vless
-    tag: xray-yaml
-    settings:
-      vnext:
-        - address: xray.example
-          port: 443
-          users:
-            - id: ${uuid}
-              encryption: none`, "xray-yaml");
-  assert.equal(xray.uris.length, 1);
-  assert.equal(xray.nodes[0].sources[0].format, "xray-yaml");
-
+test("sing-box YAML configurations enter the native parser registry", () => {
   const singBox = convertText(`outbounds:
   - type: vless
     tag: sing-box-yaml
@@ -570,39 +551,6 @@ test("Xray and sing-box YAML configurations enter the native parser registry", (
     uuid: ${uuid}`, "sing-box-yaml");
   assert.equal(singBox.uris.length, 1);
   assert.equal(singBox.nodes[0].sources[0].format, "sing-box-yaml");
-});
-
-test("Xray native fields outside URI support remain attached and make output lossy", () => {
-  const outbound = {
-    protocol: "vless",
-    tag: "native-xray",
-    settings: {
-      vnext: [{
-        address: "xray.example",
-        port: 443,
-        users: [{ id: uuid, encryption: "none", flow: "xtls-rprx-vision", level: 0 }],
-      }],
-      vendor_settings: { feature: true },
-    },
-    streamSettings: {
-      network: "tcp",
-      security: "tls",
-      tlsSettings: { serverName: "sni.example", vendorTlsMode: "strict" },
-    },
-    mux: { enabled: true },
-  };
-  const parsed = parseNativeValue({ outbounds: [outbound] }, { sourceId: "xray", format: "auto" });
-  assert.equal(parsed.nodes.length, 1);
-  assert.equal(parsed.nodes[0].sources[0].format, "xray-json");
-  assert.equal(parsed.nodes[0].settings.uuid, uuid);
-  assert.equal(parsed.nodes[0].settings.flow, "xtls-rprx-vision");
-  assert.deepEqual(parsed.nodes[0].extensions["settings.vendor_settings"], outbound.settings.vendor_settings);
-  assert.deepEqual(parsed.nodes[0].extensions["xray.mux"], outbound.mux);
-  assert.equal(parsed.nodes[0].extensions["stream.tls.vendorTlsMode"], "strict");
-
-  const conversion = convertSource({ sourceId: "xray", content: JSON.stringify({ outbounds: [outbound] }) });
-  assert.equal(conversion.encoded[0].status, "lossy");
-  assert.ok(conversion.diagnostics.some(item => item.code === "field_not_encoded" && item.field === "xray.mux"));
 });
 
 test("sing-box WireGuard peer settings and loss diagnostics stay peer-specific", () => {

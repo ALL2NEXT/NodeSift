@@ -20,6 +20,10 @@ export function transport(proxy: NodeMap, reader: FieldReader): Record<string, s
     opts = map(field(proxy, "grpc-opts", "grpc_opts"));
     put(query, "serviceName", field(opts, "grpc-service-name", "service-name", "service_name"));
   } else if (type === "http") {
+    if (proxy["http-opts"] && !proxy["h2-opts"]) {
+      type = "tcp";
+      query.headerType = "http";
+    }
     opts = map(field(proxy, "h2-opts", "h2_opts", "http-opts", "http_opts"));
     query.path = list(field(opts, "path"))[0] || "/";
     put(query, "host", (list(field(opts, "host")).length ? list(field(opts, "host")) : list(field(map(field(opts, "headers")), "Host"))).join(","));

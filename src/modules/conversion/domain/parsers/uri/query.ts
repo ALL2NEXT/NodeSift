@@ -33,7 +33,7 @@ const URI_QUERY_KEYS = new Set([
   "support-x25519mlkem768", "mode",
   "echEnabled", "echConfigList", "echQueryServerName", "certificate", "fragment", "fragment_fallback_delay",
   "record_fragment", "pinSHA256", "certificate_public_key_sha256", "minVersion", "maxVersion", "type", "path",
-  "host", "serviceName", "ed", "eh", "xhttpOptions", "extra", "flow", "encryption", "packetEncoding", "packet_encoding",
+  "host", "serviceName", "ed", "eh", "xhttpOptions", "extra", "flow", "encryption", "packetEncoding", "packet_encoding", "xudp", "udp",
   "headerType", "header_type", "spx",
   "ports", "mport", "obfs", "obfs-password", "hopInterval", "idle_session_check_interval", "idle_session_timeout",
   "min_idle_session", "max_idle_session", "congestion_control", "udp_relay_mode", "reduce_rtt", "publickey",
@@ -62,7 +62,10 @@ export function transportSettings(settings: NodeMap, query: URLSearchParams) {
   const path = query.get("path") ?? undefined;
   const host = query.get("host") ?? undefined;
   const serviceName = query.get("serviceName") ?? undefined;
-  if (network === "ws") {
+  if (network === "tcp" && query.get("headerType") === "http") {
+    settings.network = "http";
+    settings["http-opts"] = { method: "GET", path: path?.split(",") ?? ["/"], ...(host ? { host: host.split(",") } : {}) };
+  } else if (network === "ws") {
     settings["ws-opts"] = {
       path: path || "/",
       ...(host ? { headers: { Host: host } } : {}),
@@ -70,7 +73,10 @@ export function transportSettings(settings: NodeMap, query: URLSearchParams) {
       ...(query.get("eh") ? { "early-data-header-name": query.get("eh") } : {}),
     };
   } else if (network === "grpc") {
-    settings["grpc-opts"] = serviceName ? { "grpc-service-name": serviceName } : {};
+    settings["grpc-opts"] = {
+      ...(serviceName ? { "grpc-service-name": serviceName } : {}),
+      ...(query.has("mode") ? { "grpc-mode": query.get("mode") } : {}),
+    };
   } else if (network === "http") {
     settings["h2-opts"] = {
       path: path ? [path] : ["/"],
@@ -132,6 +138,9 @@ function applyTlsQuerySettings(settings: NodeMap, query: URLSearchParams, protoc
 export function applyCommonQuerySettings(settings: NodeMap, query: URLSearchParams, protocol: string) {
   applyTlsQuerySettings(settings, query, protocol);
   transportSettings(settings, query);
+  for (const key of ["xudp", "udp"]) {
+    if (query.has(key)) settings[key] = boolValue(query.get(key)) ?? query.get(key);
+  }
   set(settings, "flow", query.get("flow") ?? undefined);
   set(settings, "encryption", query.get("encryption") ?? undefined);
   set(settings, "packet-encoding", query.get("packetEncoding") ?? query.get("packet_encoding") ?? undefined);

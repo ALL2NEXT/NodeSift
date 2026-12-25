@@ -22,7 +22,7 @@ NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和
 
 1. 导入 UI 调用 `detectSubscriptionInput`，区分 HTTP(S) 地址与本地片段。应用注入同一 Worker 给批次转换和订阅内容探测使用。
 2. `conversion/domain/pipeline.ts` 的同步和异步入口推进同一个解析过程。异步入口在片段之间让出执行权，以处理 Worker 取消消息。
-3. 注册表按既有顺序识别 Clash/mihomo、sing-box、Xray、VMess 及节点 URI。结构化适配器处理各自字段和多服务器、多用户或 WireGuard peer。VMess JSON 和 Base64 URI 共用基本协议字段归一化。
+3. 注册表按既有顺序识别 Clash/mihomo、sing-box、VMess 及节点 URI。结构化适配器处理各自字段和多服务器、多用户或 WireGuard peer。VMess JSON 和 Base64 URI 共用基本协议字段归一化。
 4. 标准化结果进入 `ProxyNode`。可选语义去重合并来源，随后校验及编码。分协议编码器使用每次调用独立的字段跟踪，兼容性分析从实际读取字段及节点扩展生成诊断。
 5. 应用用转换结果替换节点集合，并触发地区识别。桌面转换显式关闭可选去重。手动清洗按已启用的清洗规则处理节点，并保留重复项中的第一行，包含无可导出 URI 的节点。
 
@@ -40,7 +40,7 @@ NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和
 | `modules/location` | 请求调度、GeoIP 解析、适用地址校验、API 查询和缓存 |
 | `modules/file` / `modules/capture` | 路径与大小校验、文件读写、窗口隐藏及显示与截图编码 |
 | `infrastructure/network` | DNS 解析、地址绑定 HTTP 客户端和响应读取 |
-| `infrastructure/engine` | sing-box 和 Xray 配置封装、环回进程及临时目录生命周期 |
+| `infrastructure/engine` | sing-box 配置封装、环回进程及临时目录生命周期 |
 | `shared` | IPC 错误序列化 |
 
 TypeScript 的 `core/engine/profile.ts` 根据 `ProxyNode` 判断可用配置和选核。原生端执行请求中的内核类型，同时为历史缺省参数保留 sing-box 回退。测试前置条件与网络任务结果由不同状态表示。Rust 进程和临时配置由同一对象持有，作用域退出后回收。

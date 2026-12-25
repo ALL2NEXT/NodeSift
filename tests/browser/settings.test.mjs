@@ -267,9 +267,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.ok(await page.locator("#node-test-url204-settings").isVisible());
   await assertFixedConcurrency(page, "node-test-url204-concurrency", 30, 512);
   await edit(page, "node-test-url204", "https://first.example.test/204");
-  await edit(page, "node-test-url204-backup", "https://second.example.test/204");
-  await number(page, "node-test-url204-warmup-timeout", 2.75);
-  await number(page, "node-test-url204-measurement-timeout", 1.125);
+  await number(page, "node-test-url204-timeout", 2.75);
   await number(page, "node-test-url204-concurrency", 12);
 
   await openEditor(page, "bandwidth");
@@ -294,9 +292,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal((await probe(page, "loss")).lossAttempts, 12);
   const url204 = await probe(page, "url204");
   assert.equal(url204.url, "https://first.example.test/204");
-  assert.equal(url204.backupUrl, "https://second.example.test/204");
-  assert.equal(url204.warmupTimeoutMs, 2750);
-  assert.equal(url204.measurementTimeoutMs, 1125);
+  assert.equal(url204.timeoutMs, 2750);
   const bandwidth = await probe(page, "bandwidth");
   assert.equal(bandwidth.url, "https://first.example.test/download");
   assert.equal(bandwidth.durationMs, 4125);
@@ -850,17 +846,17 @@ test("about page shows app version, open-source cores, bundled resources and lic
   assert.equal(await page.locator("#about-app-version").textContent(), appVersion);
   const text = await pane.textContent();
   for (const content of [
-    "NodeSift", "Xform", "Xray-core", "sing-box", "内置 GeoIP 数据库", "geoip.dat",
-    "libcronet.dll", "v26.10.21", "v1.15.0-beta.4", "15.8 MiB", "9.5 MiB",
-    "MPL-2.0", "GPL-3.0", "ISC", "Lucide",
+    "NodeSift", "Submorph", "sing-box", "内置 GeoIP 数据库", "geoip.dat",
+    "libcronet.dll", "v1.15.0-beta.4", "15.8 MiB", "9.5 MiB",
+    "GPL-3.0", "ISC", "Lucide",
   ]) assert.ok(text.includes(content), content);
 
   const search = page.getByRole("searchbox", { name: "搜索设置项" });
-  await search.fill("Xray");
-  await page.locator("#settings-search-list").getByRole("button").filter({ hasText: "Xray-core" }).first().click();
+  await search.fill("sing-box");
+  await page.locator("#settings-search-list").getByRole("button").filter({ hasText: "sing-box" }).first().click();
   assert.equal(await page.locator("#settings-tab-about").getAttribute("aria-current"), "page");
   assert.ok(await pane.isVisible());
-  assert.equal(await pane.locator(".settings-search-target").textContent(), "Xray-core");
+  assert.equal(await pane.locator(".settings-search-target").textContent(), "sing-box");
 });
 
 test("search opens the correct page and parameter editor, locates controls and remembers the category", async (t) => {

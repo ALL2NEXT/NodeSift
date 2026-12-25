@@ -1,3 +1,4 @@
+import { targetSemantics } from "../../../shared/model/target-semantics.ts";
 import type { NodeRow } from "../../node/api.ts";
 
 type LossyConversionLogEntry = Pick<NodeRow,
@@ -69,12 +70,28 @@ export function buildLossyConversionLog(
   entries: LossyConversionLogEntry[],
   options: LossyConversionLogOptions,
 ) {
+  // Keep informational decisions in aggregate only. No repeated metadata or
+  // credentials, and no core diagnostics in the URI loss count.
+  const categoryCounts = { metadata: 0, default: 0, disabled: 0, unsupported: 0, semantic_loss: 0, invalid: 0 };
+  for (const entry of entries) {
+    for (const decision of targetSemantics(entry.node, "uri")) {
+      if (decision.category === "metadata" || decision.category === "default" || decision.category === "disabled") {
+        categoryCounts[decision.category]++;
+      }
+    }
+    for (const item of entry.conversionDiagnostics) {
+      if (item.target && item.target !== "uri" || item.severity === "info") continue;
+      if (item.category === "invalid" || item.category === "semantic_loss" || item.category === "unsupported") {
+        categoryCounts[item.category]++;
+      }
+    }
+  }
   const lossyEntries = entries.filter(
     (entry) => entry.conversionStatus === "lossy",
   );
   const nodes = lossyEntries.map((entry) => {
     const diagnostics = entry.conversionDiagnostics.filter(
-      (item) => item.code === "field_not_encoded",
+      (item) => item.code === "field_not_encoded" && (!item.target || item.target === "uri"),
     );
     const unencodedFields = [
       ...new Set(diagnostics.map((item) => item.field).filter((field): field is string => !!field)),
@@ -94,6 +111,9 @@ export function buildLossyConversionLog(
       diagnostics: diagnostics.map((item) => ({
         sourceId: sanitizeString(item.sourceId),
         stage: sanitizeString(item.stage),
+        target: item.target ?? "uri",
+        category: item.category ?? "semantic_loss",
+        origin: item.origin ?? "nodesift",
         code: sanitizeString(item.code),
         severity: item.severity,
         message: sanitizeString(item.message),
@@ -111,10 +131,12 @@ export function buildLossyConversionLog(
 
   return {
     schemaVersion: 3,
+    target: "uri",
     generatedAt: options.generatedAt ?? new Date().toISOString(),
     scope: options.scope,
     summary: {
       lossyNodeCount: nodes.length,
+      categoryCounts,
       distinctUnencodedFieldCount: unencodedFields.length,
       unencodedFields,
     },
