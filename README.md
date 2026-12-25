@@ -15,9 +15,14 @@ NodeSift 是一款 Windows 桌面应用，用于收集、解析、转换、测�
 
 应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。IR 含认证数据，不应写入日志、偏好设置或诊断文件。
 
-三个内核的源码位于根目录 `third_party/`。Windows x64 构建需要 Go 1.27.3、Rust stable、WASM 目标和对应版本的 wasm-bindgen。首次构建需要下载依赖。运行以下命令准备环境并验证转换核心。
+## 获取依赖与构建
+
+`third_party/` 下的 sing-box、Xray-core、Xform 和 Lucide 由 Git 子模块管理。首次克隆可使用 `git clone --recurse-submodules https://github.com/ALL2NEXT/NodeSift.git`。已有工作区在拉取更新或切换分支后，请在仓库根目录运行以下第一条命令，同步到主仓库锁定的版本。
+
+Windows x64 构建需要 Go 1.27.3、Rust stable、WASM 目标和对应版本的 wasm-bindgen。首次构建需要下载依赖。运行以下命令准备环境并验证转换核心。
 
 ```powershell
+git submodule update --init
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 npm ci

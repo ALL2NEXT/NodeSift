@@ -14,6 +14,10 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 ## 源码与构建
 
+`third_party/` 下的四个 Git 子模块默认浅克隆。上游地址见根目录 `.gitmodules`，具体提交由主仓库锁定。运行 `git submodule status` 可核对当前版本。
+
+- [Lucide 1.96.0](https://github.com/lucide-icons/lucide/tree/92e9f3192b35c5ef10375626234e68bf29afde52) 存放在 `third_party/lucide`，图标许可见该目录的 `LICENSE`。图标生成仍使用 npm 锁定的 `lucide-static`，升级时需同步核对两处版本。
+
 - [sing-box v1.15.0-beta.4](https://github.com/SagerNet/sing-box/tree/v1.15.0-beta.4) 存放在 `third_party/sing-box`。Naive 依赖的 libcronet.dll 和许可来自[官方 Windows amd64 包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，压缩包 SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。
 - [Xray-core v26.10.21](https://github.com/XTLS/Xray-core/tree/1b1647cd9ddf0abc34b981d4611fc03bcac1ca74) 存放在 `third_party/xray-core`。
 - [Xform](https://github.com/ALL2NEXT/xform/tree/c97dd96ba26b35e64a01749202a82adc1e0a0fc2) 的库源码、清单和说明存放在 `third_party/xform`。适配器 `xform/` 使用自己的 Cargo.lock。类型检查和测试前自动生成 WASM 及绑定，Vite 将其内联进前端资源。
