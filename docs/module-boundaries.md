@@ -21,7 +21,7 @@
 ### 转换诊断与测试出站
 
 - `shared/model/target-semantics.ts` 按协议、目标、传输方式和选项值判断。URI 导出还检查编码器实际读取的字段。日志中的 `origin` 区分 submorph 与 NodeSift，`target` 区分 URI、Xray、sing-box。元数据、等价默认值和显式禁用的子参数保留分类，不计入有损字段。日志不写入认证冲突原值。
-- `core/engine/profile.ts` 优先使用 Rust 在无策略配置中生成的出站。特殊扩展与未能直接渲染的节点走受限适配器。按原有规则 VLESS 使用 Xray，其他协议使用 sing-box。无法保持转发约束时阻止代理测试，直连探测仍独立可用。
+- `core/engine/profile.ts` 优先使用 Rust 在无策略配置中生成的出站。特殊扩展与未能直接渲染的节点走受限适配器。所有非 VLESS 协议使用 sing-box；VLESS 优先使用 sing-box，只有传输层、安全层或扩展参数无法被内置 sing-box v1.15.0-beta.4 无损支持时才回退 Xray-core，回退后仍无法无损支持的参数报错而不是静默丢弃（能力判定见 `shared/model/target-semantics.ts` 与 `tests/target-semantics.test.mjs`）。无法保持转发约束时阻止代理测试，直连探测仍独立可用。
 - 默认值核对位置见 `third_party/submorph/src/input/clash.rs`（Hysteria2 隐式 TLS）、`output/links.rs`（HTTP 伪装）、`third_party/xray-core/transport/internet/headers/http/config.go`（GET）、`transport/internet/grpc/dial.go`（单流）及 `third_party/sing-box/transport/v2rayhttp/client.go`（PUT）。Xray 的 XUDP 管理与 TCP 复用分别由 `app/proxyman/outbound/handler.go` 控制。
 - `tests/target-semantics.test.mjs` 使用 18 个字段、16 组脱敏样例。原始日志已隐藏认证值，等值与冲突场景分别验证。样例为行为对照，不能替代真实节点连通性验证。
 

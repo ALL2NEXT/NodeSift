@@ -35,14 +35,21 @@ function numberValue(value: JsonObject, ...keys: string[]): number | undefined {
   return undefined;
 }
 
+function booleanOf(candidate: unknown): boolean | undefined {
+  if (typeof candidate === "boolean") return candidate;
+  if (typeof candidate === "number") return candidate === 1 ? true : candidate === 0 ? false : undefined;
+  if (typeof candidate === "string") {
+    const text = candidate.trim().toLowerCase();
+    if (["true", "1", "yes", "on"].includes(text)) return true;
+    if (["false", "0", "no", "off"].includes(text)) return false;
+  }
+  return undefined;
+}
+
 function booleanValue(value: JsonObject, ...keys: string[]): boolean | undefined {
   for (const key of keys) {
-    const candidate = value[key];
-    if (typeof candidate === "boolean") return candidate;
-    if (typeof candidate === "string") {
-      if (candidate.toLowerCase() === "true" || candidate === "1") return true;
-      if (candidate.toLowerCase() === "false" || candidate === "0") return false;
-    }
+    const candidate = booleanOf(value[key]);
+    if (candidate !== undefined) return candidate;
   }
   return undefined;
 }
@@ -53,13 +60,82 @@ function listValue(value: unknown): string[] {
   return [];
 }
 
+function firstValue(value: unknown, ...keys: string[]): string | undefined {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    const object = value as JsonObject;
+    for (const key of keys) {
+      const found = firstValue(object[key]);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = firstValue(item);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
 function headersValue(value: unknown): JsonObject | undefined {
   const headers = asObject(value);
   const result: JsonObject = {};
   for (const [key, item] of Object.entries(headers)) {
     if (typeof item === "string" || typeof item === "number") result[key] = String(item);
+    else if (Array.isArray(item)) {
+      const values = item.filter(child => typeof child === "string" || typeof child === "number").map(String);
+      if (values.length === 1) result[key] = values[0];
+      else if (values.length > 1) result[key] = values;
+    }
   }
   return Object.keys(result).length ? result : undefined;
+}
+
+function normalizeTlsVersion(value: unknown): string | undefined {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  const text = String(value).trim().toLowerCase().replace(/^tls\s*/, "");
+  return text || undefined;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function certPinBytes(value: string): Uint8Array | undefined {
+  const hex = value.replace(/:/g, "").trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) return undefined;
+  const bytes = new Uint8Array(32);
+  for (let index = 0; index < bytes.length; index++) {
+    bytes[index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function fragmentState(value: unknown): "inactive" | "active" | "invalid" {
+  if (value === undefined || value === null) return "inactive";
+  if (typeof value === "boolean") return value ? "active" : "inactive";
+  if (typeof value === "number") return value !== 0 ? "active" : "inactive";
+  if (typeof value === "string") {
+    const text = value.trim().toLowerCase();
+    if (["", "false", "0", "no", "off", "none"].includes(text)) return "inactive";
+    if (["true", "1", "yes", "on", "segment", "disorder", "record"].includes(text)) return "active";
+    return "invalid";
+  }
+  return "invalid";
+}
+
+function fragmentMethod(value: unknown): string {
+  if (typeof value === "string") {
+    const text = value.trim().toLowerCase();
+    if (["segment", "disorder", "record"].includes(text)) return text;
+  }
+  return "segment";
 }
 
 function buildTls(settings: NodeMap, force: boolean): JsonObject | undefined {
@@ -82,15 +158,63 @@ function buildTls(settings: NodeMap, force: boolean): JsonObject | undefined {
   const alpn = listValue(settings.alpn);
   if (alpn.length) tls.alpn = alpn;
 
-  const fingerprint = stringValue(settings, "client-fingerprint", "client_fingerprint", "fingerprint");
+  const fingerprintValue = stringValue(settings, "client-fingerprint", "client_fingerprint", "tls.client-fingerprint")?.toLowerCase();
+  const fingerprint = fingerprintValue && fingerprintValue !== "none" ? fingerprintValue : undefined;
   if (fingerprint) tls.utls = { enabled: true, fingerprint };
 
-  const reality = asObject(settings["reality-opts"] ?? settings.reality_opts);
-  const publicKey = stringValue(reality, "public-key", "public_key", "publicKey");
-  if ((settings["reality-opts"] !== undefined || settings.reality_opts !== undefined) && !publicKey) {
-    throw new Error("节点缺少 REALITY 公钥");
+  const minVersion = normalizeTlsVersion(settings["tls-min-version"] ?? settings["min-version"] ?? settings.min_version ?? settings["tls.min_version"]);
+  const maxVersion = normalizeTlsVersion(settings["tls-max-version"] ?? settings["max-version"] ?? settings.max_version ?? settings["tls.max_version"]);
+  if (minVersion) tls.min_version = minVersion;
+  if (maxVersion) tls.max_version = maxVersion;
+
+  const pinValue = firstValue(settings, "fingerprint", "pinSHA256", "pinnedPeerCertSha256", "pcs");
+  if (pinValue) {
+    const bytes = certPinBytes(pinValue);
+    if (!bytes) throw new Error("证书指纹必须是 64 位十六进制 SHA-256");
+    tls.certificate_sha256 = [bytesToBase64(bytes)];
   }
+  const publicKeyPins = listValue(settings["certificate_public_key_sha256"] ?? settings["certificate-public-key-sha256"]);
+  if (publicKeyPins.length) tls.certificate_public_key_sha256 = publicKeyPins;
+  if (stringValue(settings, "certificate", "cert")) {
+    throw new Error("sing-box 测试配置暂不支持自定义证书参数：certificate");
+  }
+  if (stringValue(settings, "verifyPeerCertByName", "vcn", "stream.tls.verifyPeerCertByName")) {
+    throw new Error("sing-box 不支持 verifyPeerCertByName 证书校验参数");
+  }
+
+  // sing-box 1.15.0-beta.4 still accepts legacy TLS fragmentation options.
+  const fragmentRaw = settings.fragment ?? settings["tls.fragment"];
+  const fragment = fragmentState(fragmentRaw);
+  if (fragment === "invalid") throw new Error("不支持的 TLS fragment 参数值");
+  const recordRaw = settings.record_fragment ?? settings["record-fragment"] ?? settings.recordFragment
+    ?? settings["tls.record_fragment"] ?? settings["tls.record-fragment"];
+  const recordFragment = booleanOf(recordRaw);
+  if (recordRaw !== undefined && recordFragment === undefined) throw new Error("record_fragment 必须是布尔值");
+  if (fragment === "active" && recordFragment === true) throw new Error("TLS fragment 与 record_fragment 不能同时启用");
+  if (fragment === "active") tls.fragment = fragmentMethod(fragmentRaw);
+  if (recordFragment === true) tls.record_fragment = true;
+  const fallbackDelayRaw = settings.fragment_fallback_delay ?? settings["fragment-fallback-delay"]
+    ?? settings.fragmentFallbackDelay ?? settings["tls.fragment_fallback_delay"];
+  if (fallbackDelayRaw !== undefined && fallbackDelayRaw !== null && String(fallbackDelayRaw).trim() !== "") {
+    const delay = String(fallbackDelayRaw).trim();
+    tls.fragment_fallback_delay = /^\d+$/.test(delay) ? `${delay}ms` : delay;
+  }
+
+  const reality = asObject(settings["reality-opts"] ?? settings.reality_opts);
+  const realityPresent = settings["reality-opts"] !== undefined || settings.reality_opts !== undefined;
+  const publicKey = stringValue(reality, "public-key", "public_key", "publicKey");
+  if (realityPresent && !publicKey) throw new Error("节点缺少 REALITY 公钥");
   if (publicKey) {
+    const spider = firstValue(reality, "spider-x", "spider_x", "spiderX", "spx") ?? firstValue(settings["stream.reality.spiderX"]);
+    if (spider) throw new Error("sing-box 不支持 REALITY spiderX 参数");
+    const mldsa = firstValue(reality, "mldsa65Verify", "mldsa65-verify") ?? firstValue(settings["stream.reality.mldsa65Verify"]);
+    if (mldsa) throw new Error("sing-box 不支持 REALITY mldsa65Verify 参数");
+    if ((reality["support-x25519mlkem768"] ?? reality.support_x25519mlkem768 ?? settings["support-x25519mlkem768"]) !== undefined) {
+      throw new Error("sing-box 不支持 REALITY support-x25519mlkem768 参数");
+    }
+    if ((reality.key_share ?? reality.keyShare ?? reality["key-share"]) !== undefined) {
+      throw new Error("sing-box 不支持 REALITY key_share 参数");
+    }
     if (!fingerprint) tls.utls = { enabled: true, fingerprint: "chrome" };
     const shortId = stringValue(reality, "short-id", "short_id", "shortId");
     tls.reality = {
@@ -101,66 +225,125 @@ function buildTls(settings: NodeMap, force: boolean): JsonObject | undefined {
   }
 
   const ech = asObject(settings["ech-opts"] ?? settings.ech_opts);
-  const echEnabled = booleanValue(ech, "enabled", "enable");
-  if (echEnabled || stringValue(ech, "config")) {
-    tls.ech = {
-      enabled: echEnabled ?? true,
-      ...(stringValue(ech, "config") ? { config: stringValue(ech, "config") } : {}),
-      ...(stringValue(ech, "query-server-name", "query_server_name")
-        ? { query_server_name: stringValue(ech, "query-server-name", "query_server_name") }
-        : {}),
-    };
+  const echEnabled = booleanOf(ech.enabled ?? ech.enable ?? settings.echEnabled);
+  const echConfig = stringValue(ech, "config") ?? stringValue(settings, "echConfigList", "ech");
+  const echQuery = stringValue(ech, "query-server-name", "query_server_name") ?? stringValue(settings, "echQueryServerName");
+  if (echEnabled !== false && (echEnabled === true || echConfig || echQuery)) {
+    const echJson: JsonObject = { enabled: echEnabled ?? true };
+    if (echConfig) {
+      echJson.config = echConfig.includes("BEGIN ECH CONFIGS")
+        ? echConfig.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+        : ["-----BEGIN ECH CONFIGS-----", ...echConfig.split(/\r?\n/).map(line => line.trim()).filter(Boolean), "-----END ECH CONFIGS-----"];
+    }
+    if (echQuery) echJson.query_server_name = echQuery;
+    tls.ech = echJson;
   }
   return tls;
 }
 
+function headerHost(value: unknown): string | undefined {
+  for (const [key, item] of Object.entries(asObject(value))) {
+    if (key.toLowerCase() !== "host") continue;
+    return firstValue(item);
+  }
+  return undefined;
+}
+
 function buildTransport(settings: NodeMap): JsonObject | undefined {
-  const network = stringValue(settings, "network", "transport")?.toLowerCase();
+  const rawNetwork = stringValue(settings, "network", "transport")?.toLowerCase();
+  const network = ({
+    raw: "tcp", none: "tcp", "http-upgrade": "httpupgrade", "split-http": "xhttp",
+  } as Record<string, string>)[rawNetwork ?? ""] ?? rawNetwork;
   if (!network || ["tcp", "raw", "none"].includes(network)) return undefined;
+
+  const httpUpgrade = (options: JsonObject): JsonObject => {
+    const headers = headersValue(options.headers);
+    if (headers) {
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === "host") delete headers[key];
+      }
+    }
+    const host = firstValue(options, "host") ?? headerHost(options.headers);
+    const cleanHeaders = headers && Object.keys(headers).length ? headers : undefined;
+    return {
+      type: "httpupgrade",
+      path: firstValue(options, "path") ?? "/",
+      ...(host ? { host } : {}),
+      ...(cleanHeaders ? { headers: cleanHeaders } : {}),
+    };
+  };
 
   if (network === "ws") {
     const options = asObject(settings["ws-opts"] ?? settings.ws_opts);
+    if (booleanValue(options, "v2ray-http-upgrade", "v2ray_http_upgrade") === true) return httpUpgrade(options);
+    let path = stringValue(options, "path") ?? stringValue(settings, "ws-path", "ws_path") ?? "/";
+    let maxEarlyData = numberValue(options, "max-early-data", "max_early_data");
+    let earlyHeader = stringValue(options, "early-data-header-name", "early_data_header_name");
+    const queryIndex = path.indexOf("?");
+    if (queryIndex >= 0) {
+      const params = new URLSearchParams(path.slice(queryIndex + 1));
+      const ed = params.get("ed");
+      if (ed !== null && /^\d+$/.test(ed)) {
+        maxEarlyData ??= Number(ed);
+        earlyHeader ??= "Sec-WebSocket-Protocol";
+        params.delete("ed");
+        const rest = params.toString();
+        path = path.slice(0, queryIndex) + (rest ? "?" + rest : "");
+      }
+    }
+    if (maxEarlyData !== undefined && maxEarlyData > 0) earlyHeader ??= "Sec-WebSocket-Protocol";
     const headers = headersValue(options.headers);
     return {
       type: "ws",
-      path: stringValue(options, "path") ?? "/",
+      path,
       ...(headers ? { headers } : {}),
-      ...(numberValue(options, "max-early-data", "max_early_data") !== undefined
-        ? { max_early_data: numberValue(options, "max-early-data", "max_early_data") }
-        : {}),
-      ...(stringValue(options, "early-data-header-name", "early_data_header_name")
-        ? { early_data_header_name: stringValue(options, "early-data-header-name", "early_data_header_name") }
-        : {}),
+      ...(maxEarlyData !== undefined ? { max_early_data: maxEarlyData } : {}),
+      ...(earlyHeader ? { early_data_header_name: earlyHeader } : {}),
     };
   }
   if (network === "grpc") {
     const options = asObject(settings["grpc-opts"] ?? settings.grpc_opts);
-    return {
-      type: "grpc",
-      ...(stringValue(options, "grpc-service-name", "service-name", "service_name")
-        ? { service_name: stringValue(options, "grpc-service-name", "service-name", "service_name") }
-        : {}),
-    };
+    if (stringValue(options, "authority")) throw new Error("sing-box 不支持 gRPC authority 参数");
+    const mode = String(options["grpc-mode"] ?? settings.mode ?? "").trim().toLowerCase();
+    if (booleanValue(options, "multiMode", "multi_mode", "multi-mode") === true || mode === "multi") {
+      throw new Error("sing-box 不支持 gRPC multiMode");
+    }
+    if (mode && mode !== "gun") throw new Error(`sing-box 不支持 gRPC 模式：${mode}`);
+    const service = stringValue(options, "grpc-service-name", "service-name", "service_name");
+    return { type: "grpc", ...(service ? { service_name: service } : {}) };
   }
   if (network === "http" || network === "h2") {
-    const options = asObject(settings["h2-opts"] ?? settings.h2_opts ?? settings["http-opts"] ?? settings.http_opts);
-    const host = listValue(options.host);
+    const options = asObject(network === "http"
+      ? settings["http-opts"] ?? settings.http_opts ?? settings["h2-opts"] ?? settings.h2_opts
+      : settings["h2-opts"] ?? settings.h2_opts ?? settings["http-opts"] ?? settings.http_opts);
+    const hosts = listValue(options.host);
+    const headers: JsonObject = {};
+    for (const [key, item] of Object.entries(asObject(options.headers))) {
+      const values = Array.isArray(item)
+        ? item.filter(child => typeof child === "string" || typeof child === "number").map(String)
+        : typeof item === "string" || typeof item === "number" ? [String(item)] : [];
+      if (!values.length) continue;
+      if (key.toLowerCase() === "host") {
+        if (!hosts.length) hosts.push(...values);
+        continue;
+      }
+      headers[key] = values.length === 1 ? values[0] : values;
+    }
+    const hasH2Options = network === "http" && (settings["h2-opts"] !== undefined || settings.h2_opts !== undefined)
+      && settings["http-opts"] === undefined && settings.http_opts === undefined;
+    const camouflage = network === "http" && !hasH2Options;
+    const method = stringValue(options, "method") ?? (camouflage ? "GET" : undefined);
     return {
       type: "http",
-      ...(options.method ? { method: options.method } : {}),
-      path: stringValue(options, "path") ?? "/",
-      ...(host.length ? { host } : {}),
-      ...(headersValue(options.headers) ? { headers: headersValue(options.headers) } : {}),
+      ...(method ? { method } : {}),
+      path: firstValue(options, "path") ?? "/",
+      ...(hosts.length ? { host: hosts } : {}),
+      ...(Object.keys(headers).length ? { headers } : {}),
     };
   }
-  if (network === "httpupgrade" || network === "http-upgrade") {
-    const options = asObject(settings["http-upgrade-opts"] ?? settings.http_upgrade_opts);
-    return {
-      type: "httpupgrade",
-      path: stringValue(options, "path") ?? "/",
-      ...(stringValue(options, "host") ? { host: stringValue(options, "host") } : {}),
-      ...(headersValue(options.headers) ? { headers: headersValue(options.headers) } : {}),
-    };
+  if (network === "httpupgrade") {
+    const options = asObject(settings["http-upgrade-opts"] ?? settings.http_upgrade_opts ?? settings["ws-opts"] ?? settings.ws_opts);
+    return httpUpgrade(options);
   }
   if (network === "quic") return { type: "quic" };
   throw new Error(`sing-box 当前不支持传输类型：${network}`);
@@ -254,6 +437,26 @@ function buildOutbound(node: ProxyNode, settings: NodeMap): JsonObject {
         ...(booleanValue(settings, "authenticated_length", "authenticated-length") !== undefined
           ? { authenticated_length: booleanValue(settings, "authenticated_length", "authenticated-length") }
           : {}),
+        ...(packetEncoding ? { packet_encoding: packetEncoding } : {}),
+        ...(tls ? { tls } : {}),
+        ...(transport ? { transport } : {}),
+      };
+    }
+    case "vless": {
+      const uuid = requiredString(settings, ["uuid"], "VLESS UUID");
+      const flow = stringValue(settings, "flow");
+      if (flow && flow !== "xtls-rprx-vision") throw new Error(`sing-box 不支持 VLESS flow：${flow}`);
+      const encryption = stringValue(settings, "encryption");
+      if (encryption && encryption.toLowerCase() !== "none") {
+        throw new Error("sing-box 不支持 VLESS 加密（encryption）");
+      }
+      const packetEncoding = stringValue(settings, "packet-encoding", "packet_encoding");
+      return {
+        ...base,
+        type: "vless",
+        tag: "proxy",
+        uuid,
+        ...(flow ? { flow } : {}),
         ...(packetEncoding ? { packet_encoding: packetEncoding } : {}),
         ...(tls ? { tls } : {}),
         ...(transport ? { transport } : {}),

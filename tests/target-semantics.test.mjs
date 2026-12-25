@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { convertText } from "../src/modules/conversion/api.ts";
 import { buildNodeProxyTestProfile as profile } from "../src/core/engine/profile.ts";
 import { buildLossyConversionLog } from "../src/modules/export/domain/lossy-log.ts";
+import { selectProfileTarget, targetSemantics } from "../src/shared/model/target-semantics.ts";
 
 const uuid = "11111111-1111-4111-8111-111111111111";
 const endpoint = { server: "fixture.example", port: 443, name: "sample" };
@@ -51,13 +52,17 @@ test("all 18 reported fields are classified by target and activation", () => {
   assert.equal(items[0].node.submorph.proxy.region, undefined);
   assert.equal(items[0].node.submorph.uriIssues.some(d => d.field === "tfo"), true);
   assert.equal(new URL(items[0].uri).searchParams.get("packetEncoding"), "xudp");
-  const xray = profile(items[0].node);
-  assert.equal(xray.profile.outbound.streamSettings.sockopt.tcpFastOpen, false);
-  assert.equal(xray.profile.outbound.mux.xudpConcurrency, 1);
-  assert.equal(xray.profile.outbound.mux.concurrency, -1);
+  const box = profile(items[0].node);
+  assert.equal(box.profile.core, "sing-box");
+  assert.equal(box.profile.outbound.tcp_fast_open, false);
+  assert.equal(box.profile.outbound.packet_encoding, "xudp");
   assert.equal(new URL(items[1].uri).searchParams.get("headerType"), "http");
-  assert.equal(profile(items[1].node).profile.outbound.streamSettings.rawSettings.header.request.method, "GET");
-  assert.equal(profile(items[2].node).profile.outbound.streamSettings.grpcSettings.serviceName, "endpoint");
+  const camouflage = profile(items[1].node);
+  assert.equal(camouflage.profile.core, "xray");
+  assert.equal(camouflage.profile.outbound.streamSettings.rawSettings.header.request.method, "GET");
+  const grpc = profile(items[2].node);
+  assert.equal(grpc.profile.core, "sing-box");
+  assert.equal(grpc.profile.outbound.transport.service_name, "endpoint");
   assert.equal(profile(items[3].node).profile.outbound.tls.enabled, true);
   const vmess = profile(items[4].node);
   assert.equal(vmess.generator, "submorph");
@@ -108,23 +113,29 @@ test("IR export and core rendering are independent, region does not affect ident
   assert.equal(result.nodes.length, 1);
   const node = structuredClone(result.nodes[0]);
   node.submorph.uri = null;
-  const xray = profile(node);
-  assert.equal(xray.generator, "submorph");
-  assert.equal(xray.profile.outbound.settings.vnext[0].users[0].id, uuid);
-  assert.equal(JSON.stringify(xray.profile).includes("region"), false);
+  const box = profile(node);
+  assert.equal(box.generator, "submorph");
+  assert.equal(box.profile.core, "sing-box");
+  assert.equal(box.profile.outbound.type, "vless");
+  assert.equal(box.profile.outbound.uuid, uuid);
+  assert.equal(JSON.stringify(box.profile).includes("region"), false);
   const item = one({ ...vless, udp:false });
   assert.equal(item.status, "lossy");
-  assert.equal(profile(item.node).profile, undefined);
-  assert.equal(profile(item.node).diagnostics[0].target, "xray");
+  const udp = profile(item.node);
+  assert.equal(udp.profile.core, "sing-box");
+  assert.equal(udp.profile.outbound.network, "tcp");
+  assert.equal(field(item, "udp").target, "uri");
   assert.equal(new URL(item.uri).searchParams.has("packetEncoding"), false);
   const custom = profile(one({ ...vless, vendor: 42 }).node);
-  assert.ok(custom.diagnostics.some(d => d.target === "xray" && d.field === "vendor" && d.category === "unsupported"));
+  assert.ok(custom.diagnostics.some(d => d.target === "sing-box" && d.field === "vendor" && d.category === "unsupported"));
   assert.equal(custom.profile.outbound.vendor, undefined);
   assert.equal(one({ ...vless, xudp:false }).uri, null);
   assert.equal(one({ ...vless, xudp:true, "packet-encoding":"packetaddr" }).status, "invalid");
   const packet = one({ ...vless, "packet-encoding":"packetaddr" });
   assert.equal(new URL(packet.uri).searchParams.get("packetEncoding"), "packetaddr");
-  assert.equal(profile(packet.node).profile, undefined);
+  const packetProfile = profile(packet.node);
+  assert.equal(packetProfile.profile.core, "sing-box");
+  assert.equal(packetProfile.profile.outbound.packet_encoding, "packetaddr");
 });
 
 test("sing-box distinguishes outbound networks from transport and explicitly sets GET", () => {
@@ -139,6 +150,59 @@ test("sing-box distinguishes outbound networks from transport and explicitly set
   const udp = convertNetwork("udp");
   assert.equal(udp.status, "lossy");
   assert.equal(profile(udp.node).profile, undefined);
+});
+
+test("VLESS core selection follows the pinned sing-box 1.15.0-beta.4 capabilities", () => {
+  const item = row => one({ ...vless, ...row });
+  const decision = (row, target, field) =>
+    targetSemantics(item(row).node, target).find(entry => entry.field === field)?.category;
+  const target = row => selectProfileTarget(item(row).node).target;
+
+  assert.equal(target({}), "sing-box");
+  assert.equal(target({ "packet-encoding": "packetaddr" }), "sing-box");
+  assert.equal(target({ udp: false }), "sing-box");
+  assert.equal(target({ "skip-cert-verify": true }), "sing-box");
+  assert.equal(target({ fragment: true }), "sing-box");
+  assert.equal(target({ "client-fingerprint": "chrome_psk" }), "sing-box");
+  assert.equal(target({ network: "h2", "h2-opts": { host: ["cdn.example"], path: "/h2" } }), "sing-box");
+  assert.equal(target({ network: "quic" }), "sing-box");
+  assert.equal(target({ network: "http", "http-opts": { method: "GET", path: ["/"] } }), "xray");
+
+  assert.equal(target({ network: "xhttp", "xhttp-opts": { path: "/x" } }), "xray");
+  assert.equal(target({ encryption: "mlkem768x25519plus.native.1rtt.key" }), "xray");
+  assert.equal(target({ flow: "xtls-rprx-vision-udp443" }), "xray");
+  assert.equal(target({ network: "grpc", "grpc-opts": { authority: "grpc.example" } }), "xray");
+  assert.equal(target({ network: "grpc", "grpc-opts": { "grpc-mode": "multi" } }), "xray");
+  assert.equal(target({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }), "xray");
+  assert.equal(target({ "reality-opts": { "public-key": "public", "support-x25519mlkem768": true } }), "xray");
+  assert.equal(target({ "client-fingerprint": "randomizednoalpn" }), "xray");
+  assert.equal(target({ network: "http", "http-opts": { path: ["/a", "/b"] } }), "xray");
+
+  assert.equal(decision({ network: "xhttp", "xhttp-opts": { path: "/x" } }, "sing-box", "xhttp"), "semantic_loss");
+  assert.equal(decision({ network: "xhttp", "xhttp-opts": { path: "/x" } }, "xray", "xhttp"), "represented");
+  assert.equal(decision({ encryption: "mlkem768x25519plus.native.1rtt.key" }, "sing-box", "encryption"), "semantic_loss");
+  assert.equal(decision({ encryption: "mlkem768x25519plus.native.1rtt.key" }, "xray", "encryption"), "represented");
+  assert.equal(decision({ flow: "xtls-rprx-vision-udp443" }, "sing-box", "flow"), "semantic_loss");
+  assert.equal(decision({ flow: "xtls-rprx-vision-udp443" }, "xray", "flow"), "represented");
+  assert.equal(decision({ "packet-encoding": "packetaddr" }, "sing-box", "packet-encoding"), undefined);
+  assert.equal(decision({ "packet-encoding": "packetaddr" }, "xray", "packet-encoding"), "semantic_loss");
+  assert.equal(decision({ udp: false }, "sing-box", "udp"), "represented");
+  assert.equal(decision({ udp: false }, "xray", "udp"), "semantic_loss");
+  assert.equal(decision({ "skip-cert-verify": true }, "sing-box", "skip-cert-verify"), "represented");
+  assert.equal(decision({ "skip-cert-verify": true }, "xray", "skip-cert-verify"), "semantic_loss");
+  assert.equal(decision({ fragment: true }, "sing-box", "fragment"), "represented");
+  assert.equal(decision({ fragment: true }, "xray", "fragment"), "semantic_loss");
+  assert.equal(decision({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }, "sing-box", "reality-opts.spider-x"), "semantic_loss");
+  assert.equal(decision({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }, "xray", "reality-opts.spider-x"), "represented");
+  assert.equal(decision({ "reality-opts": { "public-key": "public", "support-x25519mlkem768": false } }, "xray", "reality-opts.support-x25519mlkem768"), "semantic_loss");
+  assert.equal(decision({ "client-fingerprint": "randomizednoalpn" }, "sing-box", "client-fingerprint"), "semantic_loss");
+  assert.equal(decision({ "client-fingerprint": "chrome_psk" }, "xray", "client-fingerprint"), "semantic_loss");
+  assert.equal(decision({ network: "http", "http-opts": { method: "GET", path: ["/"] } }, "sing-box", "http-opts"), "semantic_loss");
+
+  const conflict = profile(item({ "skip-cert-verify": true, network: "xhttp", "xhttp-opts": { path: "/x" } }).node);
+  assert.equal(conflict.profile, undefined);
+  assert.match(conflict.error, /证书/);
+  assert.equal(conflict.diagnostics[0].target, "xray");
 });
 
 test("weighted replay of all 16 sanitized field combinations from 7,908 rows", () => {

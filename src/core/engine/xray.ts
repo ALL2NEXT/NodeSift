@@ -69,7 +69,19 @@ function buildTls(settings: JsonObject, serverName: string, reality: boolean): J
   const echDisabled = ech.enabled === false || ech.enabled === 0 || (typeof ech.enabled === "string" && ["false", "0", "no", "off"].includes(ech.enabled.toLowerCase()));
   const echActive = !echDisabled && (enabled(ech.enabled) || text(ech, "config", "query-server-name", "query_server_name") !== undefined);
   if (reality && echActive) throw new Error("REALITY 与 ECH 不能同时启用");
-  const fingerprint = text(settings, "client-fingerprint", "client_fingerprint");
+  const fragmentKeys = [
+    "fragment", "fragment_fallback_delay", "fragment-fallback-delay", "fragmentFallbackDelay",
+    "record_fragment", "record-fragment", "recordFragment",
+  ];
+  const unsupportedFragment = fragmentKeys.find(key => {
+    const value = settings[key];
+    if (value === undefined || value === null) return false;
+    const text = String(value).trim().toLowerCase();
+    return !["", "false", "0", "no", "off", "none"].includes(text);
+  });
+  if (unsupportedFragment) throw new Error(`Xray 测试配置不支持 TLS 扩展参数：${unsupportedFragment}`);
+  const rawFingerprint = text(settings, "client-fingerprint", "client_fingerprint");
+  const fingerprint = rawFingerprint && rawFingerprint.toLowerCase() !== "none" ? rawFingerprint.toLowerCase() : undefined;
   const sni = text(settings, "sni", "servername", "server_name", "server-name") ?? serverName;
   if (reality) {
     const opts = object(settings["reality-opts"] ?? settings.reality_opts);
@@ -135,21 +147,30 @@ function streamSettings(node: ProxyNode, settings: JsonObject): JsonObject {
     stream.xhttpSettings = xhttpOptions(settings);
   } else if (network === "ws") {
     const opts = object(settings["ws-opts"] ?? settings.ws_opts);
-    let path = text(opts, "path") ?? "/";
-    const ws: JsonObject = {};
-    if (Object.keys(object(opts.headers)).length) ws.headers = opts.headers;
-    const early = opts["max-early-data"] ?? opts.max_early_data;
-    const earlyHeader = text(opts, "early-data-header-name", "early_data_header_name");
-    if (earlyHeader && earlyHeader.toLowerCase() !== "sec-websocket-protocol") throw new Error("Xray 不支持此 WebSocket early data 请求头");
-    if (early !== undefined) {
-      const amount = Number(early);
-      if (!Number.isInteger(amount) || amount < 0) throw new Error("WebSocket early data 长度无效");
-      const query = new URLSearchParams(path.split("?", 2)[1] ?? "");
-      if (query.has("ed") && query.get("ed") !== String(amount)) throw new Error("WebSocket 路径中的 ed 与节点设置冲突");
-      if (!query.has("ed") && amount > 0) path += `${path.includes("?") ? "&" : "?"}ed=${amount}`;
+    const upgrade = opts["v2ray-http-upgrade"] ?? opts.v2ray_http_upgrade;
+    if (enabled(upgrade)) {
+      stream.network = "httpupgrade";
+      stream.httpupgradeSettings = {
+        path: text(opts, "path") ?? "/",
+        ...(text(opts, "host") ? { host: text(opts, "host") } : {}),
+      };
+    } else {
+      let path = text(opts, "path") ?? "/";
+      const ws: JsonObject = {};
+      if (Object.keys(object(opts.headers)).length) ws.headers = opts.headers;
+      const early = opts["max-early-data"] ?? opts.max_early_data;
+      const earlyHeader = text(opts, "early-data-header-name", "early_data_header_name");
+      if (earlyHeader && earlyHeader.toLowerCase() !== "sec-websocket-protocol") throw new Error("Xray 不支持此 WebSocket early data 请求头");
+      if (early !== undefined) {
+        const amount = Number(early);
+        if (!Number.isInteger(amount) || amount < 0) throw new Error("WebSocket early data 长度无效");
+        const query = new URLSearchParams(path.split("?", 2)[1] ?? "");
+        if (query.has("ed") && query.get("ed") !== String(amount)) throw new Error("WebSocket 路径中的 ed 与节点设置冲突");
+        if (!query.has("ed") && amount > 0) path += `${path.includes("?") ? "&" : "?"}ed=${amount}`;
+      }
+      ws.path = path;
+      stream.wsSettings = ws;
     }
-    ws.path = path;
-    stream.wsSettings = ws;
   } else if (network === "grpc") {
     const opts = object(settings["grpc-opts"] ?? settings.grpc_opts);
     stream.grpcSettings = {
@@ -165,6 +186,12 @@ function streamSettings(node: ProxyNode, settings: JsonObject): JsonObject {
   }
   const reality = settings["reality-opts"] !== undefined || settings.reality_opts !== undefined
     || text(settings, "security")?.toLowerCase() === "reality";
+  if (reality) {
+    const actualNetwork = String(stream.network ?? network);
+    if (!["raw", "tcp", "xhttp", "grpc"].includes(actualNetwork)) {
+      throw new Error(`Xray REALITY 仅支持 RAW、XHTTP 和 gRPC 传输，不支持 ${actualNetwork}`);
+    }
+  }
   const tls = reality || settings.tls === true || ["tls", "reality"].includes(String(settings.tls).toLowerCase())
     || text(settings, "security")?.toLowerCase() === "tls";
   if (tls) {

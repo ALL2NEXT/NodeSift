@@ -52,7 +52,7 @@ npm run test:ui
 | SOCKS4a | `socks4a://` | 支持 |
 | Shadowsocks | `ss://` | 支持 |
 | VMess | `vmess://` | 支持（不含 XHTTP） |
-| VLESS | `vless://` | 支持（含 Xray XHTTP 和 VLESS 加密） |
+| VLESS | `vless://` | 支持（优先 sing-box，XHTTP / VLESS 加密等回退 Xray） |
 | Trojan | `trojan://` | 支持（不含 XHTTP） |
 | Hysteria 2 | `hysteria2://`（接受 `hy2://` 输入） | 支持 |
 | TUIC | `tuic://` | 支持 |
@@ -65,7 +65,7 @@ HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI�
 
 上表中的 URI 转换支持与节点测试支持是两项能力。TCPing 和丢包率检测需要有效服务器地址和端口，入口分析需要有效服务器地址；204 URL、带宽和出口分析需要可用的代理核心配置。不满足某项条件的节点会标记为“不具备条件”，不会计入网络测试失败。NaiveProxy 目前只能转换 URI。
 
-代理测试按协议固定选核。VLESS 使用 Xray，其他协议使用 sing-box，不自动回退。VMess 和 Trojan 的 XHTTP、非 Cloudflare MASQUE、AmneziaWG 以及无法映射的 TLS 扩展会显示为不具备测试条件。Xray 不能单独关闭 REALITY 混合密钥协商，也不支持直接跳过 TLS 证书验证。
+代理测试默认使用 sing-box。所有非 VLESS 协议固定使用 sing-box，不自动回退；VLESS 优先使用 sing-box，仅当传输层（如 XHTTP、gRPC multiMode/authority、HTTP 伪装配合 TLS）、安全层（如 VLESS encryption、REALITY spiderX/mldsa65Verify/support-x25519mlkem768）或扩展参数无法被内置 sing-box v1.15.0-beta.4 无损支持时，才回退到 Xray-core。回退后 Xray 仍无法无损支持的参数（如 XHTTP 下的 packetaddr、udp=false、跳过证书验证或 TLS 分片）会显示为不具备测试条件，不会静默丢弃。VMess 和 Trojan 的 XHTTP、非 Cloudflare MASQUE、AmneziaWG 以及无法映射的 TLS 扩展同样显示为不具备测试条件。
 
 ### 测试、地区与维护
 
