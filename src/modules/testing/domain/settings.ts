@@ -11,9 +11,7 @@ export interface TestSettings extends LinkDetectionSettings {
   lossConcurrency: number;
 
   url204: string;
-  url204Backup: string;
-  url204WarmupTimeoutMs: number;
-  url204MeasurementTimeoutMs: number;
+  url204TimeoutMs: number;
   url204Concurrency: number;
 
   bandwidthUrl: string;
@@ -32,7 +30,6 @@ export interface TestSettings extends LinkDetectionSettings {
 }
 
 export const DEFAULT_204_URL = "https://www.google.com/generate_204";
-export const DEFAULT_204_BACKUP_URL = "https://www.gstatic.com/generate_204";
 export const DEFAULT_BANDWIDTH_URL = "https://speed.cloudflare.com/__down?bytes=25000000";
 export const DEFAULT_CUSTOM_DNS_URL = "https://cloudflare-dns.com/dns-query";
 
@@ -50,8 +47,7 @@ export const TEST_KINDS = Object.keys(TEST_CONCURRENCY) as NodeTestKind[];
 export const TEST_NUMBER_SETTINGS = {
   tcpingTimeoutMs: { min: 500, max: 120_000, defaultValue: 2_000 },
   lossAttempts: { min: 1, max: 50, defaultValue: 10 },
-  url204WarmupTimeoutMs: { min: 1_000, max: 120_000, defaultValue: 4_000 },
-  url204MeasurementTimeoutMs: { min: 1_000, max: 120_000, defaultValue: 1_000 },
+  url204TimeoutMs: { min: 1_000, max: 30_000, defaultValue: 5_000 },
   bandwidthDurationMs: { min: 1_000, max: 60_000, defaultValue: 3_000 },
   bandwidthStreams: { min: 1, max: 8, defaultValue: 4 },
   entryDnsTimeoutMs: { min: 1_000, max: 30_000, defaultValue: 5_000 },
@@ -60,7 +56,7 @@ export const TEST_NUMBER_SETTINGS = {
   exitIpRetries: { min: 0, max: 5, defaultValue: 0 },
 } satisfies Record<string, IntegerSetting>;
 
-export const SETTINGS_SCHEMA_VERSION = 14;
+export const SETTINGS_SCHEMA_VERSION = 15;
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -72,6 +68,12 @@ export function normalizeTestSettings(value: unknown): TestSettings {
   if (version < 2) {
     // 仅迁移与旧默认值相同的字段，保留用户主动修改过的参数。
     if (parsed.tcpingTimeoutMs === 1_000) parsed.tcpingTimeoutMs = TEST_NUMBER_SETTINGS.tcpingTimeoutMs.defaultValue;
+  }
+  if (version < 15) {
+    // 204 改为内核单次探测：仅当用户自定义过旧测量超时时继承，否则用新默认值。
+    if (typeof parsed.url204MeasurementTimeoutMs === "number" && parsed.url204MeasurementTimeoutMs !== 1_000) {
+      parsed.url204TimeoutMs = parsed.url204MeasurementTimeoutMs;
+    }
   }
 
   const number = (key: keyof typeof TEST_NUMBER_SETTINGS, legacy?: unknown) =>
@@ -90,9 +92,7 @@ export function normalizeTestSettings(value: unknown): TestSettings {
     tcpingTimeoutMs: number("tcpingTimeoutMs", parsed.timeoutMs),
     lossAttempts: number("lossAttempts"),
     url204: typeof parsed.url204 === "string" && parsed.url204.trim() ? parsed.url204.trim() : DEFAULT_204_URL,
-    url204Backup: typeof parsed.url204Backup === "string" ? parsed.url204Backup.trim() : DEFAULT_204_BACKUP_URL,
-    url204WarmupTimeoutMs: number("url204WarmupTimeoutMs"),
-    url204MeasurementTimeoutMs: number("url204MeasurementTimeoutMs"),
+    url204TimeoutMs: number("url204TimeoutMs"),
     bandwidthUrl: typeof parsed.bandwidthUrl === "string" && parsed.bandwidthUrl.trim() ? parsed.bandwidthUrl.trim() : DEFAULT_BANDWIDTH_URL,
     bandwidthDurationMs: number("bandwidthDurationMs"),
     bandwidthStreams: number("bandwidthStreams"),

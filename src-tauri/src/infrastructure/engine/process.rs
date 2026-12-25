@@ -20,16 +20,29 @@ pub(crate) struct CoreProcess {
     _engine: Arc<TempDir>,
     directory: PathBuf,
     port: u16,
+    api_port: Option<u16>,
+}
+
+fn local_port() -> Result<u16, String> {
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|error| format!("无法分配本地测试端口：{error}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| format!("无法读取本地测试端口：{error}"))?
+        .port();
+    drop(listener);
+    Ok(port)
 }
 
 fn core_config(
     kind: CoreKind,
     port: u16,
+    api_port: Option<u16>,
     outbound: Option<Value>,
     endpoint: Option<Value>,
 ) -> Result<Value, String> {
     match kind {
-        CoreKind::SingBox => sing_box::config(port, outbound, endpoint),
+        CoreKind::SingBox => sing_box::config(port, outbound, endpoint, api_port),
     }
 }
 impl CoreProcess {
@@ -38,16 +51,18 @@ impl CoreProcess {
         kind: CoreKind,
         outbound: Option<Value>,
         endpoint: Option<Value>,
+        url204: bool,
     ) -> Result<Self, String> {
-        Self::start_binary(kind, outbound, endpoint).await
+        Self::start_binary(kind, outbound, endpoint, url204).await
     }
 
     async fn start_binary(
         kind: CoreKind,
         outbound: Option<Value>,
         endpoint: Option<Value>,
+        url204: bool,
     ) -> Result<Self, String> {
-        Self::spawn_binary(kind, outbound, endpoint)?
+        Self::spawn_binary(kind, outbound, endpoint, url204)?
             .wait_until_ready(kind)
             .await
     }
@@ -56,16 +71,13 @@ impl CoreProcess {
         kind: CoreKind,
         outbound: Option<Value>,
         endpoint: Option<Value>,
+        url204: bool,
     ) -> Result<Self, String> {
-        let listener = TcpListener::bind(("127.0.0.1", 0))
-            .map_err(|error| format!("无法分配本地测试端口：{error}"))?;
-        let port = listener
-            .local_addr()
-            .map_err(|error| format!("无法读取本地测试端口：{error}"))?
-            .port();
-        drop(listener);
+        let port = local_port()?;
+        // 204 延迟测试复用内核自带的 Clash API，需要一个环回控制端口。
+        let api_port = if url204 { Some(local_port()?) } else { None };
 
-        let config = core_config(kind, port, outbound, endpoint)?;
+        let config = core_config(kind, port, api_port, outbound, endpoint)?;
         let contents = serde_json::to_vec_pretty(&config).map_err(|error| error.to_string())?;
         let engine = embedded_engine().map_err(|e| format!("{}: {e}", kind.name()))?;
         let binary = engine.path().join(kind.executable());
@@ -111,7 +123,12 @@ impl CoreProcess {
             _engine: engine,
             directory,
             port,
+            api_port,
         })
+    }
+
+    pub(crate) fn api_port(&self) -> Option<u16> {
+        self.api_port
     }
 
     // 在首次等待前接管子进程，确保任务取消时也能结束进程并清理凭据。
@@ -186,6 +203,7 @@ mod tests {
             kind,
             Some(json!({ "type": "invalid-for-test", "tag": "proxy" })),
             None,
+            false,
         )
         .unwrap();
         let directory = process.directory.clone();
@@ -201,6 +219,7 @@ mod tests {
             kind,
             Some(json!({ "type": "direct", "tag": "proxy" })),
             None,
+            false,
         )
         .await
         .unwrap();
@@ -224,13 +243,26 @@ mod tests {
         let sing = core_config(
             CoreKind::SingBox,
             1234,
+            None,
             Some(json!({ "type": "direct", "tag": "proxy" })),
             None,
         )
         .unwrap();
         assert_eq!(sing["inbounds"][0]["type"], "mixed");
         assert_eq!(sing["route"]["final"], "proxy");
-        assert!(core_config(CoreKind::SingBox, 1234, None, None).is_err());
+        assert!(core_config(CoreKind::SingBox, 1234, None, None, None).is_err());
+        let with_api = core_config(
+            CoreKind::SingBox,
+            1234,
+            Some(5678),
+            Some(json!({ "type": "direct", "tag": "proxy" })),
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            with_api["experimental"]["clash_api"]["external_controller"],
+            "127.0.0.1:5678"
+        );
     }
 
     #[cfg(windows)]
@@ -255,6 +287,7 @@ mod tests {
             CoreKind::SingBox,
             Some(json!({ "type": "direct", "tag": "proxy" })),
             None,
+            false,
         )
         .await
         .unwrap();

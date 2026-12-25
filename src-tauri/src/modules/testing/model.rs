@@ -18,8 +18,6 @@ pub(crate) struct NodeTestRequest {
     #[serde(default)]
     pub(super) url: Option<String>,
     #[serde(default)]
-    pub(super) backup_url: Option<String>,
-    #[serde(default)]
     pub(super) timeout_ms: Option<u64>,
     #[serde(default)]
     pub(super) loss_attempts: Option<usize>,
@@ -31,10 +29,6 @@ pub(crate) struct NodeTestRequest {
     pub(super) detect_cdn_type: Option<bool>,
     #[serde(default)]
     pub(super) exit_ip_retries: Option<usize>,
-    #[serde(default)]
-    pub(super) warmup_timeout_ms: Option<u64>,
-    #[serde(default)]
-    pub(super) measurement_timeout_ms: Option<u64>,
     #[serde(default)]
     pub(super) duration_ms: Option<u64>,
     #[serde(default)]
@@ -143,19 +137,11 @@ pub(crate) struct NodeTestResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) latency_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) latency_min_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) latency_max_ms: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) latency_jitter_ms: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) loss_rate: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) loss_attempts: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) loss_successes: Option<u32>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) latency_samples_ms: Vec<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) download_mbps: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -164,8 +150,6 @@ pub(crate) struct NodeTestResponse {
     pub(super) download_jitter_mbps: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) download_samples: Vec<BandwidthSample>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) status_code: Option<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) ipv4: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -286,7 +270,7 @@ mod tests {
     fn node_test_result_serializes_samples_and_omits_empty_details() {
         let wire = wire_fixture("nodeTestResponse");
         let response: NodeTestResponse = serde_json::from_value(wire.clone()).unwrap();
-        assert_eq!(response.latency_min_ms, Some(15));
+        assert_eq!(response.latency_ms, Some(20));
         assert_eq!(response.loss_rate, Some(10.0));
         assert_eq!(response.loss_attempts, Some(10));
         assert_eq!(response.loss_successes, Some(9));

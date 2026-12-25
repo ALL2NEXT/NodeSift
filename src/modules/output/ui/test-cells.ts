@@ -41,7 +41,7 @@ export function createTestCells(getNodeTestController: () => NodeTestController 
     else if (state.result?.[valueKey] !== undefined) {
       const latency = state.result[valueKey]!;
       cell.textContent = `${latency}ms`;
-      cell.title = `${kind === "tcping" ? "TCPing RTT" : "204 URL 延迟"}：${latency}ms${state.result.statusCode ? ` · HTTP ${state.result.statusCode}` : ""}`;
+      cell.title = `${kind === "tcping" ? "TCPing RTT" : "204 URL 延迟"}：${latency}ms`;
       setTableCellColor(
         cell,
         latency > 0 ? latencyCellColor(latency) : TABLE_CELL_COLORS.failure,

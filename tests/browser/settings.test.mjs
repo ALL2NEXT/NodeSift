@@ -267,9 +267,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.ok(await page.locator("#node-test-url204-settings").isVisible());
   await assertFixedConcurrency(page, "node-test-url204-concurrency", 30, 512);
   await edit(page, "node-test-url204", "https://first.example.test/204");
-  await edit(page, "node-test-url204-backup", "https://second.example.test/204");
-  await number(page, "node-test-url204-warmup-timeout", 2.75);
-  await number(page, "node-test-url204-measurement-timeout", 1.125);
+  await number(page, "node-test-url204-timeout", 2.75);
   await number(page, "node-test-url204-concurrency", 12);
 
   await openEditor(page, "bandwidth");
@@ -294,9 +292,7 @@ test("link quality settings migrate saved counts and feed the link probes", asyn
   assert.equal((await probe(page, "loss")).lossAttempts, 12);
   const url204 = await probe(page, "url204");
   assert.equal(url204.url, "https://first.example.test/204");
-  assert.equal(url204.backupUrl, "https://second.example.test/204");
-  assert.equal(url204.warmupTimeoutMs, 2750);
-  assert.equal(url204.measurementTimeoutMs, 1125);
+  assert.equal(url204.timeoutMs, 2750);
   const bandwidth = await probe(page, "bandwidth");
   assert.equal(bandwidth.url, "https://first.example.test/download");
   assert.equal(bandwidth.durationMs, 4125);

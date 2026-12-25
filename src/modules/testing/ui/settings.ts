@@ -23,7 +23,7 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
   function renderSummaries() {
     summary.tcping.textContent = `超时 ${seconds(settings.tcpingTimeoutMs)} · 并发 ${settings.tcpingConcurrency}`;
     summary.loss.textContent = `探测 ${settings.lossAttempts} 次 · 并发 ${settings.lossConcurrency}`;
-    summary.url204.textContent = `预热 ${seconds(settings.url204WarmupTimeoutMs)} · 测量 ${seconds(settings.url204MeasurementTimeoutMs)} · 并发 ${settings.url204Concurrency}`;
+    summary.url204.textContent = `超时 ${seconds(settings.url204TimeoutMs)} · 并发 ${settings.url204Concurrency}`;
     summary.bandwidth.textContent = `时长 ${seconds(settings.bandwidthDurationMs)} · ${settings.bandwidthStreams} 流 · 并发 ${settings.bandwidthConcurrency}`;
     summary.entry.textContent = `并发 ${settings.entryConcurrency} · 超时 ${seconds(settings.entryDnsTimeoutMs)} · 重试 ${settings.entryDnsRetries} 次`;
     summary.exit.textContent = `并发 ${settings.exitConcurrency} · 超时 ${seconds(settings.exitIpTimeoutMs)} · 重试 ${settings.exitIpRetries} 次`;
@@ -37,8 +37,7 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
 
   const timeControls = [
     ["tcpingTimeoutMs", "tcping-timeout"],
-    ["url204WarmupTimeoutMs", "url204-warmup-timeout"],
-    ["url204MeasurementTimeoutMs", "url204-measurement-timeout"],
+    ["url204TimeoutMs", "url204-timeout"],
     ["bandwidthDurationMs", "bandwidth-duration"],
     ["entryDnsTimeoutMs", "entry-dns-timeout"],
     ["exitIpTimeoutMs", "exit-ip-timeout"],
@@ -73,7 +72,6 @@ export function bindTestSettings(initial: TestSettings, onChange: (settings: Tes
 
   const urls = [
     ["url204", "url204", DEFAULT_204_URL],
-    ["url204Backup", "url204-backup", ""],
     ["bandwidthUrl", "bandwidth-url", DEFAULT_BANDWIDTH_URL],
     ["entryDnsUrl", "entry-dns-url", DEFAULT_CUSTOM_DNS_URL],
   ] as const;
