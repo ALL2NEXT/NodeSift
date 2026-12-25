@@ -3,7 +3,7 @@ import { nodeToMap, type ProxyNode } from "../../../../shared/model/proxy-node.t
 import { validateProxyNode } from "../validation.ts";
 import { collectCompatibility, type FieldCompatibilityRecord } from "./compatibility.ts";
 import { encodeNodeWithReport } from "./protocol-encoder.ts";
-import { exportXform } from "../xform.ts";
+import { exportSubmorph } from "../submorph.ts";
 
 export interface EncodedProxyNode {
   node: ProxyNode;
@@ -33,6 +33,14 @@ function encodedPaths(values: Record<string,unknown>, prefix = ""): string[] {
 }
 
 export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
+  const raw = node.raw as Record<string, unknown> | null;
+  if (node.submorph?.chain || node.extensions.detour || node.extensions["dialer-proxy"] ||
+      node.settings["dialer-proxy"] || node.settings.detour || raw?.["dialer-proxy"] || raw?.detour || raw?.proxySettings ||
+      (raw?.streamSettings as {sockopt?: {dialerProxy?: string}})?.sockopt?.dialerProxy) {
+    return { node, uri: null, status: "unsupported", fieldCompatibility: [], diagnostics: [
+      diagnostic(nodeContext(node, "encode"), "proxy_chain", "warning", "A chained proxy cannot be shared independently.", raw?.["dialer-proxy"] ? "dialer-proxy" : "detour"),
+    ] };
+  }
   const diagnostics = validateProxyNode(node);
   if (diagnostics.some(item => item.severity === "error")) {
     return { node, uri: null, status: "invalid", diagnostics, fieldCompatibility: [] };
@@ -41,17 +49,9 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
   let uri: string | null = null;
   let encodedFields: string[] = [];
   try {
-    const core = exportXform(node);
+    const core = exportSubmorph(node);
     if (core) {
-      uri = core.uri;
-      for (const issue of core.diagnostics) {
-        // Compatibility below reports the concrete opaque field names and
-        // distinguishes the desktop UDP default from a disabled UDP relay.
-        if (issue.code === "field_omitted") continue;
-        diagnostics.push(diagnostic(nodeContext(node, "xform.export"), issue.code,
-          issue.severity === "Warning" ? "warning" : "error", issue.message, issue.path ?? undefined));
-      }
-      if (!uri) return { node, uri: null, status: core.status, diagnostics, fieldCompatibility: [] };
+      uri = core;
       encodedFields = encodedPaths(node.settings).filter(field => node.protocol !== "hysteria2" || field !== "alpn");
     } else {
       diagnostics.push(diagnostic(nodeContext(node, "encode"), "desktop_compatibility", "info",

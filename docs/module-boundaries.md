@@ -16,7 +16,7 @@
 
 模块引用关系以 `api.ts` 为边界。应用入口通过各模块 `composition.ts` 注入具体存储、IPC、对话框及跨模块操作。Worker 入口由 `src/app/main.ts` 的静态 URL 注册到 `src/workers/conversion.worker.ts`，Worker 自身只通过 conversion API 解析和编码。
 
-转换模块的 `domain/xform.ts` 通过 `#xform` 调用本地 WASM。Rust 适配器位于 `xform/src/lib.rs`，只接受内存数据。主窗口与 Worker 分别实例化同一构建产物。Node 测试直接加载同一个 WASM 文件。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。跨线程的 `xformIr` 只供转换与重命名使用，不进入原生 IPC 或丢失字段日志。
+转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM。主窗口使用随节点返回的 URI 进行重命名。Node 测试直接加载同一个 WASM 文件。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。跨线程的 `submorph` 只供转换与重命名使用，不进入原生 IPC 或丢失字段日志。
 
 ## 存储和写入
 

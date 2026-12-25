@@ -850,7 +850,7 @@ test("about page shows app version, open-source cores, bundled resources and lic
   assert.equal(await page.locator("#about-app-version").textContent(), appVersion);
   const text = await pane.textContent();
   for (const content of [
-    "NodeSift", "Xform", "Xray-core", "sing-box", "内置 GeoIP 数据库", "geoip.dat",
+    "NodeSift", "Submorph", "Xray-core", "sing-box", "内置 GeoIP 数据库", "geoip.dat",
     "libcronet.dll", "v26.10.21", "v1.15.0-beta.4", "15.8 MiB", "9.5 MiB",
     "MPL-2.0", "GPL-3.0", "ISC", "Lucide",
   ]) assert.ok(text.includes(content), content);

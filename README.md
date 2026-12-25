@@ -9,15 +9,15 @@ All-in-One Proxy Node Studio
 
 NodeSift 是一款 Windows 桌面应用，用于收集、解析、转换、测试、筛选、重命名和导出代理节点。
 
-## Xform 转换核心
+## Submorph 转换核心
 
-桌面端使用 `xform-rust-core` 的本地 WebAssembly 构建。导入时由应用切分混合文本、展开 Base64 并限制输入规模，`import_batch` 校验远程订阅候选地址，`extract_nodes` 读取配置和分享链接。Web Worker 将节点投影到列表、测试和重命名共用的 `ProxyNode`，并携带原始 `NodeIr`。批量转换和重命名后重新生成链接都调用 `export_uri`。HTTP 下载、表格、剪贴板和文件保存继续由桌面端处理。
+应用负责混合输入拆分、Base64 展开、订阅 URL 识别和下载。Web Worker 通过本地 WASM 调用 submorph 的 `parse`，仅从 `Config.proxies` 提取节点。每个节点通过 `proxy_map` 映射到 `ProxyNode`，通过 URI 目标的 `proxy_link` 生成分享链接。重命名时更新链接片段，名称嵌在载荷中的 VMess 使用桌面编码器重新生成。
 
-应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。IR 含认证数据，不应写入日志、偏好设置或诊断文件。
+应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如 Xray JSON、复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。节点映射和链接含认证数据，不应写入日志、偏好设置或诊断文件。
 
 ## 获取依赖与构建
 
-`third_party/` 下的 sing-box、Xray-core、Xform 和 Lucide 由 Git 子模块管理。首次克隆可使用 `git clone --recurse-submodules https://github.com/ALL2NEXT/NodeSift.git`。已有工作区在拉取更新或切换分支后，请在仓库根目录运行以下第一条命令，同步到主仓库锁定的版本。
+`third_party/` 下的 sing-box、Xray-core、Submorph 和 Lucide 由 Git 子模块管理。首次克隆可使用 `git clone --recurse-submodules https://github.com/ALL2NEXT/NodeSift.git`。已有工作区在拉取更新或切换分支后，请在仓库根目录运行以下第一条命令，同步到主仓库锁定的版本。
 
 Windows x64 构建需要 Go 1.27.3、Rust stable、WASM 目标和对应版本的 wasm-bindgen。首次构建需要下载依赖。运行以下命令准备环境并验证转换核心。
 
@@ -26,8 +26,8 @@ git submodule update --init
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 npm ci
-npm run xform:build
-cargo clippy --manifest-path xform/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
+npm run submorph:build
+cargo clippy --manifest-path submorph/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
 npm test
 npm run test:ui
 ```
@@ -125,7 +125,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D w
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
-Tauri 构建会将 Xform WASM、sing-box、Xray 和 libcronet 嵌入 NodeSift.exe。节点测试时按需解压 Go 内核到随机临时目录，并发任务共用同一内核文件，最后一个使用者退出时清理。GeoIP 和许可文件仍随安装包分发。详见[第三方资源](docs/third-party-resources.md)。
+Tauri 构建会将 Submorph WASM、sing-box、Xray 和 libcronet 嵌入 NodeSift.exe。节点测试时按需解压 Go 内核到随机临时目录，并发任务共用同一内核文件，最后一个使用者退出时清理。GeoIP 和许可文件仍随安装包分发。详见[第三方资源](docs/third-party-resources.md)。
 
 ## 技术栈
 

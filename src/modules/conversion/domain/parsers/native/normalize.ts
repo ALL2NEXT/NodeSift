@@ -1,6 +1,6 @@
 import { diagnostic } from "../../../../../shared/model/diagnostic.ts";
 import type { Diagnostic } from "../../../../../shared/model/diagnostic.ts";
-import type { NodeMap, NodeSource, ProxyNode } from "../../../../../shared/model/proxy-node.ts";
+import { createProxyNode, type NodeMap, type NodeSource, type ProxyNode } from "../../../../../shared/model/proxy-node.ts";
 
 import { childLocation as childPath } from "../types.ts";
 import { vmessPayloadSettings } from "../vmess-payload.ts";
@@ -80,6 +80,17 @@ export function normalizeNativeValue(value: unknown, source: NodeSource, maxNode
     let produced: ProxyNode[];
     if ("protocol" in candidate.value) {
       produced = normalizeXray(candidate.value, candidateSource, index, remaining + 1, diagnostics);
+      // Keep flat source indices and account suffixes for Xray imports.
+      if (source.format === "xray-json" && candidate.location.endsWith("outbounds[" + index + "]")) {
+        const raw = candidate.value;
+        const base = scalar(raw.remarks ?? raw.name ?? raw.tag) || "outbound-" + (index + 1);
+        produced = produced.map((node, account) => {
+          const ordinal = nodes.length + account;
+          const name = produced.length > 1 ? base + " (" + (account + 1) + ")" : base;
+          const location = childPath(source, "outbounds[" + ordinal + "]");
+          return createProxyNode({ ...node, name, source: { ...source, location }, ordinal }) ?? node;
+        });
+      }
     } else if ("add" in candidate.value && "id" in candidate.value) {
       const payload = candidate.value;
       const network = scalar(payload.net) || "tcp";

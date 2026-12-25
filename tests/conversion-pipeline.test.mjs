@@ -386,7 +386,8 @@ test("Hysteria2 hop interval is retained as a loss because the URI has no interv
 
 test("Shadowsocks dialer-proxy remains a diagnosed proxy-chain limitation", () => {
   const result = convertText(`proxies:\n  - type: ss\n    server: edge.example\n    port: 8388\n    cipher: aes-128-gcm\n    password: secret\n    dialer-proxy: relay`, "ss-chain");
-  assert.equal(result.encoded[0].status, "lossy");
+  assert.equal(result.encoded[0].status, "unsupported");
+  assert.equal(result.encoded[0].uri, null);
   assert.equal(result.nodes[0].settings["dialer-proxy"], "relay");
   assert.ok(result.diagnostics.some(item => item.field === "dialer-proxy" && /chain/.test(item.message)));
 });
