@@ -598,8 +598,8 @@ test("column visibility, naming and cleaning affect the output and restore their
   assert.ok(await page.getByRole("checkbox", { name: "删除高 TCPing 延迟节点" }).isChecked());
   assert.ok(await page.getByRole("checkbox", { name: "删除重复节点" }).isChecked());
   assert.equal(await page.getByRole("checkbox", { name: "删除高丢包率节点" }).isChecked(), false);
-  assert.equal(await page.getByRole("checkbox", { name: "删除高 URL 延迟节点" }).isChecked(), false);
-  assert.equal(await page.getByRole("checkbox", { name: "删除低下载速度节点" }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "删除高 204 URL 延迟节点" }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "删除低带宽节点" }).isChecked(), false);
   await closeEditor(page);
   await openSettings(page, "rename");
   assert.ok(await page.getByRole("switch", { name: "自动编号" }).isChecked());
@@ -784,9 +784,9 @@ test("settings rows stay aligned and live summaries adapt across categories", as
   });
   assert.ok(stepBoxes.decreaseRight <= stepBoxes.inputLeft + 1);
   assert.ok(stepBoxes.increaseLeft >= stepBoxes.inputRight - 1);
-  await page.getByRole("button", { name: "增加 TCPing 不合格清洗" }).click();
+  await page.getByRole("button", { name: "增加 TCPing 延迟阈值" }).click();
   assert.equal(await tcpingThreshold.inputValue(), "1100");
-  await page.getByRole("button", { name: "减少 TCPing 不合格清洗" }).click();
+  await page.getByRole("button", { name: "减少 TCPing 延迟阈值" }).click();
   assert.equal(await tcpingThreshold.inputValue(), "1000");
   await number(page, "clean-tcping-threshold", 1750);
   assert.equal(await tcpingThreshold.inputValue(), "1750");

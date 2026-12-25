@@ -5,7 +5,7 @@
 
   <div class="settings-page-groups">
     <section class="settings-page-group" data-settings-group aria-labelledby="clean-batch-title">
-      <h3 class="settings-group-title" id="clean-batch-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-clean" /></svg>批量清洗</h3>
+      <h3 class="settings-group-title" id="clean-batch-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-batch-clean" /></svg>批量清洗</h3>
       <div class="settings-setting-list">
         <div class="settings-setting-row">
           <div class="settings-setting-copy">
@@ -43,10 +43,10 @@
     <section class="settings-page-group" data-settings-group aria-labelledby="clean-quality-group-title">
       <h3 class="settings-group-title" id="clean-quality-group-title" data-settings-search><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-bandwidth" /></svg>质量清洗</h3>
       <div class="settings-setting-list">
-        <div class="settings-inline-setting" id="clean-tcping-threshold"><label data-settings-search>TCPing 不合格清洗</label></div>
-        <div class="settings-inline-setting" id="clean-loss-threshold"><label data-settings-search>丢包率不合格清洗</label></div>
-        <div class="settings-inline-setting" id="clean-url204-threshold"><label data-settings-search>204 URL 不合格清洗</label></div>
-        <div class="settings-inline-setting" id="clean-bandwidth-threshold"><label data-settings-search>带宽不合格清洗</label></div>
+        <div class="settings-inline-setting" id="clean-tcping-threshold"><label data-settings-search>TCPing 延迟高于</label></div>
+        <div class="settings-inline-setting" id="clean-loss-threshold"><label data-settings-search>丢包率高于</label></div>
+        <div class="settings-inline-setting" id="clean-url204-threshold"><label data-settings-search>204 URL 延迟高于</label></div>
+        <div class="settings-inline-setting" id="clean-bandwidth-threshold"><label data-settings-search>带宽低于</label></div>
       </div>
     </section>
   </div>
@@ -54,7 +54,6 @@
   <div class="settings-editor-templates" hidden>
     <section class="settings-page-group" data-settings-editor-panel="clean-batch" data-settings-group hidden>
       <div class="settings-filter-group">
-        <h3 class="settings-subheading" data-settings-search>批量清洗</h3>
         <fieldset class="settings-fieldset settings-options" id="clean-batch-options" aria-label="批量清洗规则" data-settings-collapse></fieldset>
       </div>
     </section>
@@ -62,7 +61,6 @@
     <section class="settings-page-group" data-settings-editor-panel="clean-protocols" data-settings-group hidden>
       <div class="settings-filter-group">
         <div class="settings-filter-heading">
-          <h3 class="settings-subheading" data-settings-search>删除指定协议</h3>
           <button class="settings-button" id="clean-protocols-invert" type="button">反选</button>
         </div>
         <fieldset class="settings-fieldset settings-options" id="clean-protocol-options" aria-label="删除指定协议" data-settings-collapse></fieldset>
@@ -72,7 +70,6 @@
     <section class="settings-page-group" data-settings-editor-panel="clean-regions" data-settings-group hidden>
       <div class="settings-filter-group">
         <div class="settings-filter-heading">
-          <h3 class="settings-subheading" data-settings-search>删除指定地区</h3>
           <button class="settings-button" id="clean-regions-invert" type="button">反选</button>
         </div>
         <fieldset class="settings-fieldset settings-options" id="clean-region-options" aria-label="删除指定地区" data-settings-collapse>

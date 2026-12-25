@@ -45,33 +45,49 @@ export function mountNodeMaintenance(
     saveCleaningRules: (rules: NodeCleaningRules) => void;
   },
 ) {
+  type CleaningRuleFlag =
+    | "protocolsEnabled"
+    | "regionsEnabled"
+    | "failedTcpingEnabled"
+    | "failedLossEnabled"
+    | "failedUrl204Enabled"
+    | "failedBandwidthEnabled"
+    | "duplicatesEnabled";
   let cleaningSettings = initialCleaning;
   let cleaningRules = initialRules;
-  const actions = [
-    ["protocolsEnabled", "按协议删除"],
-    ["regionsEnabled", "按地区删除"],
-    ["failedTcpingEnabled", "删除高 TCPing 延迟节点"],
-    ["failedLossEnabled", "删除高丢包率节点"],
-    ["failedUrl204Enabled", "删除高 URL 延迟节点"],
-    ["failedBandwidthEnabled", "删除低下载速度节点"],
-    ["duplicatesEnabled", "删除重复节点"],
-  ] as const;
+  const actions: ReadonlyArray<{ key: CleaningRuleFlag; label: string; note?: () => string }> = [
+    { key: "protocolsEnabled", label: "按协议删除", note: () => `已选 ${cleaningRules.protocols.length} 种协议` },
+    { key: "regionsEnabled", label: "按地区删除", note: () => `已选 ${cleaningRules.regions.length} 个地区` },
+    { key: "failedTcpingEnabled", label: "删除高 TCPing 延迟节点", note: () => `> ${cleaningSettings.tcpingFailureThresholdMs} ms` },
+    { key: "failedLossEnabled", label: "删除高丢包率节点", note: () => `> ${cleaningSettings.lossRateFailureThresholdPercent} %` },
+    { key: "failedUrl204Enabled", label: "删除高 204 URL 延迟节点", note: () => `> ${cleaningSettings.url204FailureThresholdMs} ms` },
+    { key: "failedBandwidthEnabled", label: "删除低带宽节点", note: () => `< ${cleaningSettings.bandwidthFailureThresholdMbps} Mbps` },
+    { key: "duplicatesEnabled", label: "删除重复节点" },
+  ];
+  const ruleNoteElements = new Map<CleaningRuleFlag, HTMLElement>();
+  function renderRuleNotes() {
+    for (const { key, note } of actions) {
+      const element = ruleNoteElements.get(key);
+      if (element && note) element.textContent = note();
+    }
+  }
   function renderSummaries() {
-    dom.cleanBatchSummary.textContent = `已选 ${actions.filter(([key]) => cleaningRules[key]).length} 项`;
+    dom.cleanBatchSummary.textContent = `已选 ${actions.filter(({ key }) => cleaningRules[key]).length} 项`;
     dom.cleanProtocolsSummary.textContent = `已选 ${cleaningRules.protocols.length} 种`;
     dom.cleanRegionsSummary.textContent = `已选 ${cleaningRules.regions.length} 个地区`;
   }
 
   const thresholds = [
-    [dom.cleanTcpingThreshold, "tcpingFailureThresholdMs", { unit: "ms", step: 100 }],
-    [dom.cleanLossThreshold, "lossRateFailureThresholdPercent", { unit: "%", step: 1 }],
-    [dom.cleanUrl204Threshold, "url204FailureThresholdMs", { unit: "ms", step: 100 }],
-    [dom.cleanBandwidthThreshold, "bandwidthFailureThresholdMbps", { unit: "Mbps", step: 1 }],
+    [dom.cleanTcpingThreshold, "tcpingFailureThresholdMs", { unit: "ms", step: 100, name: "TCPing 延迟阈值" }],
+    [dom.cleanLossThreshold, "lossRateFailureThresholdPercent", { unit: "%", step: 1, name: "丢包率阈值" }],
+    [dom.cleanUrl204Threshold, "url204FailureThresholdMs", { unit: "ms", step: 100, name: "204 URL 延迟阈值" }],
+    [dom.cleanBandwidthThreshold, "bandwidthFailureThresholdMbps", { unit: "Mbps", step: 1, name: "带宽阈值" }],
   ] as const;
   for (const [row, key, presentation] of thresholds) {
     mountNumberSetting(row, CLEANING_THRESHOLD_SETTINGS[key], cleaningSettings[key], presentation, (value) => {
       cleaningSettings = { ...cleaningSettings, [key]: value };
       saveCleaningSettings(cleaningSettings);
+      renderRuleNotes();
     });
   }
 
@@ -79,6 +95,7 @@ export function mountNodeMaintenance(
     cleaningRules = { ...cleaningRules, ...patch };
     saveCleaningRules(cleaningRules);
     renderSummaries();
+    renderRuleNotes();
   }
 
   function renderOptions<Value extends string>(
@@ -135,9 +152,11 @@ export function mountNodeMaintenance(
     dom.cleanRegionsInvert,
     dom.cleanRegionsSearch,
   );
-  for (const [key, label] of actions) {
-    const option = createSettingCheckbox(label, cleaningRules[key]);
+  for (const { key, label, note } of actions) {
+    const option = createSettingCheckbox(label, cleaningRules[key], note?.());
     option.input.addEventListener("change", () => updateRules({ [key]: option.input.checked }));
+    const noteElement = option.label.querySelector<HTMLElement>(".settings-option-note");
+    if (noteElement) ruleNoteElements.set(key, noteElement);
     dom.cleanBatchOptions.append(option.label);
   }
   renderSummaries();
@@ -205,7 +224,7 @@ export function mountNodeMaintenance(
 
   mountDropdownMenu(dom.cleanMenu);
   dom.cleanConfigured.addEventListener("click", () => cleanNodes(cleaningRules));
-  for (const [key, label] of actions) {
+  for (const { key, label } of actions) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "toolbar-menu-item";
@@ -213,7 +232,7 @@ export function mountNodeMaintenance(
     button.textContent = label;
     button.addEventListener("click", () => {
       const rules = { ...cleaningRules };
-      for (const [flag] of actions) rules[flag] = flag === key;
+      for (const { key: flag } of actions) rules[flag] = flag === key;
       cleanNodes(rules);
     });
     dom.cleanMenuItems.append(button);

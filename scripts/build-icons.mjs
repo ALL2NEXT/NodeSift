@@ -13,6 +13,7 @@ const ICONS = {
   link: "activity",
   ip: "network",
   clean: "wand-sparkles",
+  "batch-clean": "list-checks",
   rename: "pencil-line",
   export: "upload",
   settings: "settings",

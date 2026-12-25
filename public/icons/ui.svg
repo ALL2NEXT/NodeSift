@@ -25,6 +25,13 @@
     <path d="M21 16h-4" />
     <path d="M11 3H9" />
   </symbol>
+  <symbol id="icon-batch-clean" viewBox="0 0 24 24">
+    <path d="M13 5h8" />
+    <path d="M13 12h8" />
+    <path d="M13 19h8" />
+    <path d="m3 17 2 2 4-4" />
+    <path d="m3 7 2 2 4-4" />
+  </symbol>
   <symbol id="icon-rename" viewBox="0 0 24 24">
     <path d="M13 21h8" />
     <path d="m15 5 4 4" />

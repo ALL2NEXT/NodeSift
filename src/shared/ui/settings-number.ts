@@ -4,6 +4,8 @@ interface NumberPresentation {
   unit: string;
   scale?: number;
   step?: number;
+  /** 读屏按钮使用的名称；缺省取可见标签文本。 */
+  name?: string;
 }
 
 export const secondsFromMilliseconds = { unit: "秒", scale: 1_000, step: 1 };
@@ -18,7 +20,7 @@ export function mountNumberSetting(
   const label = row.querySelector("label");
   if (!label) throw new Error(`缺少设置标签 #${row.id}`);
   label.id = `${row.id}-label`;
-  const settingName = (label.textContent ?? row.id).trim() || row.id;
+  const settingName = presentation.name ?? ((label.textContent ?? "").trim() || row.id);
 
   const control = document.createElement("div");
   control.className = "settings-number-control";

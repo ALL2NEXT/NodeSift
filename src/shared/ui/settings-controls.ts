@@ -28,7 +28,7 @@ export function bindSettingText(input: HTMLInputElement, onChange: () => void): 
   });
 }
 
-export function createSettingCheckbox(title: string, checked: boolean) {
+export function createSettingCheckbox(title: string, checked: boolean, note?: string) {
   const label = document.createElement("label");
   label.className = "settings-option";
   const input = document.createElement("input");
@@ -37,7 +37,17 @@ export function createSettingCheckbox(title: string, checked: boolean) {
   input.checked = checked;
   const text = document.createElement("span");
   text.textContent = title;
-  label.append(input, text);
+  if (note) {
+    const copy = document.createElement("span");
+    copy.className = "settings-option-copy";
+    const meta = document.createElement("span");
+    meta.className = "settings-option-note";
+    meta.textContent = note;
+    copy.append(text, meta);
+    label.append(input, copy);
+  } else {
+    label.append(input, text);
+  }
   return { label, input };
 }
 
