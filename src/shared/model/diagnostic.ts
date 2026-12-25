@@ -9,7 +9,7 @@ export type FieldCompatibilityStatus =
   | "conflict"
   | "unknown";
 
-export type ConversionTarget = "uri" | "sing-box" | "xray";
+export type ConversionTarget = "uri" | "sing-box";
 export type DiagnosticCategory = "metadata" | "default" | "disabled" | "unsupported" | "semantic_loss" | "invalid" | "represented";
 
 export interface Diagnostic {

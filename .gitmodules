@@ -2,10 +2,6 @@
 	path = third_party/sing-box
 	url = https://github.com/SagerNet/sing-box.git
 	shallow = true
-[submodule "third_party/xray-core"]
-	path = third_party/xray-core
-	url = https://github.com/XTLS/Xray-core.git
-	shallow = true
 [submodule "third_party/lucide"]
 	path = third_party/lucide
 	url = https://github.com/lucide-icons/lucide.git

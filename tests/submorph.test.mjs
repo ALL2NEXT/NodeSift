@@ -30,22 +30,12 @@ test("submorph handles the native formats, multiple accounts and generated links
   const documents = [
     ["proxies:\n  - {type: socks5, name: local, server: a.example, port: 1080}", 1],
     [JSON.stringify({ outbounds: [{ type: "vless", server: "v.example", server_port: 443, uuid: id }] }), 1],
-    [JSON.stringify({ outbounds: [{ protocol: "vless", settings: { vnext: [
-      { address: "x.example", port: 443, users: [{ id }, { id: id.replace(/^1/, "2") }] },
-    ] } }] }), 2],
     [link + " socks4a://s.example:1080#second", 2],
   ];
   for (const [content, count] of documents) {
     const result = convertText(content);
     assert.equal(result.uris.length, count);
     if (content.includes("server_port") || content.startsWith("proxies:")) assert.ok(result.nodes[0].submorph);
-    if (content.includes("vnext")) {
-      assert.deepEqual(result.nodes.map(n => [n.name, n.sources[0].location]), [
-        ["outbound-1 (1)", "fragment[0]/outbounds[0]"],
-        ["outbound-1 (2)", "fragment[0]/outbounds[1]"],
-      ]);
-      assert.deepEqual(result.nodes.map(n => n.settings.uuid), [id, id.replace(/^1/, "2")]);
-    }
     assert.equal(convertText(result.uris.join("\n")).nodes.length, count);
   }
 });

@@ -53,7 +53,6 @@ function nativeFormatParser(id: string, format: string): ContentParser {
   };
 }
 
-export const xrayParser = nativeFormatParser("xray-json", "xray-json");
 export const singBoxParser = nativeFormatParser("sing-box-json", "sing-box-json");
 export const clashJsonParser = nativeFormatParser("clash-json", "clash-json");
 
@@ -106,7 +105,6 @@ export class ParserRegistry {
 }
 
 export const parserRegistry = new ParserRegistry([
-  xrayParser,
   singBoxParser,
   clashJsonParser,
   mihomoParser,

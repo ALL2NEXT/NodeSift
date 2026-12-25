@@ -268,7 +268,7 @@ mod tests {
     fn node_test_request_accepts_camel_case_and_nullable_options() {
         let wire = wire_fixture("nodeTestRequest");
         let request: NodeTestRequest = serde_json::from_value(wire.clone()).unwrap();
-        assert_eq!(request.core, Some(CoreKind::Xray));
+        assert_eq!(request.core, Some(CoreKind::SingBox));
         assert_eq!(request.timeout_ms, Some(1_000));
         assert_eq!(request.loss_attempts, None);
         assert_eq!(request.endpoint, None);

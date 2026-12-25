@@ -337,7 +337,7 @@ mod tests {
             server: "example.test".to_string(),
             port: 443,
             kind: kind.to_string(),
-            core: Some(CoreKind::Xray),
+            core: Some(CoreKind::SingBox),
             outbound,
             endpoint: None,
             url: None,
@@ -357,13 +357,13 @@ mod tests {
 
     #[test]
     fn proxy_probe_group_resolves_one_shared_core_configuration() {
-        let outbound = json!({ "protocol": "freedom", "tag": "proxy" });
+        let outbound = json!({ "type": "direct", "tag": "proxy" });
         let probes = vec![
             (1, probe("url204", Some(outbound.clone()))),
             (2, probe("exit", Some(outbound.clone()))),
         ];
         let configuration = shared_proxy_configuration(&probes).unwrap().unwrap();
-        assert_eq!(configuration.kind, CoreKind::Xray);
+        assert_eq!(configuration.kind, CoreKind::SingBox);
         assert_eq!(configuration.outbound, Some(outbound));
         assert_eq!(configuration.endpoint, None);
         assert_eq!(probes.len(), 2);
@@ -382,8 +382,8 @@ mod tests {
     #[test]
     fn proxy_probe_group_rejects_mixed_core_profiles() {
         let probes = vec![
-            (0, probe("url204", Some(json!({ "protocol": "freedom" })))),
-            (1, probe("exit", Some(json!({ "protocol": "blackhole" })))),
+            (0, probe("url204", Some(json!({ "type": "direct" })))),
+            (1, probe("exit", Some(json!({ "type": "block" })))),
         ];
         assert!(shared_proxy_configuration(&probes).is_err());
     }

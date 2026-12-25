@@ -13,11 +13,11 @@ NodeSift 是一款 Windows 桌面应用，用于收集、解析、转换、测�
 
 应用负责混合输入拆分、Base64 展开、订阅 URL 识别和下载。Web Worker 通过本地 WASM 调用 submorph 的 `parse`，仅从 `Config.proxies` 提取节点。每个节点通过 `proxy_map` 映射到 `ProxyNode`，通过 URI 目标的 `proxy_link` 生成分享链接。重命名时更新链接片段，名称嵌在载荷中的 VMess 使用桌面编码器重新生成。
 
-应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如 Xray JSON、复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。节点映射和链接含认证数据，不应写入日志、偏好设置或诊断文件。
+应用保留 VLESS 默认参数、Hysteria2 ALPN 和 UDP 的兼容性规则。部分扩展、旧式输入及需要保留的无效行仍由桌面兼容代码处理，例如复杂 XHTTP 选项、WireGuard 多 peer 配置和 YAML 锚点。使用兼容编码器时会记录 `desktop_compatibility`。核心拒绝导出的链式节点会报告原因。节点映射和链接含认证数据，不应写入日志、偏好设置或诊断文件。
 
 ## 获取依赖与构建
 
-`third_party/` 下的 sing-box、Xray-core、Submorph 和 Lucide 由 Git 子模块管理。首次克隆可使用 `git clone --recurse-submodules https://github.com/ALL2NEXT/NodeSift.git`。已有工作区在拉取更新或切换分支后，请在仓库根目录运行以下第一条命令，同步到主仓库锁定的版本。
+`third_party/` 下的 sing-box、Submorph 和 Lucide 由 Git 子模块管理。首次克隆可使用 `git clone --recurse-submodules https://github.com/ALL2NEXT/NodeSift.git`。已有工作区在拉取更新或切换分支后，请在仓库根目录运行以下第一条命令，同步到主仓库锁定的版本。
 
 Windows x64 构建需要 Go 1.27.3、Rust stable、WASM 目标和对应版本的 wasm-bindgen。首次构建需要下载依赖。运行以下命令准备环境并验证转换核心。
 
@@ -39,7 +39,7 @@ npm run test:ui
 - 输入框可混合填写多个 HTTP/HTTPS 订阅地址、本地节点 URI 和配置文本。
 - 支持粘贴剪贴板、选择单个文本文件、拖入多个文件，以及从二维码图片、摄像头或全屏截图读取内容。
 - 远程订阅支持自动识别或自定义 User-Agent；自动模式会在响应被拒绝或内容无法识别时尝试常见客户端标识。
-- 支持 Base64 订阅、Clash/mihomo YAML、sing-box/Xray JSON 与 YAML、节点 URI、Markdown 链接和混合内容。多服务器、多用户配置会按节点拆分。
+- 支持 Base64 订阅、Clash/mihomo YAML、sing-box JSON 与 YAML、节点 URI、Markdown 链接和混合内容。
 - 支持 TLS/Reality/ECH、WebSocket、gRPC、HTTPUpgrade、HTTP/2 等字段及 Shadowsocks 插件等参数的转换；能否保留取决于目标 URI 格式。
 - 所有成功解析为 `ProxyNode` 的节点都会列出，状态标为完整、有损、配置无效或暂不支持编码；有损字段和编码诊断可通过状态提示查看。
 
@@ -52,7 +52,7 @@ npm run test:ui
 | SOCKS4a | `socks4a://` | 支持 |
 | Shadowsocks | `ss://` | 支持 |
 | VMess | `vmess://` | 支持（不含 XHTTP） |
-| VLESS | `vless://` | 支持（优先 sing-box，XHTTP / VLESS 加密等回退 Xray） |
+| VLESS | `vless://` | 支持（XHTTP / VLESS 加密等显示为不具备测试条件） |
 | Trojan | `trojan://` | 支持（不含 XHTTP） |
 | Hysteria 2 | `hysteria2://`（接受 `hy2://` 输入） | 支持 |
 | TUIC | `tuic://` | 支持 |
@@ -61,16 +61,16 @@ npm run test:ui
 | WireGuard | `wireguard://` | 支持（sing-box endpoint） |
 | MASQUE | `masque://` | 支持 Cloudflare WARP 配置（sing-box HTTP/2） |
 
-HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI。Xray JSON 的 `shadowsocks` 映射为 `ss`；Xray Hysteria 仅识别 version 2。列表以解析器成功创建 `ProxyNode` 为边界：SSR、Snell、Hysteria 1、Juicity、Mieru、ShadowTLS 等未接入协议，以及无法识别的 URI scheme，不会创建节点行，会在解析诊断中报告或跳过。
+HTTP/HTTPS 只作为远程订阅地址处理，不会转换成 HTTP 代理 URI。列表以解析器成功创建 `ProxyNode` 为边界：SSR、Snell、Hysteria 1、Juicity、Mieru、ShadowTLS 等未接入协议，以及无法识别的 URI scheme，不会创建节点行，会在解析诊断中报告或跳过。
 
 上表中的 URI 转换支持与节点测试支持是两项能力。TCPing 和丢包率检测需要有效服务器地址和端口，入口分析需要有效服务器地址；204 URL、带宽和出口分析需要可用的代理核心配置。不满足某项条件的节点会标记为“不具备条件”，不会计入网络测试失败。NaiveProxy 目前只能转换 URI。
 
-代理测试默认使用 sing-box。所有非 VLESS 协议固定使用 sing-box，不自动回退；VLESS 优先使用 sing-box，仅当传输层（如 XHTTP、gRPC multiMode/authority、HTTP 伪装配合 TLS）、安全层（如 VLESS encryption、REALITY spiderX/mldsa65Verify/support-x25519mlkem768）或扩展参数无法被内置 sing-box v1.15.0-beta.4 无损支持时，才回退到 Xray-core。回退后 Xray 仍无法无损支持的参数（如 XHTTP 下的 packetaddr、udp=false、跳过证书验证或 TLS 分片）会显示为不具备测试条件，不会静默丢弃。VMess 和 Trojan 的 XHTTP、非 Cloudflare MASQUE、AmneziaWG 以及无法映射的 TLS 扩展同样显示为不具备测试条件。
+代理测试统一使用内置 sing-box v1.15.0-beta.4，所有协议均不回退到其他核心。当传输层（如 XHTTP、gRPC multiMode/authority、HTTP 伪装配合 TLS）、安全层（如 VLESS encryption、REALITY spiderX/mldsa65Verify/support-x25519mlkem768）或扩展参数无法被 sing-box 无损支持时，相应节点显示为不具备测试条件，不会静默丢弃。VMess 和 Trojan 的 XHTTP、非 Cloudflare MASQUE、AmneziaWG 以及无法映射的 TLS 扩展同样显示为不具备测试条件。
 
 ### 测试、地区与维护
 
 - 六项节点测试：TCPing、丢包率、204 URL、带宽、入口 IP 地址检测和出口 IP 地址检测。入口/出口分析可识别 Cloudflare、CloudFront、Fastly 和 Gcore 网段。
-- 204 URL、带宽和出口分析通过随应用打包的 sing-box 或 Xray 运行；测试设置可调整地址、超时、并发及入口 DNS 查询方式，出口查询源由程序按地址族自动管理和故障切换。
+- 204 URL、带宽和出口分析通过随应用打包的 sing-box 运行；测试设置可调整地址、超时、并发及入口 DNS 查询方式，出口查询源由程序按地址族自动管理和故障切换。
 - 入口与出口 IP 地址检测统一返回 IPv4/IPv6 地址列表、各地址族状态、IP 栈、地址数量和检测耗时；入口解析域名全部 A/AAAA 记录或直接识别字面量 IP，出口独立探测 IPv4/IPv6 并使用专用查询源及备用源，双栈查询源仅作补充。
 - 入口地区支持节点名称、本地 GeoIP、远程 API 三选一；出口地区支持本地 GeoIP 或远程 API。识别只使用选中的方式；本地 GeoIP 固定使用随包内置的 `geoip.dat`，两侧并发默认 8。设置中的「关于」页集中展示应用版本、开源核心与内置资源信息。
 - 输出表格可显示或隐藏列、拖动列宽，并按当前节点列表自动适配列宽；拓扑测试分组提供入口/出口 IP 栈列，多地址结果以首个地址加 `+N` 展示并可查看完整明细，完整地址列表随表格导出。
@@ -125,7 +125,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D w
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
-Tauri 构建会将 Submorph WASM、sing-box、Xray 和 libcronet 嵌入 NodeSift.exe。节点测试时按需解压 Go 内核到随机临时目录，并发任务共用同一内核文件，最后一个使用者退出时清理。GeoIP 和许可文件仍随安装包分发。详见[第三方资源](docs/third-party-resources.md)。
+Tauri 构建会将 Submorph WASM、sing-box 和 libcronet 嵌入 NodeSift.exe。节点测试时按需解压 Go 内核到随机临时目录，并发任务共用同一内核文件，最后一个使用者退出时清理。GeoIP 和许可文件仍随安装包分发。详见[第三方资源](docs/third-party-resources.md)。
 
 ## 技术栈
 

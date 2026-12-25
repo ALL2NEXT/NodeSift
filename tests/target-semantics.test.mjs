@@ -58,8 +58,7 @@ test("all 18 reported fields are classified by target and activation", () => {
   assert.equal(box.profile.outbound.packet_encoding, "xudp");
   assert.equal(new URL(items[1].uri).searchParams.get("headerType"), "http");
   const camouflage = profile(items[1].node);
-  assert.equal(camouflage.profile.core, "xray");
-  assert.equal(camouflage.profile.outbound.streamSettings.rawSettings.header.request.method, "GET");
+  assert.equal(camouflage.profile, undefined);
   const grpc = profile(items[2].node);
   assert.equal(grpc.profile.core, "sing-box");
   assert.equal(grpc.profile.outbound.transport.service_name, "endpoint");
@@ -84,12 +83,10 @@ test("active features, nondefaults and unknown parameters still produce diagnost
   const nondefault = one({ ...vless, tfo: true, network: "grpc", "grpc-opts": { "grpc-mode": "multi" }, vendor: 7 });
   assert.equal(nondefault.status, "lossy");
   assert.equal(field(nondefault, "vendor").category, "unsupported");
-  const stream = profile(nondefault.node).profile.outbound.streamSettings;
-  assert.equal(stream.sockopt.tcpFastOpen, true);
-  assert.equal(stream.grpcSettings.multiMode, true);
+  assert.equal(profile(nondefault.node).profile, undefined);
   const post = one({ ...vless, network: "http", "http-opts": { method: "POST" } });
   assert.equal(post.status, "lossy");
-  assert.equal(profile(post.node).profile.outbound.streamSettings.rawSettings.header.request.method, "POST");
+  assert.equal(profile(post.node).profile, undefined);
 });
 
 test("auth aliases never overwrite conflicts or expose credentials", () => {
@@ -152,57 +149,45 @@ test("sing-box distinguishes outbound networks from transport and explicitly set
   assert.equal(profile(udp.node).profile, undefined);
 });
 
-test("VLESS core selection follows the pinned sing-box 1.15.0-beta.4 capabilities", () => {
+test("VLESS capabilities follow the pinned sing-box 1.15.0-beta.4", () => {
   const item = row => one({ ...vless, ...row });
-  const decision = (row, target, field) =>
-    targetSemantics(item(row).node, target).find(entry => entry.field === field)?.category;
+  const decision = (row, field) =>
+    targetSemantics(item(row).node, "sing-box").find(entry => entry.field === field)?.category;
   const target = row => selectProfileTarget(item(row).node).target;
 
-  assert.equal(target({}), "sing-box");
-  assert.equal(target({ "packet-encoding": "packetaddr" }), "sing-box");
-  assert.equal(target({ udp: false }), "sing-box");
-  assert.equal(target({ "skip-cert-verify": true }), "sing-box");
-  assert.equal(target({ fragment: true }), "sing-box");
-  assert.equal(target({ "client-fingerprint": "chrome_psk" }), "sing-box");
-  assert.equal(target({ network: "h2", "h2-opts": { host: ["cdn.example"], path: "/h2" } }), "sing-box");
-  assert.equal(target({ network: "quic" }), "sing-box");
-  assert.equal(target({ network: "http", "http-opts": { method: "GET", path: ["/"] } }), "xray");
+  // Every node selects sing-box; features it cannot carry surface as semantic loss.
+  for (const row of [
+    {}, { "packet-encoding": "packetaddr" }, { udp: false }, { "skip-cert-verify": true },
+    { fragment: true }, { "client-fingerprint": "chrome_psk" },
+    { network: "h2", "h2-opts": { host: ["cdn.example"], path: "/h2" } }, { network: "quic" },
+    { network: "http", "http-opts": { method: "GET", path: ["/"] } },
+    { network: "xhttp", "xhttp-opts": { path: "/x" } },
+    { encryption: "mlkem768x25519plus.native.1rtt.key" },
+    { flow: "xtls-rprx-vision-udp443" },
+    { network: "grpc", "grpc-opts": { authority: "grpc.example" } },
+    { network: "grpc", "grpc-opts": { "grpc-mode": "multi" } },
+    { "reality-opts": { "public-key": "public", "spider-x": "/probe" } },
+    { "reality-opts": { "public-key": "public", "support-x25519mlkem768": true } },
+    { "client-fingerprint": "randomizednoalpn" },
+    { network: "http", "http-opts": { path: ["/a", "/b"] } },
+  ]) assert.equal(target(row), "sing-box");
 
-  assert.equal(target({ network: "xhttp", "xhttp-opts": { path: "/x" } }), "xray");
-  assert.equal(target({ encryption: "mlkem768x25519plus.native.1rtt.key" }), "xray");
-  assert.equal(target({ flow: "xtls-rprx-vision-udp443" }), "xray");
-  assert.equal(target({ network: "grpc", "grpc-opts": { authority: "grpc.example" } }), "xray");
-  assert.equal(target({ network: "grpc", "grpc-opts": { "grpc-mode": "multi" } }), "xray");
-  assert.equal(target({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }), "xray");
-  assert.equal(target({ "reality-opts": { "public-key": "public", "support-x25519mlkem768": true } }), "xray");
-  assert.equal(target({ "client-fingerprint": "randomizednoalpn" }), "xray");
-  assert.equal(target({ network: "http", "http-opts": { path: ["/a", "/b"] } }), "xray");
-
-  assert.equal(decision({ network: "xhttp", "xhttp-opts": { path: "/x" } }, "sing-box", "xhttp"), "semantic_loss");
-  assert.equal(decision({ network: "xhttp", "xhttp-opts": { path: "/x" } }, "xray", "xhttp"), "represented");
-  assert.equal(decision({ encryption: "mlkem768x25519plus.native.1rtt.key" }, "sing-box", "encryption"), "semantic_loss");
-  assert.equal(decision({ encryption: "mlkem768x25519plus.native.1rtt.key" }, "xray", "encryption"), "represented");
-  assert.equal(decision({ flow: "xtls-rprx-vision-udp443" }, "sing-box", "flow"), "semantic_loss");
-  assert.equal(decision({ flow: "xtls-rprx-vision-udp443" }, "xray", "flow"), "represented");
-  assert.equal(decision({ "packet-encoding": "packetaddr" }, "sing-box", "packet-encoding"), undefined);
-  assert.equal(decision({ "packet-encoding": "packetaddr" }, "xray", "packet-encoding"), "semantic_loss");
-  assert.equal(decision({ udp: false }, "sing-box", "udp"), "represented");
-  assert.equal(decision({ udp: false }, "xray", "udp"), "semantic_loss");
-  assert.equal(decision({ "skip-cert-verify": true }, "sing-box", "skip-cert-verify"), "represented");
-  assert.equal(decision({ "skip-cert-verify": true }, "xray", "skip-cert-verify"), "semantic_loss");
-  assert.equal(decision({ fragment: true }, "sing-box", "fragment"), "represented");
-  assert.equal(decision({ fragment: true }, "xray", "fragment"), "semantic_loss");
-  assert.equal(decision({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }, "sing-box", "reality-opts.spider-x"), "semantic_loss");
-  assert.equal(decision({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }, "xray", "reality-opts.spider-x"), "represented");
-  assert.equal(decision({ "reality-opts": { "public-key": "public", "support-x25519mlkem768": false } }, "xray", "reality-opts.support-x25519mlkem768"), "semantic_loss");
-  assert.equal(decision({ "client-fingerprint": "randomizednoalpn" }, "sing-box", "client-fingerprint"), "semantic_loss");
-  assert.equal(decision({ "client-fingerprint": "chrome_psk" }, "xray", "client-fingerprint"), "semantic_loss");
-  assert.equal(decision({ network: "http", "http-opts": { method: "GET", path: ["/"] } }, "sing-box", "http-opts"), "semantic_loss");
+  assert.equal(decision({ network: "xhttp", "xhttp-opts": { path: "/x" } }, "xhttp"), "semantic_loss");
+  assert.equal(decision({ encryption: "mlkem768x25519plus.native.1rtt.key" }, "encryption"), "semantic_loss");
+  assert.equal(decision({ flow: "xtls-rprx-vision-udp443" }, "flow"), "semantic_loss");
+  assert.equal(decision({ "packet-encoding": "packetaddr" }, "packet-encoding"), undefined);
+  assert.equal(decision({ udp: false }, "udp"), "represented");
+  assert.equal(decision({ "skip-cert-verify": true }, "skip-cert-verify"), "represented");
+  assert.equal(decision({ fragment: true }, "fragment"), "represented");
+  assert.equal(decision({ "reality-opts": { "public-key": "public", "spider-x": "/probe" } }, "reality-opts.spider-x"), "semantic_loss");
+  assert.equal(decision({ "reality-opts": { "public-key": "public", "support-x25519mlkem768": false } }, "reality-opts.support-x25519mlkem768"), "semantic_loss");
+  assert.equal(decision({ "client-fingerprint": "randomizednoalpn" }, "client-fingerprint"), "semantic_loss");
+  assert.equal(decision({ network: "http", "http-opts": { method: "GET", path: ["/"] } }, "http-opts"), "semantic_loss");
 
   const conflict = profile(item({ "skip-cert-verify": true, network: "xhttp", "xhttp-opts": { path: "/x" } }).node);
   assert.equal(conflict.profile, undefined);
-  assert.match(conflict.error, /证书/);
-  assert.equal(conflict.diagnostics[0].target, "xray");
+  assert.match(conflict.error, /xhttp/i);
+  assert.equal(conflict.diagnostics[0].target, "sing-box");
 });
 
 test("weighted replay of all 16 sanitized field combinations from 7,908 rows", () => {

@@ -22,7 +22,7 @@ export interface TargetIssue {
 }
 
 export interface NativeProjection {
-  target: "sing-box" | "xray";
+  target: "sing-box";
   outbound: NodeMap | null;
   issues: TargetIssue[];
   opaque: string[];

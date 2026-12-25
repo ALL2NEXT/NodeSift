@@ -1,8 +1,8 @@
 use serde_json::json;
 use submorph::{
     Config, ConvertOptions, Diagnostics, Severity,
-    model::{Protocol, Proxy, Transport},
-    output::{links::proxy_link, mihomo::proxy_map, singbox, xray},
+    model::Proxy,
+    output::{links::proxy_link, mihomo::proxy_map, singbox},
     parse,
     value::Value,
 };
@@ -16,18 +16,11 @@ fn issues(d: &Diagnostics) -> Vec<serde_json::Value> {
         .collect()
 }
 
-fn render_native(
-    cfg: &Config,
-    target: &str,
-) -> (Option<serde_json::Value>, Vec<serde_json::Value>) {
+fn render_native(cfg: &Config) -> (Option<serde_json::Value>, Vec<serde_json::Value>) {
     let mut opts = ConvertOptions::default();
     opts.add_defaults = false;
     let mut d = Diagnostics::default();
-    let output = if target == "xray" {
-        xray::render(cfg, &opts, &mut d)
-    } else {
-        singbox::render(cfg, &opts, &mut d)
-    };
+    let output = singbox::render(cfg, &opts, &mut d);
     let root: serde_json::Value = serde_json::from_str(&output).unwrap_or_default();
     let outbound = root["outbounds"]
         .as_array()
@@ -35,43 +28,9 @@ fn render_native(
     (outbound, issues(&d))
 }
 
-// Capabilities verified against the pinned sing-box 1.15.0-beta.4 source:
-// VLESS encryption, `xtls-rprx-vision-udp443`, XHTTP, and HTTP/1.1 camouflage
-// over TLS (which sing-box upgrades to HTTP/2) are not lossless there.
-fn singbox_supports_vless(p: &Proxy) -> bool {
-    let Protocol::Vless {
-        flow, encryption, ..
-    } = &p.protocol
-    else {
-        return true;
-    };
-    if encryption
-        .as_deref()
-        .is_some_and(|e| !e.is_empty() && e != "none")
-    {
-        return false;
-    }
-    if flow
-        .as_deref()
-        .is_some_and(|f| !f.is_empty() && f != "xtls-rprx-vision")
-    {
-        return false;
-    }
-    if matches!(p.transport, Some(Transport::Xhttp { .. })) {
-        return false;
-    }
-    if p.tls.as_ref().is_some_and(|t| t.enabled)
-        && matches!(p.transport, Some(Transport::Http { .. }))
-    {
-        return false;
-    }
-    true
-}
-
-// Proxy is not serde-serializable. Materialize independent targets while the
+// Proxy is not serde-serializable. Materialize the sing-box target while the
 // complete typed IR is alive. Never reparse a share link or carry source policy.
 fn native_target(mut p: Proxy) -> serde_json::Value {
-    let is_vless = matches!(p.protocol, Protocol::Vless { .. });
     p.name = "proxy".into();
     // Opaque provider keys must never become arbitrary executable core options.
     let opaque: Vec<_> = p.extra.drain(..).map(|(key, _)| key).collect();
@@ -80,19 +39,8 @@ fn native_target(mut p: Proxy) -> serde_json::Value {
         proxies: vec![p.clone()],
         ..Default::default()
     };
-    let (target, outbound, diagnostics) = if is_vless {
-        let (sb_outbound, sb_issues) = render_native(&cfg, "sing-box");
-        if sb_outbound.is_some() && sb_issues.is_empty() && singbox_supports_vless(&p) {
-            ("sing-box", sb_outbound, sb_issues)
-        } else {
-            let (xray_outbound, xray_issues) = render_native(&cfg, "xray");
-            ("xray", xray_outbound, xray_issues)
-        }
-    } else {
-        let (sb_outbound, sb_issues) = render_native(&cfg, "sing-box");
-        ("sing-box", sb_outbound, sb_issues)
-    };
-    json!({"target":target, "outbound":outbound, "issues":diagnostics, "opaque":opaque})
+    let (outbound, diagnostics) = render_native(&cfg);
+    json!({"target":"sing-box", "outbound":outbound, "issues":diagnostics, "opaque":opaque})
 }
 
 #[wasm_bindgen]
@@ -167,7 +115,7 @@ mod tests {
     }
 
     #[test]
-    fn vless_prefers_singbox_and_falls_back_for_unsupported_features() {
+    fn vless_always_targets_singbox() {
         let id = "11111111-1111-4111-8111-111111111111";
         let target = |uri: String| -> String {
             let parsed: Json = serde_json::from_str(&parse_fragment(&uri, 1, 4096)).unwrap();
@@ -183,11 +131,11 @@ mod tests {
         let ws = format!("vless://{id}@example.test:443?security=tls&type=ws&path=%2Fws#a");
         assert_eq!(target(ws), "sing-box");
         let xhttp = format!("vless://{id}@example.test:443?type=xhttp&path=%2Fx#a");
-        assert_eq!(target(xhttp), "xray");
+        assert_eq!(target(xhttp), "sing-box");
         let flow = format!("vless://{id}@example.test:443?flow=xtls-rprx-vision-udp443#a");
-        assert_eq!(target(flow), "xray");
+        assert_eq!(target(flow), "sing-box");
         let encrypted =
             format!("vless://{id}@example.test:443?encryption=mlkem768x25519plus.native.1rtt.k#a");
-        assert_eq!(target(encrypted), "xray");
+        assert_eq!(target(encrypted), "sing-box");
     }
 }

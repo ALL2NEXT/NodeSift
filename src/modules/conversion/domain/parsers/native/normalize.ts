@@ -1,12 +1,11 @@
 import { diagnostic } from "../../../../../shared/model/diagnostic.ts";
 import type { Diagnostic } from "../../../../../shared/model/diagnostic.ts";
-import { createProxyNode, type NodeMap, type NodeSource, type ProxyNode } from "../../../../../shared/model/proxy-node.ts";
+import type { NodeMap, NodeSource, ProxyNode } from "../../../../../shared/model/proxy-node.ts";
 
 import { childLocation as childPath } from "../types.ts";
 import { vmessPayloadSettings } from "../vmess-payload.ts";
 import { context, makeNode, mapTransport, move, scalar, type RecordValue } from "./common.ts";
 import { normalizeSingBox } from "./sing-box.ts";
-import { normalizeXray } from "./xray.ts";
 
 interface NativeCandidate {
   value: RecordValue;
@@ -22,7 +21,6 @@ interface NativeParseResult {
 const MAX_NATIVE_CANDIDATES = 100_000;
 
 function isCandidate(value: RecordValue): boolean {
-  if ("protocol" in value) return true;
   const type = scalar(value.type).toLowerCase();
   if (type === "wireguard" && Array.isArray(value.peers)) return true;
   if ("type" in value && ("server" in value || "server_port" in value || "port" in value)) return true;
@@ -78,20 +76,7 @@ export function normalizeNativeValue(value: unknown, source: NodeSource, maxNode
     if (remaining <= 0) { nodeLimitReached = true; break; }
     const candidateSource = { ...source, location: candidate.location || childPath(source, `node[${index}]`) };
     let produced: ProxyNode[];
-    if ("protocol" in candidate.value) {
-      produced = normalizeXray(candidate.value, candidateSource, index, remaining + 1, diagnostics);
-      // Keep flat source indices and account suffixes for Xray imports.
-      if (source.format === "xray-json" && candidate.location.endsWith("outbounds[" + index + "]")) {
-        const raw = candidate.value;
-        const base = scalar(raw.remarks ?? raw.name ?? raw.tag) || "outbound-" + (index + 1);
-        produced = produced.map((node, account) => {
-          const ordinal = nodes.length + account;
-          const name = produced.length > 1 ? base + " (" + (account + 1) + ")" : base;
-          const location = childPath(source, "outbounds[" + ordinal + "]");
-          return createProxyNode({ ...node, name, source: { ...source, location }, ordinal }) ?? node;
-        });
-      }
-    } else if ("add" in candidate.value && "id" in candidate.value) {
+    if ("add" in candidate.value && "id" in candidate.value) {
       const payload = candidate.value;
       const network = scalar(payload.net) || "tcp";
       const settings: NodeMap = { ...vmessPayloadSettings(payload, "config"), network };

@@ -1,6 +1,6 @@
 export type NodeTestKind = "tcping" | "loss" | "url204" | "bandwidth" | "entry" | "exit";
 
-export type TestCore = "sing-box" | "xray";
+export type TestCore = "sing-box";
 
 export interface NodeProxyTestProfile {
   core: TestCore;

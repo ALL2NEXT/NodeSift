@@ -9,10 +9,6 @@ export function detectNativeFormat(value: unknown): string {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const record = value as Record<string, unknown>;
     if ("proxies" in record) return "clash-json";
-    if ("protocol" in record) return "xray-json";
-    if (Array.isArray(record.outbounds) && record.outbounds.some(item =>
-      item !== null && typeof item === "object" && "protocol" in item,
-    )) return "xray-json";
     if ("outbounds" in record || "endpoints" in record) return "sing-box-json";
     if ("type" in record && "server" in record) return "sing-box";
   }
@@ -27,9 +23,8 @@ export function parseNativeValue(
   // 原生配置直接规范化为 ProxyNode，避免经过 URI 编码和二次解析造成字段损失。
   const detectedFormat = detectNativeFormat(value);
   const format = source.format === "auto" ? detectedFormat
-    : source.format.endsWith("-yaml") && detectedFormat === "xray-json" ? "xray-yaml"
-      : source.format.endsWith("-yaml") && detectedFormat === "sing-box-json" ? "sing-box-yaml"
-        : source.format;
+    : source.format.endsWith("-yaml") && detectedFormat === "sing-box-json" ? "sing-box-yaml"
+      : source.format;
   const formatSource = { ...source, format };
   let normalized: ReturnType<typeof normalizeNativeValue>;
   try {

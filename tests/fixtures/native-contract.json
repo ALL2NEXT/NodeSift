@@ -3,8 +3,8 @@
     "server": "example.test",
     "port": 443,
     "kind": "url204",
-    "core": "xray",
-    "outbound": { "protocol": "freedom", "tag": "proxy" },
+    "core": "sing-box",
+    "outbound": { "type": "direct", "tag": "proxy" },
     "endpoint": null,
     "url": "https://example.test/204",
     "backupUrl": "https://example.test/backup",
@@ -58,8 +58,8 @@
         "bandwidthStreams": null
       },
       {
-        "server": "example.test", "port": 443, "kind": "exit", "core": "xray",
-        "outbound": { "protocol": "freedom", "tag": "proxy" }, "endpoint": null,
+        "server": "example.test", "port": 443, "kind": "exit", "core": "sing-box",
+        "outbound": { "type": "direct", "tag": "proxy" }, "endpoint": null,
         "url": null, "backupUrl": null, "timeoutMs": 10000, "lossAttempts": null,
         "entryDnsUrl": null, "entryDnsRetries": null, "detectCdnType": true,
         "exitIpRetries": 0, "warmupTimeoutMs": null, "measurementTimeoutMs": null,

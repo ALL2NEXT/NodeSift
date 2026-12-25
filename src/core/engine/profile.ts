@@ -2,13 +2,11 @@ import { selectProfileTarget, type TargetField } from "../../shared/model/target
 import type { Diagnostic } from "../../shared/model/diagnostic.ts";
 import type { ProxyNode } from "../../shared/model/proxy-node.ts";
 import { buildSingBoxTestProfile } from "./sing-box.ts";
-import { buildXrayTestOutbound } from "./xray.ts";
 
 import type { NodeProxyTestProfile } from "../../shared/model/native-contracts.ts";
 
-// Parameters neither bundled test adapter maps. Xray-only VLESS parameters
-// (spiderX, mldsa65Verify, support-x25519mlkem768) and TLS fragmentation are
-// classified per target in targetSemantics.ts.
+// Parameters the bundled test adapter does not map. TLS key-share and
+// fragmentation extensions are classified per target in targetSemantics.ts.
 const TLS_KEY_SHARE_EXTENSIONS = ["key_share", "key-share", "keyShare"];
 const TLS_FRAGMENT_EXTENSIONS = [
   "fragment", "fragment_fallback_delay", "fragment-fallback-delay", "fragmentFallbackDelay",
@@ -32,7 +30,7 @@ function activeExtension(value: unknown): boolean {
   return true;
 }
 
-function checkExtensions(node: ProxyNode, target: "sing-box" | "xray"): string | undefined {
+function checkExtensions(node: ProxyNode): string | undefined {
   const settings = { ...node.extensions, ...node.settings };
   const reality = object(settings["reality-opts"] ?? settings.reality_opts);
   if (["vless", "vmess", "trojan", "hysteria2", "anytls", "tuic", "naive", "masque"].includes(node.protocol)) {
@@ -40,8 +38,8 @@ function checkExtensions(node: ProxyNode, target: "sing-box" | "xray"): string |
       activeExtension(settings[key]) || activeExtension(reality[key]) || activeExtension(settings[`tls.${key}`]));
     if (unsupported) return `当前核心不支持 TLS 扩展参数：${unsupported}`;
     // sing-box 1.15.0-beta.4 still accepts the legacy TLS fragmentation
-    // options and the VLESS adapter maps them; the Xray adapter does not.
-    if (!(node.protocol === "vless" && target === "sing-box")) {
+    // options and the VLESS adapter maps them.
+    if (node.protocol !== "vless") {
       const fragment = TLS_FRAGMENT_EXTENSIONS.find(key =>
         activeExtension(settings[key]) || activeExtension(reality[key]) || activeExtension(settings[`tls.${key}`]));
       if (fragment) return `当前核心不支持 TLS 扩展参数：${fragment}`;
@@ -55,15 +53,7 @@ function checkExtensions(node: ProxyNode, target: "sing-box" | "xray"): string |
   }
 }
 
-function desktopProfile(node: ProxyNode, target: "sing-box" | "xray"): { profile?: NodeProxyTestProfile; error?: string } {
-  if (node.protocol === "vless") {
-    if (target === "xray") {
-      const result = buildXrayTestOutbound(node);
-      return result.outbound ? { profile: { core: "xray", outbound: result.outbound } } : { error: result.error };
-    }
-    const result = buildSingBoxTestProfile(node);
-    return result.profile ? { profile: { core: "sing-box", ...result.profile } } : { error: result.error };
-  }
+function desktopProfile(node: ProxyNode): { profile?: NodeProxyTestProfile; error?: string } {
   const result = buildSingBoxTestProfile(node);
   return result.profile ? { profile: { core: "sing-box", ...result.profile } } : { error: result.error };
 }
@@ -78,13 +68,13 @@ export interface ProfileResult {
 
 // Only use a matching single-node render. Desktop-specific TLS/transport
 // extensions still require the stricter validators in the existing adapters.
-function nativeProfile(node: ProxyNode, target: "sing-box" | "xray"): NodeProxyTestProfile | undefined {
+function nativeProfile(node: ProxyNode): NodeProxyTestProfile | undefined {
   const native = node.submorph?.native;
   const ir = native?.outbound;
   const s = node.settings;
   const grpc = object(s["grpc-opts"] ?? s.grpc_opts);
   const network = String(s.network ?? "").toLowerCase();
-  if (!ir || native.target !== target || native.issues.length || ["xhttp", "splithttp", "split-http"].includes(network) ||
+  if (!ir || native.issues.length || ["xhttp", "splithttp", "split-http"].includes(network) ||
       s["reality-opts"] || s.reality_opts || s["ws-opts"] || s.ws_opts || s["ech-opts"] || s.ech_opts ||
       grpc.authority !== undefined || grpc.multiMode === true || grpc.multi_mode === true ||
       String(grpc["grpc-mode"] ?? "").toLowerCase() === "multi" ||
@@ -101,18 +91,6 @@ function nativeProfile(node: ProxyNode, target: "sing-box" | "xray"): NodeProxyT
       ir.detour || ir.tag !== "proxy") return;
 
   if (node.protocol === "vless") {
-    if (target === "xray") {
-      const account = object(ir.settings);
-      if (native.target !== "xray" || ir.protocol !== "vless" || !s.uuid || account.id !== s.uuid ||
-          account.address !== node.server || account.port !== node.port ||
-          account.encryption !== (s.encryption ?? "none") || account.flow !== s.flow) return;
-      const { address, port, ...user } = account;
-      // Use the bundled core's vnext shape even for a single account.
-      return { core: "xray", outbound: {
-        protocol: "vless", tag: "proxy", settings: { vnext: [{ address, port, users: [user] }] },
-        streamSettings: { ...object(ir.streamSettings) }, mux: { enabled: false },
-      } };
-    }
     if (ir.type !== "vless" || ir.server !== node.server || ir.server_port !== node.port || !s.uuid || ir.uuid !== s.uuid) return;
     if (ir.encryption !== undefined) return;
     const irFlow = typeof ir.flow === "string" && ir.flow ? ir.flow : undefined;
@@ -124,7 +102,7 @@ function nativeProfile(node: ProxyNode, target: "sing-box" | "xray"): NodeProxyT
     if (irPacket !== packet) return;
     return { core: "sing-box", outbound: { ...ir, tag: "proxy" } };
   }
-  if (native.target !== "sing-box" || ir.server !== node.server || ir.server_port !== node.port ||
+  if (ir.server !== node.server || ir.server_port !== node.port ||
       s.tls === false || ir.password !== s.password || ir.uuid !== s.uuid || ir.username !== s.username) return;
   switch (node.protocol) {
     case "ss":
@@ -158,9 +136,9 @@ export function buildNodeProxyTestProfile(node: ProxyNode): ProfileResult {
       field: f.field, category: f.category, compatibility: f.status, origin: "nodesift" });
   }
   if (diagnostics.length) return { ...result, error: diagnostics[0].message };
-  const error = checkExtensions(node, target);
-  const primary = error ? undefined : nativeProfile(node, target);
-  const built = error ? { error, profile: undefined } : primary ? { profile: primary } : desktopProfile(node, target);
+  const error = checkExtensions(node);
+  const primary = error ? undefined : nativeProfile(node);
+  const built = error ? { error, profile: undefined } : primary ? { profile: primary } : desktopProfile(node);
   const profile = built.profile;
   if (native && native.target === target) {
     for (const issue of native.issues) {
@@ -187,27 +165,16 @@ export function buildNodeProxyTestProfile(node: ProxyNode): ProfileResult {
   const generator = primary ? "submorph" : "desktop";
   const outbound = profile.outbound;
   if (!outbound) return { ...result, profile, generator };
-  if (target === "xray") {
-    const stream = object(outbound.streamSettings);
-    if (typeof s.tfo === "boolean") stream.sockopt = { ...object(stream.sockopt), tcpFastOpen: s.tfo };
-    if (object(s["grpc-opts"])["grpc-mode"] === "multi" || object(s.grpc_opts)["grpc-mode"] === "multi") {
-      stream.grpcSettings = { ...object(stream.grpcSettings), multiMode: true };
-    }
-    if ((s["packet-encoding"] ?? s.packet_encoding) === "xudp") {
-      outbound.mux = { enabled: true, concurrency: -1, xudpConcurrency: 1, xudpProxyUDP443: s.flow === "xtls-rprx-vision" ? "reject" : "allow" };
-    }
-  } else {
-    if (s.udp === false) outbound.network = "tcp";
-    if (typeof s.tfo === "boolean") outbound.tcp_fast_open = s.tfo;
-    const transport = object(outbound.transport);
-    if (transport.type === "http") {
-      const network = String(s.network ?? "").toLowerCase();
-      const camouflage = s["http-opts"] !== undefined || s.http_opts !== undefined
-        || (network === "http" && s["h2-opts"] === undefined && s.h2_opts === undefined);
-      const method = object(s["http-opts"] ?? s.http_opts ?? s["h2-opts"] ?? s.h2_opts).method;
-      const resolved = typeof method === "string" && method ? method : camouflage ? "GET" : undefined;
-      if (resolved) outbound.transport = { ...transport, method: resolved };
-    }
+  if (s.udp === false) outbound.network = "tcp";
+  if (typeof s.tfo === "boolean") outbound.tcp_fast_open = s.tfo;
+  const transport = object(outbound.transport);
+  if (transport.type === "http") {
+    const network = String(s.network ?? "").toLowerCase();
+    const camouflage = s["http-opts"] !== undefined || s.http_opts !== undefined
+      || (network === "http" && s["h2-opts"] === undefined && s.h2_opts === undefined);
+    const method = object(s["http-opts"] ?? s.http_opts ?? s["h2-opts"] ?? s.h2_opts).method;
+    const resolved = typeof method === "string" && method ? method : camouflage ? "GET" : undefined;
+    if (resolved) outbound.transport = { ...transport, method: resolved };
   }
   return { ...result, profile, generator };
 }
