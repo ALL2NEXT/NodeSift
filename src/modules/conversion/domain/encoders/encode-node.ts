@@ -1,3 +1,4 @@
+import { chained, targetSemantics, type TargetField } from "../../../../shared/model/target-semantics.ts";
 import { diagnostic, type ConversionStatus, type Diagnostic } from "../../../../shared/model/diagnostic.ts";
 import { nodeToMap, type ProxyNode } from "../../../../shared/model/proxy-node.ts";
 import { validateProxyNode } from "../validation.ts";
@@ -23,42 +24,47 @@ function nodeContext(node: ProxyNode, stage: string) {
   };
 }
 
-function encodedPaths(values: Record<string,unknown>, prefix = ""): string[] {
-  return Object.entries(values).flatMap(([key,value]) => {
-    const path = prefix + key;
-    if (path === "udp") return [];
-    return value && typeof value === "object" && !Array.isArray(value)
-      ? encodedPaths(value as Record<string,unknown>, path + ".") : [path];
-  });
-}
-
 export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
   const raw = node.raw as Record<string, unknown> | null;
-  if (node.submorph?.chain || node.extensions.detour || node.extensions["dialer-proxy"] ||
-      node.settings["dialer-proxy"] || node.settings.detour || raw?.["dialer-proxy"] || raw?.detour || raw?.proxySettings ||
-      (raw?.streamSettings as {sockopt?: {dialerProxy?: string}})?.sockopt?.dialerProxy) {
+  if (chained(node)) {
     return { node, uri: null, status: "unsupported", fieldCompatibility: [], diagnostics: [
-      diagnostic(nodeContext(node, "encode"), "proxy_chain", "warning", "A chained proxy cannot be shared independently.", raw?.["dialer-proxy"] ? "dialer-proxy" : "detour"),
+      { ...diagnostic(nodeContext(node, "encode"), "proxy_chain", "warning", "A chained proxy cannot be shared independently.",
+        raw?.["dialer-proxy"] ? "dialer-proxy" : "detour"), target: "uri", category: "unsupported", origin: "nodesift" },
     ] };
   }
-  const diagnostics = validateProxyNode(node);
+  const semantics = targetSemantics(node, "uri");
+  const diagnostics: Diagnostic[] = validateProxyNode(node).map(d => ({ ...d, target: "uri", category: "invalid", origin: "nodesift" }));
+  for (const field of semantics) {
+    if (field.category !== "invalid" && !(field.field === "xudp" && field.category === "semantic_loss")) continue;
+    diagnostics.push({
+      ...diagnostic(nodeContext(node, "validate"), "invalid_parameter", "error", field.reason, field.field),
+      target: "uri", category: field.category, compatibility: field.status, origin: "nodesift",
+    });
+  }
   if (diagnostics.some(item => item.severity === "error")) {
-    return { node, uri: null, status: "invalid", diagnostics, fieldCompatibility: [] };
+    const status = diagnostics.some(d => d.category === "invalid") ? "invalid" : "unsupported";
+    return { node, uri: null, status, diagnostics, fieldCompatibility: semantics };
   }
 
   let uri: string | null = null;
   let encodedFields: string[] = [];
   try {
-    const core = exportSubmorph(node);
-    if (core) {
-      uri = core;
-      encodedFields = encodedPaths(node.settings).filter(field => node.protocol !== "hysteria2" || field !== "alpn");
-    } else {
-      diagnostics.push(diagnostic(nodeContext(node, "encode"), "desktop_compatibility", "info",
-        "A desktop-specific format or extension requires the compatibility codec."));
-      const encoded = encodeNodeWithReport(nodeToMap(node), node.protocol);
-      uri = encoded.uri;
-      encodedFields = encoded.encodedFields;
+    const native = exportSubmorph(node);
+    // Audit real encoder reads. Presence in a projection does not prove
+    // that the share format actually represented a setting.
+    const desktop = encodeNodeWithReport(nodeToMap(node), node.protocol);
+    encodedFields = desktop.encodedFields;
+    uri = native ?? desktop.uri;
+    for (const issue of node.submorph?.uriIssues ?? []) {
+      const rules = semantics.filter(f => issue.field?.split(", ").includes(f.field.split(".")[0]));
+      const category = rules.length && rules.every(f => f.category === rules[0].category) ? rules[0].category : "unsupported";
+      diagnostics.push({ ...diagnostic(nodeContext(node, "submorph.uri"), "native_projection", "info",
+        "Submorph URI renderer reported " + issue.kind + ". Checked against desktop semantics.", issue.field ?? undefined),
+        target: "uri", origin: "submorph", category });
+    }
+    if (!native) {
+      diagnostics.push({ ...diagnostic(nodeContext(node, "encode"), "desktop_compatibility", "info",
+        "A desktop-specific format or extension requires the compatibility codec."), target: "uri", origin: "nodesift" });
     }
   } catch (error) {
     diagnostics.push(diagnostic(
@@ -69,7 +75,18 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
     ));
   }
 
-  const fieldCompatibility = collectCompatibility(node, encodedFields);
+  const report = new Map<string, TargetField>();
+  for (const f of collectCompatibility(node, encodedFields)) {
+    const category = f.status === "unknown" ? "unsupported"
+      : f.status === "not_representable" || f.status === "conflict" ? "semantic_loss"
+      : f.status === "default_omitted" ? "default"
+      : f.status === "not_applicable" ? "disabled" : "represented";
+    report.set(f.field, { ...f, target: "uri", reason: f.reason ?? "", category });
+  }
+  for (const f of semantics) {
+    if (report.get(f.field)?.status !== "conflict") report.set(f.field, f);
+  }
+  const fieldCompatibility = [...report.values()];
   for (const field of fieldCompatibility) {
     if (field.status !== "not_representable" && field.status !== "unknown" && field.status !== "conflict") continue;
     diagnostics.push({
@@ -84,7 +101,8 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
             : `Field "${field.field}" was not consumed by the URI encoder: ${field.reason}`,
         field.field,
       ),
-      compatibility: field.status,
+      compatibility: field.status, category: field.category, target: "uri",
+      origin: "nodesift",
     });
   }
 

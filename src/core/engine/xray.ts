@@ -124,7 +124,14 @@ function streamSettings(node: ProxyNode, settings: JsonObject): JsonObject {
   const raw = text(settings, "network", "transport")?.toLowerCase() ?? "tcp";
   const network = ({ raw: "tcp", none: "tcp", splithttp: "xhttp", "split-http": "xhttp", "http-upgrade": "httpupgrade" } as Record<string, string>)[raw] ?? raw;
   const stream: JsonObject = { network };
-  if (network === "xhttp") {
+  if (network === "http" && settings["http-opts"]) {
+    const opts = object(settings["http-opts"]);
+    const headers = { ...object(opts.headers), ...(opts.host ? { Host: opts.host } : {}) };
+    stream.network = "raw";
+    stream.rawSettings = { header: { type: "http", request: {
+      method: opts.method ?? "GET", path: Array.isArray(opts.path) ? opts.path : [opts.path ?? "/"], headers,
+    } } };
+  } else if (network === "xhttp") {
     stream.xhttpSettings = xhttpOptions(settings);
   } else if (network === "ws") {
     const opts = object(settings["ws-opts"] ?? settings.ws_opts);
@@ -148,7 +155,7 @@ function streamSettings(node: ProxyNode, settings: JsonObject): JsonObject {
     stream.grpcSettings = {
       ...(text(opts, "grpc-service-name", "service-name", "service_name") ? { serviceName: text(opts, "grpc-service-name", "service-name", "service_name") } : {}),
       ...(text(opts, "authority") ? { authority: text(opts, "authority") } : {}),
-      ...(String(settings.mode ?? "").toLowerCase() === "multi" || enabled(opts.multiMode ?? opts.multi_mode) ? { multiMode: true } : {}),
+      ...(String(opts["grpc-mode"] ?? settings.mode ?? "").toLowerCase() === "multi" || enabled(opts.multiMode ?? opts.multi_mode) ? { multiMode: true } : {}),
     };
   } else if (network === "httpupgrade") {
     const opts = object(settings["http-upgrade-opts"] ?? settings.http_upgrade_opts);

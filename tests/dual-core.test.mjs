@@ -205,3 +205,23 @@ test("XHTTP node carries an HTTP request through the actual bundled Xray", { ski
   });
   assert.equal(body, "xhttp-proxy-ok");
 });
+
+test("bundled cores accept IR-derived HTTP, XUDP, gRPC, TCP-only and implicit TLS profiles", { skip: !hasXray }, async () => {
+  const outbound = options => profile("proxies:\n  - " + JSON.stringify({
+    name:"example", server:"edge.example", port:443, ...options,
+  })).profile.outbound;
+  await checkXray(outbound({type:"vless", uuid, tls:true, tfo:false, xudp:true, network:"http",
+    "http-opts":{method:"GET",path:["/"]}}));
+  await checkXray(outbound({type:"vless", uuid, tls:true, network:"grpc",
+    "grpc-opts":{"grpc-service-name":"test","grpc-mode":"gun"}}));
+  const binary = path.join(path.dirname(xray), "sing-box.exe");
+  for (const row of [
+    {type:"vmess",uuid,udp:false, network:"http","http-opts":{method:"GET", path:["/"]}},
+    {type:"hysteria2",auth:"fixture",tls:false},
+  ]) {
+    const check = spawnSync(binary, ["check", "-c", "stdin"], {
+      input: JSON.stringify({ outbounds:[outbound(row)] }), encoding:"utf8", timeout:10000,
+    });
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+  }
+});

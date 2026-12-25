@@ -147,6 +147,7 @@ function buildTransport(settings: NodeMap): JsonObject | undefined {
     const host = listValue(options.host);
     return {
       type: "http",
+      ...(options.method ? { method: options.method } : {}),
       path: stringValue(options, "path") ?? "/",
       ...(host.length ? { host } : {}),
       ...(headersValue(options.headers) ? { headers: headersValue(options.headers) } : {}),
@@ -260,7 +261,7 @@ function buildOutbound(node: ProxyNode, settings: NodeMap): JsonObject {
     }
     case "trojan": {
       const password = requiredString(settings, ["password"], "Trojan 密码");
-      const forcedTls = buildTls(settings, true);
+      const forcedTls = settings.tls === false ? undefined : buildTls(settings, true);
       return {
         ...base,
         type: "trojan",

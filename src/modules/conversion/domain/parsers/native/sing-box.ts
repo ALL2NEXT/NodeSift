@@ -84,7 +84,18 @@ export function normalizeSingBox(
   moveAlias(settings, "keep_alive_period", "keep-alive-period");
   if (protocol === "masque" && settings.profile === undefined) settings.profile = "cloudflare";
 
-  mapTls(settings, extensions, raw.tls);
+  if (source.format.startsWith("sing-box") && raw.network != null) {
+    // sing-box network selects allowed traffic. transport.type selects framing.
+    const networks = list(raw.network);
+    if (networks.length === 1 && networks[0] === "tcp") settings.udp = false;
+    else if (networks.length === 1 && networks[0] === "udp") settings["network-list"] = ["udp"];
+    else if (!(networks.length === 2 && networks.includes("tcp") && networks.includes("udp"))) {
+      settings["network-list"] = networks;
+    }
+    delete settings.network;
+  }
+  if (typeof raw.tls === "boolean") settings.tls = raw.tls;
+  else mapTls(settings, extensions, raw.tls);
   const transport = object(raw.transport);
   if (Object.keys(transport).length) {
     mapTransport(settings, extensions, scalar(transport.type), transport);

@@ -87,6 +87,7 @@ export function mapTransport(settings: NodeMap, extensions: NodeMap, rawType: st
   move(options, mapped, "path");
   move(options, mapped, "host");
   move(options, mapped, "headers");
+  if (network === "http") move(options, mapped, "method");
   if (network === "grpc") {
     move(options, mapped, "service_name", "grpc-service-name");
     move(options, mapped, "serviceName", "grpc-service-name");
@@ -100,7 +101,8 @@ export function mapTransport(settings: NodeMap, extensions: NodeMap, rawType: st
   if (network === "xhttp") {
     Object.assign(mapped, options);
   } else {
-    const consumed = new Set(["path", "host", "headers"]);
+    const consumed = new Set(["type", "path", "host", "headers"]);
+    if (network === "http") consumed.add("method");
     if (network === "grpc") { consumed.add("service_name"); consumed.add("serviceName"); }
     if (network === "ws") {
       consumed.add("max_early_data"); consumed.add("maxEarlyData");

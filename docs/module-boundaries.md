@@ -16,7 +16,14 @@
 
 模块引用关系以 `api.ts` 为边界。应用入口通过各模块 `composition.ts` 注入具体存储、IPC、对话框及跨模块操作。Worker 入口由 `src/app/main.ts` 的静态 URL 注册到 `src/workers/conversion.worker.ts`，Worker 自身只通过 conversion API 解析和编码。
 
-转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM。主窗口使用随节点返回的 URI 进行重命名。Node 测试直接加载同一个 WASM 文件。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。跨线程的 `submorph` 只供转换与重命名使用，不进入原生 IPC 或丢失字段日志。
+转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM。主窗口使用随节点返回的 URI 进行重命名。Node 测试直接加载同一个 WASM 文件。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。Worker 内的 Rust 适配器在完整 `Proxy` 存活时分别生成分享链接与测试出站。上游 `Proxy` 未实现 Serde，跨线程传递的是节点投影、各目标结果和不含原文的诊断，禁止把整个对象写入原生 IPC 或日志。测试只传送筛选后的单个出站或端点。
+
+### 转换诊断与测试出站
+
+- `shared/model/target-semantics.ts` 按协议、目标、传输方式和选项值判断。URI 导出还检查编码器实际读取的字段。日志中的 `origin` 区分 submorph 与 NodeSift，`target` 区分 URI、Xray、sing-box。元数据、等价默认值和显式禁用的子参数保留分类，不计入有损字段。日志不写入认证冲突原值。
+- `core/engine/profile.ts` 优先使用 Rust 在无策略配置中生成的出站。特殊扩展与未能直接渲染的节点走受限适配器。按原有规则 VLESS 使用 Xray，其他协议使用 sing-box。无法保持转发约束时阻止代理测试，直连探测仍独立可用。
+- 默认值核对位置见 `third_party/submorph/src/input/clash.rs`（Hysteria2 隐式 TLS）、`output/links.rs`（HTTP 伪装）、`third_party/xray-core/transport/internet/headers/http/config.go`（GET）、`transport/internet/grpc/dial.go`（单流）及 `third_party/sing-box/transport/v2rayhttp/client.go`（PUT）。Xray 的 XUDP 管理与 TCP 复用分别由 `app/proxyman/outbound/handler.go` 控制。
+- `tests/target-semantics.test.mjs` 使用 18 个字段、16 组脱敏样例。原始日志已隐藏认证值，等值与冲突场景分别验证。样例为行为对照，不能替代真实节点连通性验证。
 
 ## 存储和写入
 

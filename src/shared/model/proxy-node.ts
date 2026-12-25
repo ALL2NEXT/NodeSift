@@ -16,6 +16,18 @@ export type ProxyProtocol =
   | "wireguard"
   | "masque";
 
+export interface TargetIssue {
+  field: string | null;
+  kind: string;
+}
+
+export interface NativeProjection {
+  target: "sing-box" | "xray";
+  outbound: NodeMap | null;
+  issues: TargetIssue[];
+  opaque: string[];
+}
+
 export interface NodeSource {
   readonly sourceId: string;
   readonly sourceName?: string;
@@ -34,7 +46,14 @@ export interface BaseProxyNode<P extends ProxyProtocol, S extends NodeMap> {
   readonly sources: readonly NodeSource[];
   readonly raw: unknown;
   /** Private submorph proxy and share link for worker transfer and lossless rename. Contains credentials. */
-  readonly submorph?: { proxy: NodeMap; uri: string | null; chain: boolean };
+  readonly submorph?: {
+    proxy: NodeMap;
+    uri: string | null;
+    chain: boolean;
+    uriIssues: TargetIssue[];
+    native: NativeProjection | null;
+  };
+  readonly metadata?: Readonly<NodeMap>;
   readonly extensions: Readonly<NodeMap>;
 }
 
@@ -120,20 +139,38 @@ export function createProxyNode(input: {
   raw: unknown;
   extensions?: NodeMap;
   ordinal?: number;
+  metadata?: Readonly<NodeMap>;
 }): ProxyNode | null {
   const protocol = normalizeProtocol(input.protocol);
   if (!protocol) return null;
   const name = input.name.trim() || `${protocol} ${input.server}:${input.port}`;
+  const settings = { ...input.settings };
+  const extensions = { ...input.extensions };
+  const region = settings.region ?? extensions.region ?? input.metadata?.region;
+  delete settings.region;
+  delete extensions.region;
+  if (protocol === "hysteria2") {
+    settings.password ??= settings.auth ?? settings["auth-str"];
+    // Clash treats TLS as intrinsic even for a generic template with tls=false.
+    // An explicitly disabled sing-box TLS object is a different input contract.
+    if (/^(clash|mihomo)-/.test(input.source.format) && settings.tls === false) {
+      settings.tls = true;
+    }
+  }
+  if (protocol === "vless" || protocol === "vmess") {
+    if (settings.xudp === true && settings.packet_encoding == null) settings["packet-encoding"] ??= "xudp";
+  }
   const node = {
     id: nodeIdFor(input.source, protocol, input.server, input.port, name, input.ordinal ?? 0),
     protocol,
     name,
     server: input.server.trim(),
     port: input.port,
-    settings: input.settings,
+    settings,
+    ...(region != null ? { metadata: { region } } : {}),
     sources: [input.source],
     raw: input.raw,
-    extensions: input.extensions ?? {},
+    extensions,
   } as ProxyNode;
   return node;
 }

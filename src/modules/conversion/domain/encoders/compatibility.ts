@@ -1,10 +1,12 @@
-import type { FieldCompatibilityStatus } from "../../../../shared/model/diagnostic.ts";
+import type { ConversionTarget, DiagnosticCategory, FieldCompatibilityStatus } from "../../../../shared/model/diagnostic.ts";
 import type { NodeMap, ProxyNode } from "../../../../shared/model/proxy-node.ts";
 
 export interface FieldCompatibilityRecord {
   field: string;
   status: FieldCompatibilityStatus;
   reason?: string;
+  target?: ConversionTarget;
+  category?: DiagnosticCategory;
 }
 
 type FieldValueMap = Map<string, unknown>;
