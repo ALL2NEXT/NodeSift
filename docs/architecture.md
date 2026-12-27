@@ -1,6 +1,6 @@
 # NodeSift 工程架构
 
-NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和 CSS，Web Worker 执行批量转换。Rust 负责原生 HTTP、测试内核、GeoIP、桌面文件和屏幕捕获。Vite 生产构建将业务 HTML 片段拼入入口并按 `src/app/styles.css` 中的顺序合并样式。Tauri 使用 `dist/` 和资源清单生成 NSIS 安装包。
+NodeSift 是 Windows x64 上的 Tauri 2 应用。WebView2 运行 TypeScript、原生 DOM 和 CSS，Web Worker 执行批量转换。Rust 负责原生 HTTP、测试内核、GeoIP、桌面文件和屏幕捕获。Vite 生产构建将业务 HTML 片段拼入入口并按 `src/app/styles.css` 中的顺序合并样式。Tauri 使用 `dist/` 和资源清单生成 NSIS 安装包。
 
 | TypeScript 目录 | 职责 | 状态所有权 |
 | --- | --- | --- |
@@ -10,23 +10,31 @@ NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和
 | `modules/node` | 节点语义身份、行 ID、集合、通用名称更新和手动清洗 | 唯一的节点行集合与清洗配置 |
 | `modules/rename` | 重命名设置迁移、数据聚合、入口/出口/线路标签生成、三段名称组合和当前节点列表的重命名 | 重命名字段设置；节点集合仍由 node 持有 |
 | `modules/testing` | 六类测试计划和可用性、并行任务、结果读接口、测试设置 | 各节点各测试的状态与结果 |
-| `modules/location` | 名称地区、入口及出口查询优先级、GeoIP/API 调用和 IP 查询队列 | 节点地区码、两侧 IP 缓存及地区设置 |
+| `modules/location` | 按名称识别地区、入口及出口的查询方式、GeoIP/API 调用和 IP 查询队列 | 节点地区码、两侧 IP 缓存及地区设置 |
 | `modules/import` | 剪贴板、文本传入和拖放、二维码图像、摄像头与截图 | 输入文本及扫码会话 |
-| `modules/export` | 当前节点列表的 DOM 快照、TXT、Excel、PNG、有损 JSON | 当前导出任务状态 |
-| `modules/output` | 列配置、列宽、列投影、虚拟行、表头和汇总 | 节点列表投影和表格显示配置 |
+| `modules/export` | 表格快照、URI 复制、TXT、Excel、PNG、运行日志和有损转换 JSON | 当前导出任务状态 |
+| `modules/output` | 列配置、列宽、列投影、虚拟行、表头和导出用离屏表格 | 节点列表投影和表格显示配置 |
 | `modules/settings` | 设置窗口、分类导航和搜索 | 窗口导航选择 |
 | `core` / `shared` | IPC 传输、桌面插件适配、存储和 Mihomo 配置适配。共享模型、公共样式及工具 | 模块通过各自的端口维护业务状态 |
 | `workers` | 接收转换和取消消息，调用转换模块 API | Worker 内当前消息对应的中止控制器 |
 
-## 统一转换
+## 从输入到节点行
 
-1. 导入 UI 调用 `detectSubscriptionInput`，区分 HTTP(S) 地址与本地片段。应用注入同一 Worker 给批次转换和订阅内容探测使用。
-2. `conversion/domain/pipeline.ts` 的同步和异步入口推进同一个解析过程。异步入口在片段之间让出执行权，以处理 Worker 取消消息。
-3. 注册表按既有顺序识别 Clash/mihomo、sing-box、VMess 及节点 URI。结构化适配器处理各自字段和多服务器、多用户或 WireGuard peer。VMess JSON 和 Base64 URI 共用基本协议字段归一化。
-4. 标准化结果进入 `ProxyNode`。可选语义去重合并来源，随后校验及编码。分协议编码器使用每次调用独立的字段跟踪，兼容性分析从实际读取字段及节点扩展生成诊断。
-5. 应用用转换结果替换节点集合，并触发地区识别。桌面转换显式关闭可选去重。手动清洗按已启用的清洗规则处理节点，并保留重复项中的第一行，包含无可导出 URI 的节点。
+1. [输入识别](../src/modules/conversion/domain/input/split-input.ts) 在主窗口展开输入，分离本地内容和规范化后的 HTTP(S) 订阅地址。相同订阅地址只拉取一次。下载正文中的 HTTP(S) 地址不会触发下一轮下载。
+2. [转换会话](../src/modules/conversion/application/session.ts) 先重置旧结果，按来源处理拉取、取消、容量和错误。订阅内容探测和整批转换使用同一个 Worker 工厂。每次调用 `convertInWorker` 都创建独立 Worker，收到结果或出错后终止。转换 API 默认按语义去重，桌面会话显式传入 `deduplicate: false`，保留后续手动清洗所需的原始行。
+3. Worker 调用 `convertSourcesAsync`，与同步转换共用 [pipeline.ts](../src/modules/conversion/domain/pipeline.ts) 的解析步骤，在片段之间处理取消。每个来源单独预处理，整批共享节点数上限。
+4. [解析入口](../src/modules/conversion/domain/parsers/registry.ts) 对 URI 逐条处理，对结构化配置按片段处理。[Submorph 适配器](../submorph/src/lib.rs) 在本地 WASM 内调用解析库，提取 `Config.proxies`，生成 Mihomo 映射和分享链接。桌面端只在 Worker 中初始化 WASM。
+5. [转换适配层](../src/modules/conversion/domain/submorph.ts) 直接投影符合条件的简单链接，其他输入结合兼容解析器保留来源、扩展字段和逐行诊断。随后按 `ProxyNode` 校验并编码。URI 能否导出和 Mihomo 能否测试分别判定，无法编码的节点仍可保留在表格中。
+6. `app/main.ts` 把结果交给 `node` 替换行集合，再触发地区识别。重命名通过注入的 `encodeProxyNode` 更新链接，保留原始名称和诊断。可复用的原生链接会更新名称片段，VMess 名称嵌在载荷中，改名后重新编码。
 
-表格和 rename 共用 location 提供的节点地区摘要。rename 通过 node API 更新当前节点列表中的名称，并使用 app 注入的 conversion URI 编码操作；原始名称及解析诊断保留在节点行中。导出模块从表格获取对应的快照，完整渲染虚拟列表时使用临时离屏表格。
+## 从测试到列表刷新
+
+- [调度器](../src/modules/testing/application/scheduler.ts) 每批准备一次测试参数，按节点检查前置条件。每项测试有独立的固定并发数。界面每次启动一项，调度 API 也接受多项，组合执行时取各项并发数的最小值。
+- [原生协调器](../src-tauri/src/modules/testing/coordinator.rs) 接收同一节点的探针组。直连探针无需代理，组内代理探针串行使用同一个 Mihomo 进程。并发节点可以共享解压出的内核文件，每个节点组各自启动进程。详见 [IPC 契约](ipc-contracts.md)。
+- `testing` 按行 ID 和探针种类保存结果。移除行会删除对应状态，导入新批次会使旧任务的写入失效。清空前端结果不能保证已经发出的原生请求立即终止。
+- [地区服务](../src/modules/location/application/service.ts) 为按原始名称识别的地区建立索引，表格和重命名共同读取。只有入口和出口结果需要安排 IP 地区查询。待查询地址按方向和 IP 去重，每批最多取 128 项，再按入口和出口分别调用查询端口。
+- [表格](../src/modules/output/ui/table.ts) 只为已挂载的变更行安排刷新。滚动和行更新共用动画帧，整表刷新优先。进度显示另外按帧合并，任务完成时立即写入最终状态。设置、列或节点集合变化可触发完整视口刷新。
+- 普通浏览复用虚拟行，自动列宽对大列表抽样。Excel 和 PNG 导出先刷新待处理的视图，再为虚拟列表创建全部行的临时离屏表格，快照完成后移除。URI 和日志导出无需整表快照。
 
 主界面采用顶部操作工具栏、中央全宽表格和底部折叠日志/状态栏。业务操作仍由各自模块管理，公共菜单只提供键盘、焦点和视口定位等 DOM 交互。导入、设置和二维码使用原生 dialog。布局约束与浏览器验证范围见 [主界面布局规范](main-ui.md)。
 
@@ -43,6 +51,6 @@ NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和
 | `infrastructure/engine` | Mihomo 最小配置封装、环回进程及临时目录生命周期 |
 | `shared` | IPC 错误序列化 |
 
-TypeScript 的 `core/engine/profile.ts` 优先直接使用 submorph 返回的原生 Mihomo proxy 映射，并结合 `target-semantics.ts` 判断内核兼容性。原生端只接收一个 `proxy` 对象，不保留核心类型或出站/端点双结构。测试前置条件与网络任务结果由不同状态表示。Rust 进程和临时配置由同一对象持有，作用域退出后回收。
+[测试配置生成器](../src/core/engine/profile.ts) 先校验节点和目标字段语义，再优先复用 Submorph 返回的 Mihomo 映射，缺少映射时尝试桌面适配器。每个代理探针只传一个 `proxy` 对象。未知提供方字段可随原生映射传入，诊断标注其语义未经验证。配置和分享链接可能包含认证信息，不能作为日志或偏好值写入。
 
 新增输入格式时查找转换注册表。新增测试字段时同时查找测试计划、原生探针、IPC 及表格投影。新增持久化字段时在拥有该字段的业务中迁移，并补充历史数据用例。详见[模块边界](module-boundaries.md)、[依赖图](dependency-graph.md)、[IPC 契约](ipc-contracts.md)及[资源说明](third-party-resources.md)。
