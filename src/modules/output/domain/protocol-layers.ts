@@ -108,6 +108,7 @@ export function getProtocolLayers(node: ProxyNode): ProtocolLayers {
     case "trojan":
       return { security: security ?? "tls", transport };
     case "hysteria2":
+    case "hysteria":
       return { security: "tls", transport: "quic" };
     case "anytls":
       return { security: "tls", transport: "tcp" };
@@ -120,10 +121,31 @@ export function getProtocolLayers(node: ProxyNode): ProtocolLayers {
       return { security: null, transport: "udp" };
     case "ss":
       return shadowsocksLayers(settings);
+    case "ssr":
+      return { security: null, transport: "tcp" };
     case "socks":
     case "socks4":
     case "socks4a":
     case "socks5":
+    case "ssh":
+    case "snell":
       return { security: "none", transport: "tcp" };
+    case "http":
+      return { security: tlsEnabled(settings) ? "tls" : "none", transport: "tcp" };
+    case "mieru":
+      return { security: null, transport: normalizeTransport(settings.transport) ?? "tcp" };
+    case "shadowquic":
+      return { security: "tls", transport: "quic" };
+    case "openvpn":
+    case "tailscale":
+    case "zerotier":
+    case "easytier":
+      return { security: null, transport: "udp" };
+    case "gost-relay":
+    case "sudoku":
+    case "trusttunnel":
+      return { security, transport };
+    default:
+      return { security, transport };
   }
 }

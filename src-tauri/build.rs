@@ -1,9 +1,5 @@
 fn main() {
-    for path in [
-        "../third_party/sing-box",
-        "../scripts/build-engines.mjs",
-        "resources/libcronet.dll",
-    ] {
+    for path in ["../third_party/mihomo", "../scripts/build-engines.mjs"] {
         println!("cargo:rerun-if-changed={path}");
     }
     let status = std::process::Command::new("node")

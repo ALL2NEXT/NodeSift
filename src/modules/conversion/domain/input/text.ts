@@ -1,6 +1,6 @@
 // 与 Android SubscriptionTextNormalizer 保持一致：配置内的 URL 和编码字段不参与展开。
-const URI = /(?:vless|vmess|trojan|hysteria2|hy2|anytls|tuic|naive(?:\+https)?|wireguard|wg|masque|ss|socks(?:4a|4|5)?|https?)\\?:\/\/[^\s<>"`]+/gi;
-const URI_LIST_SEPARATOR = /[,;，；](?=(?:https?|vless|vmess|trojan|hysteria2|hy2|anytls|tuic|naive(?:\+https)?|wireguard|wg|masque|ss|socks(?:4a|4|5)?)\\?:\/\/)/gi;
+const URI = /(?:vless|vmess|trojan|hysteria2|hysteria|hy2|hy|anytls|tuic|naive(?:\+(?:https|quic))?|wireguard|wg|masque|ssr|ss|socks(?:4a|4|5h|5)?|snell|ssh|https?)\\?:\/\/[^\s<>"`]+/gi;
+const URI_LIST_SEPARATOR = /[,;，；](?=(?:https?|vless|vmess|trojan|hysteria2|hysteria|hy2|hy|anytls|tuic|naive(?:\+(?:https|quic))?|wireguard|wg|masque|ssr|ss|socks(?:4a|4|5h|5)?|snell|ssh)\\?:\/\/)/gi;
 const YAML_KEY = /^[A-Za-z_][A-Za-z0-9_-]*\s*:(?:\s.*|$)/;
 const YAML_LIST = /^-\s+(?:[A-Za-z_][A-Za-z0-9_-]*\s*:.*|\{.*)/;
 const ENCODED_TOKEN = /(?<!\S)(?:base64:)?[A-Za-z0-9+/_=-]{8,}(?!\S)/g;

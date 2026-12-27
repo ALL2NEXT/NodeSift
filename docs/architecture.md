@@ -15,7 +15,7 @@ NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和
 | `modules/export` | 当前节点列表的 DOM 快照、TXT、Excel、PNG、有损 JSON | 当前导出任务状态 |
 | `modules/output` | 列配置、列宽、列投影、虚拟行、表头和汇总 | 节点列表投影和表格显示配置 |
 | `modules/settings` | 设置窗口、分类导航和搜索 | 窗口导航选择 |
-| `core` / `shared` | IPC 传输、桌面插件适配、存储和双内核配置。共享模型、公共样式及工具 | 模块通过各自的端口维护业务状态 |
+| `core` / `shared` | IPC 传输、桌面插件适配、存储和 Mihomo 配置适配。共享模型、公共样式及工具 | 模块通过各自的端口维护业务状态 |
 | `workers` | 接收转换和取消消息，调用转换模块 API | Worker 内当前消息对应的中止控制器 |
 
 ## 统一转换
@@ -40,9 +40,9 @@ NodeSift 是 Windows Tauri 2 应用。WebView 运行 TypeScript、原生 DOM 和
 | `modules/location` | 请求调度、GeoIP 解析、适用地址校验、API 查询和缓存 |
 | `modules/file` / `modules/capture` | 路径与大小校验、文件读写、窗口隐藏及显示与截图编码 |
 | `infrastructure/network` | DNS 解析、地址绑定 HTTP 客户端和响应读取 |
-| `infrastructure/engine` | sing-box 配置封装、环回进程及临时目录生命周期 |
+| `infrastructure/engine` | Mihomo 最小配置封装、环回进程及临时目录生命周期 |
 | `shared` | IPC 错误序列化 |
 
-TypeScript 的 `core/engine/profile.ts` 根据 `ProxyNode` 判断可用配置和选核。原生端执行请求中的内核类型，同时为历史缺省参数保留 sing-box 回退。测试前置条件与网络任务结果由不同状态表示。Rust 进程和临时配置由同一对象持有，作用域退出后回收。
+TypeScript 的 `core/engine/profile.ts` 优先直接使用 submorph 返回的原生 Mihomo proxy 映射，并结合 `target-semantics.ts` 判断内核兼容性。原生端只接收一个 `proxy` 对象，不保留核心类型或出站/端点双结构。测试前置条件与网络任务结果由不同状态表示。Rust 进程和临时配置由同一对象持有，作用域退出后回收。
 
 新增输入格式时查找转换注册表。新增测试字段时同时查找测试计划、原生探针、IPC 及表格投影。新增持久化字段时在拥有该字段的业务中迁移，并补充历史数据用例。详见[模块边界](module-boundaries.md)、[依赖图](dependency-graph.md)、[IPC 契约](ipc-contracts.md)及[资源说明](third-party-resources.md)。

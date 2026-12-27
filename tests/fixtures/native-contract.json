@@ -3,9 +3,7 @@
     "server": "example.test",
     "port": 443,
     "kind": "url204",
-    "core": "sing-box",
-    "outbound": { "type": "direct", "tag": "proxy" },
-    "endpoint": null,
+    "proxy": { "name": "proxy", "type": "direct" },
     "url": "https://example.test/204",
     "timeoutMs": 1000,
     "lossAttempts": null,
@@ -42,22 +40,22 @@
   "nodeTestGroupRequest": {
     "probes": [
       {
-        "server": "example.test", "port": 443, "kind": "tcping", "core": null,
-        "outbound": null, "endpoint": null, "url": null,
+        "server": "example.test", "port": 443, "kind": "tcping", "proxy": null,
+        "url": null,
         "timeoutMs": 1000, "lossAttempts": null, "entryDnsUrl": null,
         "entryDnsRetries": null, "detectCdnType": null, "exitIpRetries": null,
         "durationMs": null, "bandwidthStreams": null
       },
       {
-        "server": "example.test", "port": 443, "kind": "exit", "core": "sing-box",
-        "outbound": { "type": "direct", "tag": "proxy" }, "endpoint": null,
+        "server": "example.test", "port": 443, "kind": "exit",
+        "proxy": { "name": "proxy", "type": "direct" },
         "url": null, "timeoutMs": 10000, "lossAttempts": null,
         "entryDnsUrl": null, "entryDnsRetries": null, "detectCdnType": true,
         "exitIpRetries": 0, "durationMs": null, "bandwidthStreams": null
       },
       {
-        "server": "example.test", "port": 443, "kind": "loss", "core": null,
-        "outbound": null, "endpoint": null, "url": null,
+        "server": "example.test", "port": 443, "kind": "loss", "proxy": null,
+        "url": null,
         "timeoutMs": null, "lossAttempts": 10, "entryDnsUrl": null,
         "entryDnsRetries": null, "detectCdnType": null, "exitIpRetries": null,
         "durationMs": null, "bandwidthStreams": null

@@ -1,4 +1,3 @@
-use crate::infrastructure::engine::CoreKind;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -10,11 +9,7 @@ pub(crate) struct NodeTestRequest {
     pub(super) port: u16,
     pub(super) kind: String,
     #[serde(default)]
-    pub(super) core: Option<CoreKind>,
-    #[serde(default)]
-    pub(super) outbound: Option<Value>,
-    #[serde(default)]
-    pub(super) endpoint: Option<Value>,
+    pub(super) proxy: Option<Value>,
     #[serde(default)]
     pub(super) url: Option<String>,
     #[serde(default)]
@@ -252,17 +247,16 @@ mod tests {
     fn node_test_request_accepts_camel_case_and_nullable_options() {
         let wire = wire_fixture("nodeTestRequest");
         let request: NodeTestRequest = serde_json::from_value(wire.clone()).unwrap();
-        assert_eq!(request.core, Some(CoreKind::SingBox));
+        assert!(request.proxy.is_some());
         assert_eq!(request.timeout_ms, Some(1_000));
         assert_eq!(request.loss_attempts, None);
-        assert_eq!(request.endpoint, None);
         assert_eq!(serde_json::to_value(request).unwrap(), wire);
         let legacy: NodeTestRequest = serde_json::from_value(serde_json::json!({
             "server": "localhost", "port": 80, "kind": "tcping",
             "entryIpFamily": "ipv4", "exitIpFamily": "auto", "exitIpSources": ["ipify_ipv4"]
         }))
         .unwrap();
-        assert_eq!(legacy.core, None);
+        assert_eq!(legacy.proxy, None);
         assert_eq!(legacy.timeout_ms, None);
     }
 

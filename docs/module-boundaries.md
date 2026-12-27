@@ -16,13 +16,13 @@
 
 模块引用关系以 `api.ts` 为边界。应用入口通过各模块 `composition.ts` 注入具体存储、IPC、对话框及跨模块操作。Worker 入口由 `src/app/main.ts` 的静态 URL 注册到 `src/workers/conversion.worker.ts`，Worker 自身只通过 conversion API 解析和编码。
 
-转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM。主窗口使用随节点返回的 URI 进行重命名。Node 测试直接加载同一个 WASM 文件。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。Worker 内的 Rust 适配器在完整 `Proxy` 存活时分别生成分享链接与测试出站。上游 `Proxy` 未实现 Serde，跨线程传递的是节点投影、各目标结果和不含原文的诊断，禁止把整个对象写入原生 IPC 或日志。测试只传送筛选后的单个出站或端点。
+转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM。主窗口使用随节点返回的 URI 进行重命名。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。Worker 内的 Rust 适配器在完整 `Proxy` 存活时调用 Mihomo 原生 `proxy_map`，并生成分享链接。上游 `Proxy` 未实现 Serde，跨线程传递的是节点投影、各目标结果和不含原文的诊断，禁止把整个对象写入原生 IPC 或日志。测试只传送筛选后的单个 Mihomo `proxy` 映射。
 
-### 转换诊断与测试出站
+### 转换诊断与测试配置
 
-- `shared/model/target-semantics.ts` 按协议、目标、传输方式和选项值判断。URI 导出还检查编码器实际读取的字段。日志中的 `origin` 区分 submorph 与 NodeSift，`target` 区分 URI、sing-box。元数据、等价默认值和显式禁用的子参数保留分类，不计入有损字段。日志不写入认证冲突原值。
-- `core/engine/profile.ts` 优先使用 Rust 在无策略配置中生成的出站。特殊扩展与未能直接渲染的节点走受限适配器。所有协议统一使用内置 sing-box v1.15.0-beta.4；传输层、安全层或扩展参数无法被其无损支持时报错而不是静默丢弃（能力判定见 `shared/model/target-semantics.ts` 与 `tests/target-semantics.test.mjs`）。无法保持转发约束时阻止代理测试，直连探测仍独立可用。
-- 默认值核对位置见 `third_party/submorph/src/input/clash.rs`（Hysteria2 隐式 TLS）、`output/links.rs`（HTTP 伪装）及 `third_party/sing-box/transport/v2rayhttp/client.go`（PUT）。
+- `shared/model/target-semantics.ts` 按协议、目标、传输方式和选项值判断。URI 导出还检查编码器实际读取的字段。日志中的 `origin` 区分 submorph 与 NodeSift，`target` 区分 URI、Mihomo。元数据、等价默认值和显式禁用的子参数保留分类，不计入有损字段。日志不写入认证冲突原值。
+- `core/engine/profile.ts` 优先直接使用 submorph 生成的 Mihomo 原生 `proxy` 映射；只有 MASQUE、旧式兼容节点和缺失 native 映射时才走受限适配器。所有协议统一使用内置 Mihomo v1.19.36；内核无法无损表达字段时报内核不兼容，未知提供方参数保留在映射中并给出未验证诊断。无法保持转发约束时阻止代理测试，直连探测仍独立可用。
+- 默认值核对位置见 `third_party/submorph/src/input/clash.rs`（Hysteria2 隐式 TLS）、`output/links.rs`（HTTP 伪装）及 Mihomo 各出站选项定义。
 - `tests/target-semantics.test.mjs` 使用 18 个字段、16 组脱敏样例。原始日志已隐藏认证值，等值与冲突场景分别验证。样例为行为对照，不能替代真实节点连通性验证。
 
 ## 存储和写入

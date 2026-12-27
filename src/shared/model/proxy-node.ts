@@ -6,26 +6,33 @@ export type ProxyProtocol =
   | "socks4a"
   | "socks5"
   | "ss"
+  | "ssr"
   | "vmess"
   | "vless"
   | "trojan"
+  | "hysteria"
   | "hysteria2"
-  | "anytls"
   | "tuic"
+  | "anytls"
   | "naive"
   | "wireguard"
-  | "masque";
+  | "masque"
+  | "ssh"
+  | "http"
+  | "snell"
+  | "mieru"
+  | "shadowquic"
+  | "gost-relay"
+  | "sudoku"
+  | "trusttunnel"
+  | "openvpn"
+  | "tailscale"
+  | "zerotier"
+  | "easytier";
 
 export interface TargetIssue {
   field: string | null;
   kind: string;
-}
-
-export interface NativeProjection {
-  target: "sing-box";
-  outbound: NodeMap | null;
-  issues: TargetIssue[];
-  opaque: string[];
 }
 
 export interface NodeSource {
@@ -47,11 +54,12 @@ export interface BaseProxyNode<P extends ProxyProtocol, S extends NodeMap> {
   readonly raw: unknown;
   /** Private submorph proxy and share link for worker transfer and lossless rename. Contains credentials. */
   readonly submorph?: {
+    /** Native Mihomo proxy mapping returned directly by submorph. */
     proxy: NodeMap;
     uri: string | null;
     chain: boolean;
     uriIssues: TargetIssue[];
-    native: NativeProjection | null;
+    opaque: string[];
   };
   readonly metadata?: Readonly<NodeMap>;
   readonly extensions: Readonly<NodeMap>;
@@ -61,12 +69,17 @@ export interface VlessSettings extends NodeMap { uuid: string; }
 export interface VmessSettings extends NodeMap { uuid: string; }
 export interface TrojanSettings extends NodeMap { password: string; }
 export interface ShadowsocksSettings extends NodeMap { cipher: string; password: string; }
+export interface ShadowsocksRSettings extends NodeMap { cipher: string; password: string; }
+export interface HysteriaSettings extends NodeMap { auth?: string; }
 export interface Hysteria2Settings extends NodeMap { password: string; }
 export interface AnyTlsSettings extends NodeMap { password: string; }
 export interface TuicSettings extends NodeMap { uuid: string; }
 export interface NaiveSettings extends NodeMap { username: string; password: string; }
 export interface WireGuardSettings extends NodeMap { "private-key": string; "public-key": string; }
 export interface MasqueSettings extends NodeMap { profile: string; }
+export interface SshSettings extends NodeMap { username: string; }
+export interface SnellSettings extends NodeMap { psk: string; }
+export interface MieruSettings extends NodeMap { username: string; password: string; }
 
 export type ProxyNode =
   | BaseProxyNode<"socks", NodeMap>
@@ -74,35 +87,68 @@ export type ProxyNode =
   | BaseProxyNode<"socks4a", NodeMap>
   | BaseProxyNode<"socks5", NodeMap>
   | BaseProxyNode<"ss", ShadowsocksSettings>
+  | BaseProxyNode<"ssr", ShadowsocksRSettings>
   | BaseProxyNode<"vmess", VmessSettings>
   | BaseProxyNode<"vless", VlessSettings>
   | BaseProxyNode<"trojan", TrojanSettings>
+  | BaseProxyNode<"hysteria", HysteriaSettings>
   | BaseProxyNode<"hysteria2", Hysteria2Settings>
   | BaseProxyNode<"anytls", AnyTlsSettings>
   | BaseProxyNode<"tuic", TuicSettings>
   | BaseProxyNode<"naive", NaiveSettings>
   | BaseProxyNode<"wireguard", WireGuardSettings>
-  | BaseProxyNode<"masque", MasqueSettings>;
+  | BaseProxyNode<"masque", MasqueSettings>
+  | BaseProxyNode<"ssh", SshSettings>
+  | BaseProxyNode<"http", NodeMap>
+  | BaseProxyNode<"snell", SnellSettings>
+  | BaseProxyNode<"mieru", MieruSettings>
+  | BaseProxyNode<"shadowquic", NodeMap>
+  | BaseProxyNode<"gost-relay", NodeMap>
+  | BaseProxyNode<"sudoku", NodeMap>
+  | BaseProxyNode<"trusttunnel", NodeMap>
+  | BaseProxyNode<"openvpn", NodeMap>
+  | BaseProxyNode<"tailscale", NodeMap>
+  | BaseProxyNode<"zerotier", NodeMap>
+  | BaseProxyNode<"easytier", NodeMap>;
 
 const PROTOCOL_ALIASES: Record<string, ProxyProtocol> = {
   shadowsocks: "ss",
   ss: "ss",
+  shadowsocksr: "ssr",
+  ssr: "ssr",
   socks: "socks5",
   socks5: "socks5",
+  socks5h: "socks5",
   socks4: "socks4",
   socks4a: "socks4a",
   vmess: "vmess",
   vless: "vless",
   trojan: "trojan",
+  hysteria: "hysteria",
+  hy: "hysteria",
   hysteria2: "hysteria2",
   hy2: "hysteria2",
   anytls: "anytls",
   tuic: "tuic",
   naive: "naive",
   "naive+https": "naive",
+  "naive+quic": "naive",
   wireguard: "wireguard",
   wg: "wireguard",
   masque: "masque",
+  ssh: "ssh",
+  http: "http",
+  https: "http",
+  snell: "snell",
+  mieru: "mieru",
+  shadowquic: "shadowquic",
+  "gost-relay": "gost-relay",
+  sudoku: "sudoku",
+  trusttunnel: "trusttunnel",
+  openvpn: "openvpn",
+  tailscale: "tailscale",
+  zerotier: "zerotier",
+  easytier: "easytier",
 };
 
 export function normalizeProtocol(value: string): ProxyProtocol | null {
@@ -152,10 +198,19 @@ export function createProxyNode(input: {
   if (protocol === "hysteria2") {
     settings.password ??= settings.auth ?? settings["auth-str"];
     // Clash treats TLS as intrinsic even for a generic template with tls=false.
-    // An explicitly disabled sing-box TLS object is a different input contract.
+    // An explicitly disabled nested TLS object is a different input contract.
     if (/^(clash|mihomo)-/.test(input.source.format) && settings.tls === false) {
       settings.tls = true;
     }
+  }
+  if (protocol === "masque") {
+    settings["private-key"] ??= settings.private_key;
+    settings["public-key"] ??= settings.public_key;
+  }
+  if (protocol === "naive" && settings.username === undefined) settings.username = settings.user;
+  if (protocol === "wireguard" || protocol === "masque") {
+    settings["private-key"] ??= settings.privateKey;
+    settings["public-key"] ??= settings.publicKey;
   }
   if (protocol === "vless" || protocol === "vmess") {
     if (settings.xudp === true && settings.packet_encoding == null) settings["packet-encoding"] ??= "xudp";

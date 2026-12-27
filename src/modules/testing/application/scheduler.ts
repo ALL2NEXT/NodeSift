@@ -67,9 +67,7 @@ export function createTestScheduler(execute: ExecuteTest) {
             server: entry.server,
             port: entry.port,
             kind,
-            core: readiness.profile?.core ?? null,
-            outbound: readiness.profile?.outbound ?? null,
-            endpoint: readiness.profile?.endpoint ?? null,
+            proxy: readiness.profile?.proxy ?? null,
             ...testParameters(kind, settings),
           });
         }

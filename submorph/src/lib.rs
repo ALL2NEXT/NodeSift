@@ -1,8 +1,7 @@
 use serde_json::json;
 use submorph::{
-    Config, ConvertOptions, Diagnostics, Severity,
-    model::Proxy,
-    output::{links::proxy_link, mihomo::proxy_map, singbox},
+    Diagnostics, Severity,
+    output::{links::proxy_link, mihomo::proxy_map},
     parse,
     value::Value,
 };
@@ -14,33 +13,6 @@ fn issues(d: &Diagnostics) -> Vec<serde_json::Value> {
         .filter(|i| i.severity != Severity::Info)
         .map(|i| json!({"field": i.field, "kind": format!("{:?}", i.kind)}))
         .collect()
-}
-
-fn render_native(cfg: &Config) -> (Option<serde_json::Value>, Vec<serde_json::Value>) {
-    let mut opts = ConvertOptions::default();
-    opts.add_defaults = false;
-    let mut d = Diagnostics::default();
-    let output = singbox::render(cfg, &opts, &mut d);
-    let root: serde_json::Value = serde_json::from_str(&output).unwrap_or_default();
-    let outbound = root["outbounds"]
-        .as_array()
-        .and_then(|items| items.iter().find(|o| o["tag"] == "proxy").cloned());
-    (outbound, issues(&d))
-}
-
-// Proxy is not serde-serializable. Materialize the sing-box target while the
-// complete typed IR is alive. Never reparse a share link or carry source policy.
-fn native_target(mut p: Proxy) -> serde_json::Value {
-    p.name = "proxy".into();
-    // Opaque provider keys must never become arbitrary executable core options.
-    let opaque: Vec<_> = p.extra.drain(..).map(|(key, _)| key).collect();
-    p.variants = None;
-    let cfg = Config {
-        proxies: vec![p.clone()],
-        ..Default::default()
-    };
-    let (outbound, diagnostics) = render_native(&cfg);
-    json!({"target":"sing-box", "outbound":outbound, "issues":diagnostics, "opaque":opaque})
 }
 
 #[wasm_bindgen]
@@ -70,11 +42,14 @@ pub fn parse_fragment(text: &str, max_nodes: u32, bytes: u32) -> String {
                 || (!missing_hops.is_empty()
                     && missing_hops.contains(submorph::diag::proxy_loc(&p.name).as_str()));
             let region = submorph::value::take(&mut p.extra, "region").map(|v| v.to_json());
+            // Mihomo is the only native target. Keep opaque provider keys in
+            // the proxy mapping so a newer core can still consume them, while
+            // reporting them separately for NodeSift's compatibility audit.
+            let opaque: Vec<_> = p.extra.iter().map(|(key, _)| key.clone()).collect();
             let uri = if chain { None } else { proxy_link(&p, &mut d) };
             let proxy = Value::Map(proxy_map(&p)).to_json();
-            let native = (!chain).then(|| native_target(p));
             json!({"proxy":proxy, "chain":chain, "uri":uri, "region":region,
-            "uriIssues":issues(&d), "native":native})
+            "uriIssues":issues(&d), "opaque":opaque})
         })
         .collect();
     json!({"nodes":nodes}).to_string()
@@ -90,11 +65,11 @@ mod tests {
         let text = r#"{"proxies":[{"name":"test","server":"example.test","port":443,"type":"vmess","uuid":"11111111-1111-4111-8111-111111111111","udp":false,"region":"XX","vendor":42}],"dns":{"nameserver":["policy.example"]}}"#;
         let parsed: Json = serde_json::from_str(&parse_fragment(text, 1, 4096)).unwrap();
         let row = &parsed["nodes"][0];
-        assert_eq!(row["native"]["outbound"]["network"], "tcp");
-        assert_eq!(row["native"]["outbound"]["tag"], "proxy");
+        assert_eq!(row["proxy"]["udp"], false);
         assert_eq!(row["region"], "XX");
         assert!(row["proxy"].get("region").is_none());
-        assert!(row["native"]["outbound"].get("vendor").is_none());
+        assert_eq!(row["proxy"]["vendor"], 42);
+        assert_eq!(row["opaque"], json!(["vendor"]));
         assert!(!row.to_string().contains("policy.example"));
         assert!(
             row["uriIssues"]
@@ -111,31 +86,34 @@ mod tests {
         let parsed: Json = serde_json::from_str(&parse_fragment(text, 1, 4096)).unwrap();
         let row = &parsed["nodes"][0];
         assert_eq!(row["chain"], true);
-        assert!(row["uri"].is_null() && row["native"].is_null());
+        assert!(row["uri"].is_null());
     }
 
     #[test]
-    fn vless_always_targets_singbox() {
+    fn vless_uses_native_mihomo_mapping() {
         let id = "11111111-1111-4111-8111-111111111111";
-        let target = |uri: String| -> String {
-            let parsed: Json = serde_json::from_str(&parse_fragment(&uri, 1, 4096)).unwrap();
-            parsed["nodes"][0]["native"]["target"]
-                .as_str()
-                .unwrap()
-                .into()
-        };
         let plain = format!("vless://{id}@example.test:443?security=tls#a");
-        assert_eq!(target(plain.clone()), "sing-box");
         let parsed: Json = serde_json::from_str(&parse_fragment(&plain, 1, 4096)).unwrap();
-        assert_eq!(parsed["nodes"][0]["native"]["outbound"]["type"], "vless");
+        assert_eq!(parsed["nodes"][0]["proxy"]["type"], "vless");
         let ws = format!("vless://{id}@example.test:443?security=tls&type=ws&path=%2Fws#a");
-        assert_eq!(target(ws), "sing-box");
+        let parsed: Json = serde_json::from_str(&parse_fragment(&ws, 1, 4096)).unwrap();
+        assert_eq!(parsed["nodes"][0]["proxy"]["ws-opts"]["path"], "/ws");
         let xhttp = format!("vless://{id}@example.test:443?type=xhttp&path=%2Fx#a");
-        assert_eq!(target(xhttp), "sing-box");
+        let parsed: Json = serde_json::from_str(&parse_fragment(&xhttp, 1, 4096)).unwrap();
+        assert_eq!(parsed["nodes"][0]["proxy"]["network"], "xhttp");
+        assert_eq!(parsed["nodes"][0]["proxy"]["xhttp-opts"]["path"], "/x");
         let flow = format!("vless://{id}@example.test:443?flow=xtls-rprx-vision-udp443#a");
-        assert_eq!(target(flow), "sing-box");
+        let parsed: Json = serde_json::from_str(&parse_fragment(&flow, 1, 4096)).unwrap();
+        assert_eq!(
+            parsed["nodes"][0]["proxy"]["flow"],
+            "xtls-rprx-vision-udp443"
+        );
         let encrypted =
             format!("vless://{id}@example.test:443?encryption=mlkem768x25519plus.native.1rtt.k#a");
-        assert_eq!(target(encrypted), "sing-box");
+        let parsed: Json = serde_json::from_str(&parse_fragment(&encrypted, 1, 4096)).unwrap();
+        assert_eq!(
+            parsed["nodes"][0]["proxy"]["encryption"],
+            "mlkem768x25519plus.native.1rtt.k"
+        );
     }
 }

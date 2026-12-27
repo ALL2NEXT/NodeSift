@@ -482,7 +482,7 @@ test("node tests distinguish missing test prerequisites from network failures", 
   ).nodes[0];
   const masqueProxyTest = assessNodeTestReadiness("url204", masque);
   assert.equal(masqueProxyTest.available, false);
-  assert.match(masqueProxyTest.reason, /MASQUE.*Base64/);
+  assert.match(masqueProxyTest.reason, /MASQUE.*(Base64|DER)/);
 });
 
 test("node limits cap accumulated model nodes and report truncation", () => {

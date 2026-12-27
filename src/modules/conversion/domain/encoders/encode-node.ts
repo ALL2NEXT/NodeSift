@@ -48,6 +48,7 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
 
   let uri: string | null = null;
   let encodedFields: string[] = [];
+  let skipDesktopCompatibility = false;
   try {
     const native = exportSubmorph(node);
     // Audit real encoder reads. Presence in a projection does not prove
@@ -55,6 +56,9 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
     const desktop = encodeNodeWithReport(nodeToMap(node), node.protocol);
     encodedFields = desktop.encodedFields;
     uri = native ?? desktop.uri;
+    // Submorph is authoritative for protocols that the desktop compatibility
+    // codec intentionally does not reimplement (SSR, Hysteria 1, Snell, ...).
+    skipDesktopCompatibility = Boolean(native) && !desktop.supported;
     for (const issue of node.submorph?.uriIssues ?? []) {
       const rules = semantics.filter(f => issue.field?.split(", ").includes(f.field.split(".")[0]));
       const category = rules.length && rules.every(f => f.category === rules[0].category) ? rules[0].category : "unsupported";
@@ -76,12 +80,14 @@ export function encodeProxyNode(node: ProxyNode): EncodedProxyNode {
   }
 
   const report = new Map<string, TargetField>();
-  for (const f of collectCompatibility(node, encodedFields)) {
-    const category = f.status === "unknown" ? "unsupported"
-      : f.status === "not_representable" || f.status === "conflict" ? "semantic_loss"
-      : f.status === "default_omitted" ? "default"
-      : f.status === "not_applicable" ? "disabled" : "represented";
-    report.set(f.field, { ...f, target: "uri", reason: f.reason ?? "", category });
+  if (!skipDesktopCompatibility) {
+    for (const f of collectCompatibility(node, encodedFields)) {
+      const category = f.status === "unknown" ? "unsupported"
+        : f.status === "not_representable" || f.status === "conflict" ? "semantic_loss"
+        : f.status === "default_omitted" ? "default"
+        : f.status === "not_applicable" ? "disabled" : "represented";
+      report.set(f.field, { ...f, target: "uri", reason: f.reason ?? "", category });
+    }
   }
   for (const f of semantics) {
     if (report.get(f.field)?.status !== "conflict") report.set(f.field, f);

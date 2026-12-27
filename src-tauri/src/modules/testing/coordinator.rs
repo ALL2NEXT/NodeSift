@@ -12,7 +12,7 @@ use super::{
         url204::test_url204,
     },
 };
-use crate::infrastructure::engine::{CoreKind, CoreProcess};
+use crate::infrastructure::engine::CoreProcess;
 use std::collections::BTreeMap;
 use tokio::task::JoinSet;
 
@@ -25,9 +25,7 @@ const DEFAULT_204_URL: &str = "https://www.google.com/generate_204";
 const DEFAULT_BANDWIDTH_URL: &str = "https://speed.cloudflare.com/__down?bytes=25000000";
 
 struct ProxyCoreConfiguration {
-    kind: CoreKind,
-    outbound: Option<serde_json::Value>,
-    endpoint: Option<serde_json::Value>,
+    proxy: serde_json::Value,
 }
 
 fn shared_proxy_configuration(
@@ -36,21 +34,13 @@ fn shared_proxy_configuration(
     let Some((_, first)) = probes.first() else {
         return Ok(None);
     };
-    if probes.iter().any(|(_, probe)| {
-        probe.core != first.core
-            || probe.outbound != first.outbound
-            || probe.endpoint != first.endpoint
-    }) {
-        return Err("同一批代理探针的核心配置不一致".to_string());
+    if probes.iter().any(|(_, probe)| probe.proxy != first.proxy) {
+        return Err("同一批代理探针的 Mihomo 配置不一致".to_string());
     }
-    if first.outbound.is_none() && first.endpoint.is_none() {
+    let Some(proxy) = first.proxy.clone() else {
         return Ok(None);
-    }
-    Ok(Some(ProxyCoreConfiguration {
-        kind: first.core.unwrap_or(CoreKind::SingBox),
-        outbound: first.outbound.clone(),
-        endpoint: first.endpoint.clone(),
-    }))
+    };
+    Ok(Some(ProxyCoreConfiguration { proxy }))
 }
 
 fn timeout_ms(request: &NodeTestRequest) -> u64 {
@@ -101,8 +91,8 @@ async fn run_direct_probe(request: &NodeTestRequest) -> Option<NodeTestResponse>
 }
 
 async fn run_proxy_probe(core: &CoreProcess, request: &NodeTestRequest) -> NodeTestResponse {
-    if request.outbound.is_none() && request.endpoint.is_none() {
-        return NodeTestResponse::error("当前节点没有可用的代理核心配置");
+    if request.proxy.is_none() {
+        return NodeTestResponse::error("当前节点没有可用的 Mihomo 代理配置");
     }
 
     let timeout_ms = timeout_ms(request);
@@ -156,17 +146,12 @@ pub(super) async fn run_test(
             request.kind
         )));
     }
-    if request.outbound.is_none() && request.endpoint.is_none() {
-        return Ok(NodeTestResponse::error("当前节点没有可用的代理核心配置"));
+    if request.proxy.is_none() {
+        return Ok(NodeTestResponse::error(
+            "当前节点没有可用的 Mihomo 代理配置",
+        ));
     }
-    let core = CoreProcess::start(
-        app,
-        request.core.unwrap_or(CoreKind::SingBox),
-        request.outbound.clone(),
-        request.endpoint.clone(),
-        request.kind == "url204",
-    )
-    .await?;
+    let core = CoreProcess::start(app, request.proxy.clone(), request.kind == "url204").await?;
     Ok(run_proxy_probe(&core, &request).await)
 }
 
@@ -228,21 +213,13 @@ pub(super) async fn run_test_group(
                     let kind = probe.kind.clone();
                     results[index] = Some(NodeTestGroupProbeResult {
                         kind,
-                        response: NodeTestResponse::error("当前节点没有可用的代理核心配置"),
+                        response: NodeTestResponse::error("当前节点没有可用的 Mihomo 代理配置"),
                     });
                 }
             }
             Ok(Some(configuration)) => {
                 // 一个节点组只启动一次核心；所有代理探针复用这个本地代理生命周期。
-                match CoreProcess::start(
-                    app,
-                    configuration.kind,
-                    configuration.outbound,
-                    configuration.endpoint,
-                    url204,
-                )
-                .await
-                {
+                match CoreProcess::start(app, Some(configuration.proxy), url204).await {
                     Ok(core) => {
                         for (index, probe) in proxy_probes {
                             let kind = probe.kind.clone();
@@ -305,14 +282,12 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn probe(kind: &str, outbound: Option<serde_json::Value>) -> NodeTestRequest {
+    fn probe(kind: &str, proxy: Option<serde_json::Value>) -> NodeTestRequest {
         NodeTestRequest {
             server: "example.test".to_string(),
             port: 443,
             kind: kind.to_string(),
-            core: Some(CoreKind::SingBox),
-            outbound,
-            endpoint: None,
+            proxy,
             url: None,
             timeout_ms: None,
             loss_attempts: None,
@@ -327,15 +302,13 @@ mod tests {
 
     #[test]
     fn proxy_probe_group_resolves_one_shared_core_configuration() {
-        let outbound = json!({ "type": "direct", "tag": "proxy" });
+        let proxy = json!({ "name": "proxy", "type": "direct" });
         let probes = vec![
-            (1, probe("url204", Some(outbound.clone()))),
-            (2, probe("exit", Some(outbound.clone()))),
+            (1, probe("url204", Some(proxy.clone()))),
+            (2, probe("exit", Some(proxy.clone()))),
         ];
         let configuration = shared_proxy_configuration(&probes).unwrap().unwrap();
-        assert_eq!(configuration.kind, CoreKind::SingBox);
-        assert_eq!(configuration.outbound, Some(outbound));
-        assert_eq!(configuration.endpoint, None);
+        assert_eq!(configuration.proxy, proxy);
         assert_eq!(probes.len(), 2);
     }
 
@@ -352,8 +325,14 @@ mod tests {
     #[test]
     fn proxy_probe_group_rejects_mixed_core_profiles() {
         let probes = vec![
-            (0, probe("url204", Some(json!({ "type": "direct" })))),
-            (1, probe("exit", Some(json!({ "type": "block" })))),
+            (
+                0,
+                probe("url204", Some(json!({ "name": "proxy", "type": "direct" }))),
+            ),
+            (
+                1,
+                probe("exit", Some(json!({ "name": "proxy", "type": "reject" }))),
+            ),
         ];
         assert!(shared_proxy_configuration(&probes).is_err());
     }

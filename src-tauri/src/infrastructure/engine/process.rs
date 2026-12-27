@@ -1,4 +1,4 @@
-use super::{CoreKind, sing_box};
+use super::mihomo;
 use reqwest::{Client, Proxy, redirect::Policy};
 use serde_json::Value;
 use std::sync::{Arc, Mutex, Weak};
@@ -34,53 +34,32 @@ fn local_port() -> Result<u16, String> {
     Ok(port)
 }
 
-fn core_config(
-    kind: CoreKind,
-    port: u16,
-    api_port: Option<u16>,
-    outbound: Option<Value>,
-    endpoint: Option<Value>,
-) -> Result<Value, String> {
-    match kind {
-        CoreKind::SingBox => sing_box::config(port, outbound, endpoint, api_port),
-    }
+fn core_config(port: u16, api_port: Option<u16>, proxy: Option<Value>) -> Result<Value, String> {
+    mihomo::config(port, proxy, api_port)
 }
+
 impl CoreProcess {
     pub(crate) async fn start(
         _app: &tauri::AppHandle,
-        kind: CoreKind,
-        outbound: Option<Value>,
-        endpoint: Option<Value>,
+        proxy: Option<Value>,
         url204: bool,
     ) -> Result<Self, String> {
-        Self::start_binary(kind, outbound, endpoint, url204).await
+        Self::start_binary(proxy, url204).await
     }
 
-    async fn start_binary(
-        kind: CoreKind,
-        outbound: Option<Value>,
-        endpoint: Option<Value>,
-        url204: bool,
-    ) -> Result<Self, String> {
-        Self::spawn_binary(kind, outbound, endpoint, url204)?
-            .wait_until_ready(kind)
-            .await
+    async fn start_binary(proxy: Option<Value>, url204: bool) -> Result<Self, String> {
+        Self::spawn_binary(proxy, url204)?.wait_until_ready().await
     }
 
-    fn spawn_binary(
-        kind: CoreKind,
-        outbound: Option<Value>,
-        endpoint: Option<Value>,
-        url204: bool,
-    ) -> Result<Self, String> {
+    fn spawn_binary(proxy: Option<Value>, url204: bool) -> Result<Self, String> {
         let port = local_port()?;
-        // 204 延迟测试复用内核自带的 Clash API，需要一个环回控制端口。
+        // 204 延迟测试复用 Mihomo 原生 Clash API，需要一个环回控制端口。
         let api_port = if url204 { Some(local_port()?) } else { None };
 
-        let config = core_config(kind, port, api_port, outbound, endpoint)?;
+        let config = core_config(port, api_port, proxy)?;
         let contents = serde_json::to_vec_pretty(&config).map_err(|error| error.to_string())?;
-        let engine = embedded_engine().map_err(|e| format!("{}: {e}", kind.name()))?;
-        let binary = engine.path().join(kind.executable());
+        let engine = embedded_engine().map_err(|error| format!("Mihomo: {error}"))?;
+        let binary = engine.path().join("mihomo.exe");
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -100,8 +79,9 @@ impl CoreProcess {
 
         let mut command = Command::new(&binary);
         command
-            .arg("run")
-            .arg("-c")
+            .arg("-d")
+            .arg(&directory)
+            .arg("-f")
             .arg(&config_path)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -115,7 +95,7 @@ impl CoreProcess {
             Ok(child) => child,
             Err(error) => {
                 let _ = fs::remove_dir_all(&directory);
-                return Err(format!("无法启动 {}：{error}", kind.name()));
+                return Err(format!("无法启动 Mihomo：{error}"));
             }
         };
         Ok(Self {
@@ -132,18 +112,23 @@ impl CoreProcess {
     }
 
     // 在首次等待前接管子进程，确保任务取消时也能结束进程并清理凭据。
-    async fn wait_until_ready(mut self, kind: CoreKind) -> Result<Self, String> {
+    async fn wait_until_ready(mut self) -> Result<Self, String> {
         for _ in 0..50 {
             if let Ok(Some(status)) = self.child.try_wait() {
-                return Err(format!("{} 启动失败，退出码：{status}", kind.name()));
+                return Err(format!("Mihomo 启动失败，退出码：{status}"));
             }
-            if TcpStream::connect(("127.0.0.1", self.port)).await.is_ok() {
+            let proxy_ready = TcpStream::connect(("127.0.0.1", self.port)).await.is_ok();
+            let api_ready = match self.api_port {
+                Some(port) => TcpStream::connect(("127.0.0.1", port)).await.is_ok(),
+                None => true,
+            };
+            if proxy_ready && api_ready {
                 return Ok(self);
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
 
-        Err(format!("{} 启动超时", kind.name()))
+        Err("Mihomo 启动超时".to_string())
     }
 
     pub(crate) fn proxy_client(&self, timeout_ms: u64) -> Result<Client, String> {
@@ -168,8 +153,8 @@ impl Drop for CoreProcess {
 
 // Concurrent probes share one extraction. The last process releases the directory after wait().
 fn embedded_engine() -> std::io::Result<Arc<TempDir>> {
-    static SING: Mutex<Weak<TempDir>> = Mutex::new(Weak::new());
-    let mut cached = SING.lock().unwrap_or_else(|e| e.into_inner());
+    static MIHOMO: Mutex<Weak<TempDir>> = Mutex::new(Weak::new());
+    let mut cached = MIHOMO.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(dir) = cached.upgrade() {
         return Ok(dir);
     }
@@ -179,12 +164,8 @@ fn embedded_engine() -> std::io::Result<Arc<TempDir>> {
             .tempdir()?,
     );
     fs::write(
-        dir.path().join("sing-box.exe"),
-        include_bytes!(concat!(env!("OUT_DIR"), "/sing-box.exe")),
-    )?;
-    fs::write(
-        dir.path().join("libcronet.dll"),
-        include_bytes!(concat!(env!("OUT_DIR"), "/libcronet.dll")),
+        dir.path().join("mihomo.exe"),
+        include_bytes!(concat!(env!("OUT_DIR"), "/mihomo.exe")),
     )?;
     *cached = Arc::downgrade(&dir);
     Ok(dir)
@@ -195,30 +176,57 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn core_configs_require_a_proxy_and_enable_the_clash_api_when_requested() {
+        let proxy = json!({
+            "name": "proxy",
+            "type": "socks5",
+            "server": "127.0.0.1",
+            "port": 1080
+        });
+        let plain = core_config(1234, None, Some(proxy)).unwrap();
+        assert_eq!(plain["mixed-port"], 1234);
+        assert_eq!(plain["rules"][0], "MATCH,proxy");
+        assert!(plain.get("external-controller").is_none());
+        assert!(core_config(1234, None, None).is_err());
+
+        let with_api = core_config(
+            1234,
+            Some(5678),
+            Some(json!({ "name": "proxy", "type": "direct" })),
+        )
+        .unwrap();
+        assert_eq!(with_api["external-controller"], "127.0.0.1:5678");
+    }
+
     #[cfg(windows)]
     #[tokio::test]
     async fn rejected_core_config_removes_its_temporary_directory() {
-        let kind = CoreKind::SingBox;
         let process = CoreProcess::spawn_binary(
-            kind,
-            Some(json!({ "type": "invalid-for-test", "tag": "proxy" })),
-            None,
+            Some(json!({
+                "name": "proxy",
+                "type": "invalid-for-test",
+                "server": "127.0.0.1",
+                "port": 1
+            })),
             false,
         )
         .unwrap();
         let directory = process.directory.clone();
-        assert!(process.wait_until_ready(kind).await.is_err());
+        assert!(process.wait_until_ready().await.is_err());
         assert!(!directory.exists());
     }
 
     #[cfg(windows)]
     #[tokio::test]
     async fn aborting_a_test_drops_its_core_process_and_configuration() {
-        let kind = CoreKind::SingBox;
         let process = CoreProcess::start_binary(
-            kind,
-            Some(json!({ "type": "direct", "tag": "proxy" })),
-            None,
+            Some(json!({
+                "name": "proxy",
+                "type": "socks5",
+                "server": "127.0.0.1",
+                "port": 9
+            })),
             false,
         )
         .await
@@ -236,33 +244,6 @@ mod tests {
         assert!(task.await.unwrap_err().is_cancelled());
         assert!(!directory.exists());
         assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
-    }
-
-    #[test]
-    fn core_configs_use_the_requested_core_and_require_proxy_outbounds() {
-        let sing = core_config(
-            CoreKind::SingBox,
-            1234,
-            None,
-            Some(json!({ "type": "direct", "tag": "proxy" })),
-            None,
-        )
-        .unwrap();
-        assert_eq!(sing["inbounds"][0]["type"], "mixed");
-        assert_eq!(sing["route"]["final"], "proxy");
-        assert!(core_config(CoreKind::SingBox, 1234, None, None, None).is_err());
-        let with_api = core_config(
-            CoreKind::SingBox,
-            1234,
-            Some(5678),
-            Some(json!({ "type": "direct", "tag": "proxy" })),
-            None,
-        )
-        .unwrap();
-        assert_eq!(
-            with_api["experimental"]["clash_api"]["external_controller"],
-            "127.0.0.1:5678"
-        );
     }
 
     #[cfg(windows)]
@@ -283,14 +264,10 @@ mod tests {
                 .await
                 .unwrap();
         });
-        let core = CoreProcess::start_binary(
-            CoreKind::SingBox,
-            Some(json!({ "type": "direct", "tag": "proxy" })),
-            None,
-            false,
-        )
-        .await
-        .unwrap();
+        let core =
+            CoreProcess::start_binary(Some(json!({ "name": "proxy", "type": "direct" })), false)
+                .await
+                .unwrap();
         let directory = core.directory.clone();
         let body = core
             .proxy_client(5_000)
@@ -306,5 +283,47 @@ mod tests {
         response.await.unwrap();
         drop(core);
         assert!(!directory.exists(), "temporary core config must be removed");
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn packaged_core_clash_api_runs_single_url204_probe() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let server = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let address = server.local_addr().unwrap();
+        let response = tokio::spawn(async move {
+            let (mut socket, _) = server.accept().await.unwrap();
+            let mut buffer = [0_u8; 4096];
+            assert!(socket.read(&mut buffer).await.unwrap() > 0);
+            socket
+                .write_all(
+                    b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+        let core =
+            CoreProcess::start_binary(Some(json!({ "name": "proxy", "type": "direct" })), true)
+                .await
+                .unwrap();
+        let api_port = core.api_port().unwrap();
+        let result = reqwest::Client::new()
+            .get(format!("http://127.0.0.1:{api_port}/proxies/proxy/delay"))
+            .query(&[
+                ("url", format!("http://{address}/generate_204")),
+                ("timeout", "2000".to_string()),
+            ])
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+            .unwrap();
+        assert!(result.status().is_success(), "{}", result.status());
+        let bytes = result.bytes().await.unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(body["delay"].as_u64().is_some(), "{body}");
+        response.await.unwrap();
     }
 }

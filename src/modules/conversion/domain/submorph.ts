@@ -1,7 +1,7 @@
 import { targetSemantics } from "../../../shared/model/target-semantics.ts";
 import { parse_fragment } from "#submorph";
 import { MAX_BATCH_INPUT_BYTES } from "../../../shared/model/limits.ts";
-import { createProxyNode, normalizeProtocol, type NodeMap, type NativeProjection, type TargetIssue, type NodeSource, type ProxyNode } from "../../../shared/model/proxy-node.ts";
+import { createProxyNode, normalizeProtocol, type NodeMap, type TargetIssue, type NodeSource, type ProxyNode } from "../../../shared/model/proxy-node.ts";
 import { diagnostic } from "../../../shared/model/diagnostic.ts";
 import { childLocation, parserResult, type ParserResult } from "./parsers/types.ts";
 
@@ -11,7 +11,7 @@ interface NativeRow {
   chain: boolean;
   region: unknown;
   uriIssues: TargetIssue[];
-  native: NativeProjection | null;
+  opaque: string[];
 }
 
 function represented(value: unknown, native: unknown): boolean {
@@ -37,42 +37,60 @@ export function fromSubmorph(text: string, source: NodeSource, maxNodes: number,
         protocol: type, name, server, port, settings, raw: text, ordinal: offset,
         source: { ...source, format: "uri", location: childLocation(source, "uri[" + offset + "]") },
       });
-      if (node) return parserResult([{ ...node, submorph: { proxy: first.proxy, chain: first.chain, uri: first.uri, uriIssues: first.uriIssues, native: first.native } }]);
+      if (node) return parserResult([{ ...node, submorph: {
+        proxy: first.proxy, chain: first.chain, uri: first.uri, uriIssues: first.uriIssues, opaque: first.opaque,
+      } }]);
     }
   }
 
   // Retain original field spellings, extensions and per-row diagnostics. Never
   // pair a filtered or reordered native row with another account.
   const original = compatibility();
-  if (original.nodes.length !== data.nodes.length) return original;
-  const nodes = original.nodes.map((row, i) => {
-    const {proxy, uri, chain, uriIssues, native, region} = data.nodes[i];
+  const used = new Set<number>();
+  const projected = data.nodes.map((nativeRow, i) => {
+    const {proxy, uri, chain, uriIssues, region, opaque} = nativeRow;
     const {type, server, port, name: nativeName, ...fields} = proxy;
-    if (normalizeProtocol(String(type)) !== row.protocol || server !== row.server || port !== row.port) return row;
-    const raw = row.raw as NodeMap;
-    const sing = row.sources[0].format.startsWith("sing-box");
-    const anonymous = sing && row.sources[0].location?.endsWith("outbounds[" + i + "]") && !raw.tag && !raw.name;
+    if (typeof type !== "string" || typeof server !== "string" || typeof port !== "number") return null;
+    const protocol = normalizeProtocol(type);
+    if (!protocol) return null;
+    let originalIndex = original.nodes.findIndex((candidate, index) =>
+      !used.has(index) && candidate.protocol === protocol && candidate.server === server && candidate.port === port);
+    if (originalIndex < 0) originalIndex = original.nodes.findIndex((candidate, index) =>
+      !used.has(index) && candidate.protocol === protocol && candidate.server === server);
+    let matchedNode: ProxyNode | undefined;
+    if (originalIndex >= 0) {
+      used.add(originalIndex);
+      matchedNode = original.nodes[originalIndex];
+    }
+    const raw: unknown = matchedNode?.raw ?? text;
+    const rawRecord = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw as NodeMap : {};
+    const sing = matchedNode?.sources[0].format.startsWith("sing-box") ?? false;
+    const anonymous = sing && matchedNode?.sources[0].location?.endsWith("outbounds[" + i + "]") && !rawRecord.tag && !rawRecord.name;
     const name = anonymous ? "outbound-" + (i + 1)
-      : typeof raw.name === "boolean" ? String(nativeName) : row.name;
-    const settings = { ...row.settings, ...fields };
+      : typeof rawRecord.name === "boolean" ? String(nativeName) : matchedNode?.name ?? String(nativeName ?? type);
+    const settings: NodeMap = { ...(matchedNode?.settings ?? {}), ...fields };
     // Keep input-only nested options and conflicting aliases for diagnostics.
-    for (const [key, value] of Object.entries(row.settings)) {
+    for (const [key, value] of Object.entries(matchedNode?.settings ?? {})) {
       if (value && typeof value === "object" && !Array.isArray(value) && fields[key] && typeof fields[key] === "object") {
         settings[key] = { ...value, ...fields[key] as NodeMap };
       }
     }
-    if (row.protocol === "hysteria2" && row.settings.password != null) settings.password = row.settings.password;
-    if (sing && row.settings["h2-opts"] && fields["http-opts"]) {
+    if (matchedNode?.protocol === "hysteria2" && matchedNode.settings.password != null) settings.password = matchedNode.settings.password;
+    if (matchedNode && sing && matchedNode.settings["h2-opts"] && fields["http-opts"]) {
       // A single sing-box HTTP transport is not two simultaneous transports.
       delete settings["h2-opts"];
     }
-    if (sing && row.settings.udp === false) settings.udp = false;
-    if (row.protocol === "trojan" && typeof raw === "string" && settings.tls == null) {
+    if (matchedNode && sing && matchedNode.settings.udp === false) settings.udp = false;
+    if (protocol === "trojan" && typeof raw === "string" && settings.tls == null) {
       settings.tls = !/[?&]security=none(?:&|#|$)/i.test(raw);
     }
-    const origin = row.sources[0];
-    const node = createProxyNode({ ...row, name, server, port, settings, metadata: row.metadata ?? { region }, source: origin, ordinal: offset + i });
-    if (!node) return row;
+    const origin = matchedNode?.sources[0] ?? { ...source, format: "uri", location: childLocation(source, "fragment[" + (offset + i) + "]") };
+    const node = createProxyNode({
+      protocol, name, server, port, settings, raw,
+      extensions: matchedNode?.extensions, metadata: matchedNode?.metadata ?? (region != null ? { region } : undefined),
+      source: origin, ordinal: offset + i,
+    });
+    if (!node) return null;
     const decisions = targetSemantics(node, "uri");
     const safeOmission = (key: string) => {
       const matches = decisions.filter(f => f.field === key ||
@@ -81,15 +99,20 @@ export function fromSubmorph(text: string, source: NodeSource, maxNodes: number,
     };
     const lost = uriIssues.some(issue => issue.kind !== "FieldDropped" || !issue.field ||
       issue.field.split(", ").some(key => !safeOmission(key)));
-    const extended = "udp-over-tcp" in settings || Object.keys(row.settings).some(key => {
-      if (key === "tls" && row.protocol === "trojan") return false;
+    const extended = "udp-over-tcp" in settings || Object.keys(settings).some(key => {
+      if (key === "tls" && protocol === "trojan") return false;
       // Never waive a whole transport object on the basis of one default.
       if (typeof settings[key] !== "object" && safeOmission(key)) return false;
       return !represented(settings[key], fields[key]);
     });
-    return { ...node, submorph: { proxy, chain, uriIssues, native, uri: lost || extended ? null : uri } };
+    return { ...node, submorph: {
+      proxy, chain, uriIssues, opaque,
+      uri: chain || protocol === "http" || lost || extended ? null : uri,
+    } };
   });
-  return { ...original, nodes };
+  if (projected.some(node => node === null) ||
+      [...original.nodes.keys()].some(index => !used.has(index))) return original;
+  return { ...original, nodes: projected as ProxyNode[] };
 }
 
 export function exportSubmorph(node: ProxyNode): string | null {

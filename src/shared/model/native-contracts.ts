@@ -1,20 +1,16 @@
 export type NodeTestKind = "tcping" | "loss" | "url204" | "bandwidth" | "entry" | "exit";
 
-export type TestCore = "sing-box";
+export type MihomoProxy = Record<string, unknown>;
 
 export interface NodeProxyTestProfile {
-  core: TestCore;
-  outbound?: Record<string, unknown>;
-  endpoint?: Record<string, unknown>;
+  proxy: MihomoProxy;
 }
 
 export interface NodeTestRequest {
   server: string;
   port: number;
   kind: NodeTestKind;
-  core?: TestCore | null;
-  outbound?: Record<string, unknown> | null;
-  endpoint?: Record<string, unknown> | null;
+  proxy?: MihomoProxy | null;
   url?: string | null;
   timeoutMs?: number | null;
   lossAttempts?: number | null;

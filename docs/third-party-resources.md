@@ -4,8 +4,7 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 | 文件 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `libcronet.dll` | 9,959,936 | `bcd93db9249e26738c7bbad5ea0f14d0889e4a74d5b1a47bd84f2a524981f6ff` |
-| `SING-BOX-LICENSE.txt` | 808 | `bb3805862b583aee73ad6f7805ec634747a37257a637a3069857843f05ea589c` |
+| `MIHOMO-LICENSE.txt` | 35,823 | `230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809` |
 | `geoip.dat` | 16,570,425 | `a6271d3c96361d96156e6d3f7cf1550ef21b00d2f951deb772f464db91e89ac5` |
 | `geoip.dat.sha256sum` | 76 | `f441d2313347ffaf8a5638e41a1a94211ab26a9a336ff61df9caa6bf0d5e19c2` |
 | `GEOIP-NOTICE.txt` | 641 | `8250a60fcd1e5686ad76b623289000ac777d39db99aaf57864ba8727bcb00bc4` |
@@ -18,10 +17,10 @@ Windows x64 打包资源位于 `src-tauri/resources/`。安装包原有资源清
 
 - [Lucide 1.96.0](https://github.com/lucide-icons/lucide/tree/92e9f3192b35c5ef10375626234e68bf29afde52) 存放在 `third_party/lucide`，图标许可见该目录的 `LICENSE`。图标生成仍使用 npm 锁定的 `lucide-static`，升级时需同步核对两处版本。
 
-- [sing-box v1.15.0-beta.4](https://github.com/SagerNet/sing-box/tree/v1.15.0-beta.4) 存放在 `third_party/sing-box`。Naive 依赖的 libcronet.dll 和许可来自[官方 Windows amd64 包](https://github.com/SagerNet/sing-box/releases/download/v1.15.0-beta.4/sing-box-1.15.0-beta.4-windows-amd64.zip)，压缩包 SHA-256 为 `a0503c39f7a873322f4ecb053a74e18465bbc1fa13a397df2824dd984adea994`。
+- [Mihomo v1.19.36](https://github.com/MetaCubeX/mihomo/tree/v1.19.36) 存放在 `third_party/mihomo`，锁定提交 `d3dadabf36a8bc9b957f3b023e2b41d47cc17cd0`。`MIHOMO-LICENSE.txt` 从该提交的根目录 `LICENSE` 原样复制，采用 GPL-3.0。构建脚本按上游 `Makefile` 使用 `with_gvisor`、`-trimpath`、`-s -w` 和版本/构建时间注入；默认构建 Windows amd64 基线 `GOAMD64=v1`。
 - [Submorph](https://github.com/Juwan-Hwang/submorph/tree/5b974c39fdd92257f7b4ce8ad3e14f7e6e366f9f) 的库源码、清单和说明存放在 `third_party/submorph`。随包 MIT 许可复制自该提交的 `LICENSE`。适配器禁用默认特性，不编译 CLI、Server 和 Fetch。`submorph/` 使用自己的 Cargo.lock。类型检查和测试前自动生成 WASM 及绑定，Vite 将其内联进前端资源。
 
-Cargo 通过 `scripts/build-engines.mjs` 编译 Windows amd64 的 sing-box 内核到 OUT_DIR，Rust 使用 include_bytes! 嵌入内核和 libcronet。npm test 在 core-build 下独立构建测试用内核。这些生成文件均无需提交。
+Cargo 通过 `scripts/build-engines.mjs` 编译 Windows amd64 的 Mihomo 内核到 OUT_DIR，Rust 使用 `include_bytes!` 只嵌入 `mihomo.exe`。npm test 在 `core-build` 下独立构建测试用内核。脚本会从子模块标签或 `Alpha`/`Beta` 分支推导版本标识；要验证官方测试版时，只需将 `third_party/mihomo` 切换到对应官方分支或标签并重新构建。生成文件均无需提交。
 
 ## GeoIP
 

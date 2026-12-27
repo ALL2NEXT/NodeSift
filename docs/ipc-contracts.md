@@ -6,7 +6,7 @@ TypeScript 命令与参数由 `src/shared/model/native-contracts.ts` 声明。`c
 | --- | --- | --- | --- |
 | `fetch_subscription` | subscription，`subscription/composition.ts` | `url`，可选 `userAgent`、`requestId`、`skipCertificateVerification`、`maxRedirects`、`timeoutSeconds` | `FetchedSubscription`，含 `content`、`finalUrl`、`bytes`、`usedUserAgent`、可空的 `contentType` 和 `subscriptionUserInfo` |
 | `cancel_subscription` | subscription，`subscription/composition.ts` | `requestId` | `boolean` |
-| `run_node_test` | testing，`testing/composition.ts` | `request: NodeTestRequest`，包含 `server`、`port`、`kind` 和该测试的配置 | `NodeTestResponse`，`success` 及适用的采样、结果和错误明细 |
+| `run_node_test` | testing，`testing/composition.ts` | `request: NodeTestRequest`，包含 `server`、`port`、`kind` 和可选的单一 `proxy` Mihomo 配置 | `NodeTestResponse`，`success` 及适用的采样、结果和错误明细 |
 | `run_node_test_group` | testing，`testing/composition.ts` | `request: NodeTestGroupRequest`，包含同一节点的 `probes: NodeTestRequest[]` | `NodeTestGroupResponse`，按原顺序返回各探针的 `kind` 和 `response` |
 | `lookup_node_regions` | location，`location/composition.ts` | `nodes: {id, server}[]`、`lookupMethod`、可空的 `geoIpDatabasePath`、`concurrency` | `{id, countryCode}[]`，`countryCode` 可为 `null` |
 | `read_text_file` | file，`import/composition.ts` | `path` | UTF-8 字符串，移除起始 BOM |
@@ -16,7 +16,7 @@ TypeScript 命令与参数由 `src/shared/model/native-contracts.ts` 声明。`c
 | `save_png_file` | file，`export/application/actions.ts` | `path`、`contentBase64` | 保存后的 `.png` 路径 |
 | `save_diagnostics_file` | file，`export/application/actions.ts` | `path`、`content` | 保存后的 `.json` 路径 |
 
-`run_node_test` 继续接受单个探针，兼容旧调用。`run_node_test_group` 接受同一节点的探针列表；`tcping`、`loss` 和 `entry` 直连执行，其余代理探针在同一个 `CoreProcess` 生命周期内顺序执行。丢包探针默认连续尝试 10 次，间隔 100 毫秒，单次超时 1500 毫秒；可通过 `lossAttempts` 配置次数。结果在 `lossRate` 中返回百分比，并附带 `lossAttempts` 和 `lossSuccesses` 样本计数。核心配置不可用或启动失败时，代理探针各自返回失败响应，直连探针结果仍会返回。旧调用可省略可选字段或传 `null`。成功响应仍省略为 `None` 的检查明细和空采样数组。不可用探针由前端记录为 `unavailable`。原生返回的 `success: false` 仍表示相应执行结果。
+`run_node_test` 继续接受单个探针，`run_node_test_group` 接受同一节点的探针列表；`tcping`、`loss` 和 `entry` 直连执行，其余代理探针在同一个 `CoreProcess` 生命周期内顺序执行。请求只包含一个 `proxy` 对象，不再携带核心类型、出站或端点。丢包探针默认连续尝试 10 次，间隔 100 毫秒，单次超时 1500 毫秒；可通过 `lossAttempts` 配置次数。结果在 `lossRate` 中返回百分比，并附带 `lossAttempts` 和 `lossSuccesses` 样本计数。Mihomo 配置不可用或启动失败时，代理探针各自返回失败响应，直连探针结果仍会返回。可选字段仍可省略或传 `null`。成功响应仍省略为 `None` 的检查明细和空采样数组。不可用探针由前端记录为 `unavailable`。原生返回的 `success: false` 仍表示相应执行结果。
 
 TCPing 的 `timeoutMs` 取值范围为 500 至 120000 毫秒。入口与出口 IP 地址检测共用一套结果模型：`ipv4`、`ipv6` 地址列表，`ipv4Status`、`ipv6Status`（`detected`、`empty`、`timeout`、`failed`、`not-tested`），`ipStack`（`dual`、`ipv4`、`ipv6`、`unknown`），`ipCount`、`detectionTimeMs`、`ipv4Error`、`ipv6Error`。入口检测解析域名的 A/AAAA 记录或直接识别字面量 IP，保留全部有效地址并分别报告两个地址族状态；入口结果只表示解析观测，不代表节点可连接。出口检测独立探测 IPv4 与 IPv6（不根据入口地址族推断），IPv4/IPv6 各自使用专用查询源并在失败时切换到支持对应地址族的备用源；双栈查询源仅作为补充，不能替代两个独立地址族探测。出口超时和重试按地址族分别计算，每轮查询在单个超时窗口内切换查询源。`entryDnsRetries` 与 `exitIpRetries` 为失败重试次数，`timeoutMs` 为对应查询超时。
 
