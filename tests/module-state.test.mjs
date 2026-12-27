@@ -573,6 +573,41 @@ test("region resolution uses the selected method without falling back to others 
   assert.deepEqual(nameCalls, []);
 });
 
+test("region summaries reuse the name index and drain large IP queues in bounded batches", async () => {
+  const entries = Array.from({ length: 260 }, (_, i) => ({ id: String(i), originalName: "日本" }));
+  let reads = 0;
+  const batches = [];
+  const lookup = createRegionLookup({
+    getOutputEntries() { reads++; return entries; },
+    getSettings: () => ({
+      entryMethod: "NODE_NAME", exitMethod: "LOCAL_GEOIP", entryConcurrency: 4, exitConcurrency: 4,
+    }),
+    testing: {
+      getResult: id => ({
+        state: "done",
+        result: { success: true, ipv4: [`192.0.${Math.floor(Number(id) / 200)}.${Number(id) % 200 + 1}`] },
+      }),
+      getLinkDetectionSettings: () => ({ entryRegionEnabled: true, exitRegionEnabled: true }),
+    },
+    query: async ({ nodes }) => {
+      batches.push(nodes.length);
+      return nodes.map(({ id }) => ({ id, countryCode: "US" }));
+    },
+    onNodesChanged() {}, onIpChanged() {}, appendLog() {},
+  });
+  await lookup.enrichOutputRegions();
+  for (const { id } of entries) {
+    lookup.queueDetectedIpRegionLookups(id, "exit");
+    assert.deepEqual(lookup.getNodeRegionSummary(id, "entry").codes, ["JP"]);
+  }
+  const deadline = Date.now() + 2_000;
+  while (lookup.isLookupRunning() && Date.now() < deadline)
+    await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(batches, [128, 128, 4]);
+  for (const { id } of entries) assert.deepEqual(lookup.getNodeRegionSummary(id, "exit").codes, ["US"]);
+  assert.equal(reads, 1);
+});
+
 test("region summaries distinguish test states and keep entry and exit regions separate", async () => {
   const row = rowsFrom("trojan://secret@example.test:443#香港")[0];
   let entryState;

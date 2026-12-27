@@ -18,11 +18,7 @@ export function createTestScheduler(execute: ExecuteTest) {
   const running = new Set<NodeTestKind>();
   let generation = 0;
 
-  function setResult(id: string, kind: NodeTestKind, value: NodeTestResultState) {
-    const states = results.get(id) ?? new Map();
-    states.set(kind, Object.freeze(value));
-    results.set(id, states);
-  }
+  const runningState: NodeTestResultState = Object.freeze({ state: "running" });
 
   async function run(
     requestedKinds: NodeTestKind | readonly NodeTestKind[],
@@ -33,9 +29,10 @@ export function createTestScheduler(execute: ExecuteTest) {
       onProgress: (done: number, entryId: string | undefined, kinds: readonly NodeTestKind[]) => void;
     },
   ) {
-    const kinds = [...new Set(Array.isArray(requestedKinds) ? requestedKinds : [requestedKinds])]
+    const kinds = [...new Set<NodeTestKind>(typeof requestedKinds === "string" ? [requestedKinds] : requestedKinds)]
       .filter(kind => testEnabled(kind, settings));
     if (kinds.some(kind => running.has(kind)) || !entries.length || !kinds.length) return;
+    const plan = kinds.map(kind => ({ kind, parameters: testParameters(kind, settings) }));
     for (const kind of kinds) running.add(kind);
     const runGeneration = generation;
     const counts = { succeeded: 0, failed: 0, unavailable: 0 };
@@ -43,67 +40,72 @@ export function createTestScheduler(execute: ExecuteTest) {
     try {
       events.onStarted(kinds);
       for (const entry of entries) {
-        for (const kind of kinds) setResult(entry.id, kind, { state: "running" });
+        let states = results.get(entry.id);
+        if (!states) {
+          states = new Map();
+          results.set(entry.id, states);
+        }
+        for (const kind of kinds) states.set(kind, runningState);
       }
       events.onProgress(0, undefined, kinds);
       await runWithConcurrency(entries, testGroupConcurrency(kinds, settings, entries.length), async (entry) => {
-        if (!results.has(entry.id)) {
+        const states = results.get(entry.id);
+        if (!states) {
           events.onProgress(++done, undefined, kinds);
           return;
         }
-        const pending = new Map<NodeTestKind, NodeTestRequest>();
-        const nodeStates = new Map<NodeTestKind, NodeTestResultState>();
-        for (const kind of kinds) {
+        const probes: NodeTestRequest[] = [];
+        const nodeStates: Partial<Record<NodeTestKind, NodeTestResultState>> = {};
+        for (const { kind, parameters } of plan) {
           const readiness = assessNodeTestReadiness(kind, entry.node);
           if (!readiness.available) {
-            nodeStates.set(kind, {
+            nodeStates[kind] = {
               state: "unavailable",
               error: readiness.reason ?? "不具备该项测试条件",
-            });
+            };
             counts.unavailable++;
             continue;
           }
-          pending.set(kind, {
+          probes.push({
             server: entry.server,
             port: entry.port,
             kind,
             proxy: readiness.profile?.proxy ?? null,
-            ...testParameters(kind, settings),
+            ...parameters,
           });
         }
 
-        if (pending.size > 0) {
+        if (probes.length) {
           try {
-            const response = await execute({ probes: [...pending.values()] });
-            const responses = new Map(response.results.map(item => [item.kind, item.response]));
-            for (const kind of pending.keys()) {
-              const result = responses.get(kind);
+            const response = await execute({ probes });
+            for (const { kind } of probes) {
+              const result = response.results.find(item => item.kind === kind)?.response;
               if (!result) {
-                nodeStates.set(kind, { state: "error", error: "原生测试没有返回该探针结果" });
+                nodeStates[kind] = { state: "error", error: "原生测试没有返回该探针结果" };
                 counts.failed++;
               } else {
-                nodeStates.set(kind, resultState(result));
+                nodeStates[kind] = resultState(result);
                 if (result.success) counts.succeeded++;
                 else counts.failed++;
               }
             }
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            for (const kind of pending.keys()) {
-              nodeStates.set(kind, { state: "error", error: message });
+            for (const { kind } of probes) {
+              nodeStates[kind] = { state: "error", error: message };
               counts.failed++;
             }
           }
         }
 
         if (runGeneration === generation) {
-          if (!results.has(entry.id)) {
+          if (results.get(entry.id) !== states) {
             events.onProgress(++done, undefined, kinds);
             return;
           }
           for (const kind of kinds) {
-            const state = nodeStates.get(kind);
-            if (state) setResult(entry.id, kind, state);
+            const state = nodeStates[kind];
+            if (state) states.set(kind, Object.freeze(state));
           }
           events.onProgress(++done, entry.id, kinds);
         }

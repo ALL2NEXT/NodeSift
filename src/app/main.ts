@@ -49,17 +49,17 @@ function mountApp() {
     showToast: status.showToast,
     getEntries: output.getOutputEntries,
     onResultsChanged: (id, kinds) => {
-      output.scheduleRender();
-      maintenance.refreshButtons();
-      if (id) {
-        for (const kind of kinds ?? []) regions.queueDetectedIpRegionLookups(id, kind);
+      if (id === undefined) {
+        output.scheduleRender();
+        return;
       }
-      rename.refresh();
+      for (const kind of kinds ?? []) {
+        if (kind === "entry" || kind === "exit") regions.queueDetectedIpRegionLookups(id, kind);
+      }
+      output.scheduleRowUpdate(id);
     },
     onTestStarted: (label) => {
       output.scheduleRender();
-      maintenance.refreshButtons();
-      rename.refresh();
       status.setProcessingStatus(`正在执行${label}`, "running");
     },
     onTestProgress: (done, total, label) => {

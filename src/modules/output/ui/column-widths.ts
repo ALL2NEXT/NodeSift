@@ -1,8 +1,33 @@
 import type { OutputElements } from "./elements.ts";
 import type { NodeRow } from "../../node/api.ts";
 import type { OutputTableColumn } from "./column.ts";
-import { OUTPUT_COLUMN_MIN_WIDTH } from "../domain/columns.ts";
+import { OUTPUT_COLUMN_MIN_WIDTH, OUTPUT_TABLE_VIRTUALIZATION_THRESHOLD } from "../domain/columns.ts";
 import { bindSettingSwitch } from "../../../shared/ui/settings-controls.ts";
+
+// 大列表的离屏测量限制在均匀取样及较长的文本行，避免重新创建整张表。
+function autoFitIndices(entries: readonly NodeRow[]): Iterable<number> {
+  if (entries.length <= OUTPUT_TABLE_VIRTUALIZATION_THRESHOLD) return entries.keys();
+  const samples = new Set<number>();
+  const count = 32;
+  for (let i = 0; i < count; i++) {
+    samples.add(Math.round(i * (entries.length - 1) / (count - 1)));
+  }
+  let longestName = 0;
+  let longestServer = 0;
+  let longestSource = 0;
+  let maxSourceLength = 0;
+  entries.forEach((entry, index) => {
+    if (entry.name.length > entries[longestName].name.length) longestName = index;
+    if (entry.server.length > entries[longestServer].server.length) longestServer = index;
+    let length = 0;
+    for (const source of entry.node.sources) length += (source.sourceName || source.sourceId || "").length;
+    if (length > maxSourceLength) {
+      longestSource = index;
+      maxSourceLength = length;
+    }
+  });
+  return samples.add(longestName).add(longestServer).add(longestSource);
+}
 
 interface OutputLayoutDependencies {
   dom: OutputElements;
@@ -120,7 +145,7 @@ export function createOutputLayout({
     const body = table.tBodies[0];
     if (!body) return;
     const rows = document.createDocumentFragment();
-    for (let index = 0; index < entries.length; index += 1) {
+    for (const index of autoFitIndices(entries)) {
       rows.append(renderOutputTableRow(entries[index]!, index));
     }
     body.replaceChildren(rows);

@@ -40,16 +40,17 @@ export function mountOutput({
   });
   function render() {
     const entries = getOutputEntries();
-    table.renderOutputTableHeader();
-    table.renderOutputTableRows(true);
     dom.outputTableWrap.hidden = entries.length === 0;
     dom.outputEmptyState.hidden = entries.length > 0;
-    layout.scheduleAutoFitOutputColumnWidths();
+    table.renderOutputTableHeader();
+    table.renderOutputTableRows(true);
+    if (!getTesting()?.isRunning()) layout.scheduleAutoFitOutputColumnWidths();
     onRendered();
   }
   return {
     render,
     scheduleRender: table.scheduleOutputRender,
+    scheduleRowUpdate: table.scheduleRowUpdate,
     withTableForExport: table.withTableForExport,
     getOutputEntries: getNodes,
     getOutputUris: () => getOutputEntries()

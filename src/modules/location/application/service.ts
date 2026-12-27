@@ -119,11 +119,12 @@ export function createRegionLookup({
       runId === detectedIpRegionLookupRunId &&
       queuedDetectedIpRegions.size > 0
     ) {
-      const jobs = [...queuedDetectedIpRegions.values()].slice(0, 128);
-      for (const job of jobs)
-        queuedDetectedIpRegions.delete(
-          detectedIpRegionKey(job.kind, job.address),
-        );
+      const jobs = [];
+      for (const [key, job] of queuedDetectedIpRegions) {
+        queuedDetectedIpRegions.delete(key);
+        jobs.push(job);
+        if (jobs.length === 128) break;
+      }
 
       for (const kind of ["entry", "exit"] as const) {
         const addresses = [
@@ -246,14 +247,13 @@ export function createRegionLookup({
     }
     if (!entryIpMethod && !exitIpMethod) return;
 
-    const nodes = getOutputEntries();
     const candidates: Array<{ entryId: string; kind: "entry" | "exit" }> = [];
     if (changedEntryId && changedKind === "entry" && entryRegionEnabled) {
       candidates.push({ entryId: changedEntryId, kind: changedKind });
     } else if (changedEntryId && changedKind === "exit" && exitRegionEnabled) {
       candidates.push({ entryId: changedEntryId, kind: changedKind });
     } else if (!changedEntryId) {
-      for (const entry of nodes) {
+      for (const entry of getOutputEntries()) {
         if (entryRegionEnabled)
           candidates.push({ entryId: entry.id, kind: "entry" });
         if (exitRegionEnabled)
@@ -307,9 +307,9 @@ export function createRegionLookup({
     if (result.state === "error" || result.result?.success === false) return empty("failed");
     if (result.state !== "done" || result.result?.success !== true) return empty("not-tested");
 
-    const originalName = getOutputEntries().find(entry => entry.id === id)?.originalName ?? "";
     if (method === "NODE_NAME") {
-      const nodeNameCode = kind === "entry" ? countryCodeFromNodeName(originalName) : null;
+      // 导入和切换识别方式时，enrichOutputRegions 已按原始名称建立索引。
+      const nodeNameCode = kind === "entry" ? countryCodes.get(id) : null;
       if (nodeNameCode) {
         return {
           state: "detected",

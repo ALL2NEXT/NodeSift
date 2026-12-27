@@ -29,7 +29,13 @@ export function initNodeTestUi(
   const scheduler = createTestScheduler(execute);
   const setStatus = (text: string) => { status.textContent = text; };
   const progress = new Map<NodeTestKind, { done: number; total: number }>();
+  let progressFrame: number | null = null;
+  function cancelProgressFrame() {
+    if (progressFrame !== null) cancelAnimationFrame(progressFrame);
+    progressFrame = null;
+  }
   function reportProgress() {
+    progressFrame = null;
     let done = 0;
     let total = 0;
     for (const task of progress.values()) {
@@ -68,12 +74,13 @@ export function initNodeTestUi(
       },
       onProgress(done, entryId, completedKinds) {
         progress.set(kind, { done, total: entries.length });
-        reportProgress();
+        if (progressFrame === null) progressFrame = requestAnimationFrame(reportProgress);
         if (entryId !== undefined) options.onResultsChanged(entryId, completedKinds);
       },
     });
     if (!result) return;
     refreshButtons();
+    cancelProgressFrame();
     progress.delete(kind);
     if (progress.size) reportProgress();
     else options.onTestProgress(entries.length, entries.length, `${label}完成`);
@@ -93,6 +100,7 @@ export function initNodeTestUi(
     removeResults: scheduler.removeResults,
     clearResults() {
       scheduler.clearResults();
+      cancelProgressFrame();
       progress.clear();
       setStatus("");
       refreshButtons();

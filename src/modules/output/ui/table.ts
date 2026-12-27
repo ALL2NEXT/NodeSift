@@ -25,7 +25,11 @@ export function createOutputTableView({
   let renderedOutputRowRange = { start: -1, end: -1 };
   let outputTableRowsFrame: number | null = null;
   let outputTableLastScrollTop = 0;
-  let outputRenderFrame: number | null = null;
+  let fullRenderPending = false;
+  const mountedRows = new Map<string, { index: number; row: HTMLTableRowElement }>();
+  const changedRows = new Set<string>();
+  const topSpacer = createOutputTableSpacer();
+  const bottomSpacer = createOutputTableSpacer();
 
   function renderOutputTableHeader(): boolean {
     const visibility = getColumnVisibility();
@@ -98,20 +102,30 @@ export function createOutputTableView({
     return row;
   }
 
-  function createOutputTableSpacer(height: number): HTMLTableRowElement {
+  function createOutputTableSpacer(): HTMLTableRowElement {
     const row = document.createElement("tr");
     row.className = "output-table-virtual-spacer";
     row.setAttribute("aria-hidden", "true");
-    row.style.height = `${height}px`;
     const cell = document.createElement("td");
-    cell.colSpan = renderedOutputColumns.length + 1;
-    cell.style.height = `${height}px`;
     cell.style.padding = "0";
     cell.style.border = "0";
     cell.style.lineHeight = "0";
     cell.style.fontSize = "0";
     row.append(cell);
     return row;
+  }
+
+  function updateSpacer(row: HTMLTableRowElement, height: number) {
+    if (!height) {
+      row.remove();
+      return;
+    }
+    const cell = row.cells[0];
+    cell.colSpan = renderedOutputColumns.length + 1;
+    cell.style.height = row.style.height = `${height}px`;
+    if (row.parentNode) return;
+    if (row === topSpacer) dom.outputTableBody.prepend(row);
+    else dom.outputTableBody.append(row);
   }
 
   function renderOutputTableRows(force = false) {
@@ -154,32 +168,61 @@ export function createOutputTableView({
         )
       : entries.length;
 
-    if (
-      !force &&
-      start === renderedOutputRowRange.start &&
-      end === renderedOutputRowRange.end
-    )
-      return;
+    const sameRange = start === renderedOutputRowRange.start && end === renderedOutputRowRange.end;
+    if (!force && sameRange && !changedRows.size) return;
 
-    const fragment = document.createDocumentFragment();
-    if (start > 0) fragment.append(createOutputTableSpacer(start * rowHeight));
-    for (let index = start; index < end; index++) {
-      fragment.append(renderOutputTableRow(entries[index]!, index));
+    const body = dom.outputTableBody;
+    if (force) {
+      body.replaceChildren();
+      mountedRows.clear();
+      fullRenderPending = false;
+    } else if (!sameRange) {
+      // 滚动时保留两个窗口重叠的行，只移除离开窗口的行。
+      for (const [id, { index, row }] of mountedRows) {
+        if (index < start || index >= end) {
+          mountedRows.delete(id);
+          row.remove();
+        }
+      }
     }
-    if (end < entries.length)
-      fragment.append(
-        createOutputTableSpacer((entries.length - end) * rowHeight),
-      );
-    dom.outputTableBody.replaceChildren(fragment);
+    if (force || !sameRange) {
+      updateSpacer(topSpacer, start * rowHeight);
+      updateSpacer(bottomSpacer, (entries.length - end) * rowHeight);
+    }
+    let previous = start > 0 ? topSpacer : null;
+    for (let index = start; index < end; index++) {
+      const entry = entries[index]!;
+      const mounted = mountedRows.get(entry.id);
+      if (mounted && !changedRows.has(entry.id)) {
+        previous = mounted.row;
+        continue;
+      }
+      const row = renderOutputTableRow(entry, index);
+      if (mounted) mounted.row.replaceWith(row);
+      else if (previous) previous.after(row);
+      else body.prepend(row);
+      mountedRows.set(entry.id, { index, row });
+      previous = row;
+    }
+    changedRows.clear();
     renderedOutputRowRange = { start, end };
+  }
+
+  function flushOutputTable() {
+    outputTableRowsFrame = null;
+    if (fullRenderPending) renderOutput();
+    else renderOutputTableRows();
   }
 
   function scheduleOutputTableRows() {
     if (outputTableRowsFrame !== null) return;
-    outputTableRowsFrame = requestAnimationFrame(() => {
-      outputTableRowsFrame = null;
-      renderOutputTableRows();
-    });
+    outputTableRowsFrame = requestAnimationFrame(flushOutputTable);
+  }
+
+  function scheduleRowUpdate(id: string) {
+    if (fullRenderPending || !mountedRows.has(id)) return;
+    changedRows.add(id);
+    scheduleOutputTableRows();
   }
 
   function handleOutputTableScroll() {
@@ -190,18 +233,14 @@ export function createOutputTableView({
   }
 
   function scheduleOutputRender() {
-    if (outputRenderFrame !== null) return;
-    outputRenderFrame = requestAnimationFrame(() => {
-      outputRenderFrame = null;
-      renderOutput();
-    });
+    fullRenderPending = true;
+    scheduleOutputTableRows();
   }
 
   function withTableForExport<T>(capture: (table: HTMLTableElement) => T): T | null {
-    if (outputRenderFrame !== null) {
-      cancelAnimationFrame(outputRenderFrame);
-      outputRenderFrame = null;
-      renderOutput();
+    if (outputTableRowsFrame !== null) {
+      cancelAnimationFrame(outputTableRowsFrame);
+      flushOutputTable();
     }
     const entries = getOutputEntries();
     if (entries.length <= OUTPUT_TABLE_VIRTUALIZATION_THRESHOLD)
@@ -243,6 +282,7 @@ export function createOutputTableView({
     scheduleOutputTableRows,
     handleOutputTableScroll,
     scheduleOutputRender,
+    scheduleRowUpdate,
     withTableForExport,
   };
 }

@@ -490,8 +490,17 @@ test("remote conversion can be cancelled without closing or clearing the import 
 
 test("large node lists stay virtualized and scroll inside the table with a fixed header", async t => {
   const page = await app(t);
+  await page.evaluate(() => {
+    new MutationObserver(records => {
+      for (const record of records) for (const added of record.addedNodes) {
+        if (added.classList?.contains("output-table-autofit-staging"))
+          window.measuredRows = added.querySelectorAll("tbody tr").length;
+      }
+    }).observe(document.body, { childList: true });
+  });
   const entries = Array.from({ length: 350 }, (_, index) =>
     `trojan://fixture@node${index}.example.test:443#Node${index + 1}`);
+  entries[127] += "LongName".repeat(12);
   await page.locator("#open-import-button").click();
   await page.locator("#subscription-urls").fill(entries.join("\n"));
   await page.locator("#convert-button").click();
@@ -500,15 +509,59 @@ test("large node lists stay virtualized and scroll inside the table with a fixed
     document.querySelectorAll("#output-table-body tr[data-node-id]").length > 0);
 
   const wrapper = page.locator("#output-table-wrap");
+  await page.waitForFunction(() => window.measuredRows > 0);
+  assert.ok(await page.evaluate(() => window.measuredRows < 50));
+  assert.ok(await page.locator('col[data-column-key="name"]').evaluate(col => parseFloat(col.style.width) > 300));
   const renderedRows = await page.locator("#output-table-body tr[data-node-id]").count();
   assert.ok(renderedRows < entries.length, `only visible rows should be rendered, received ${renderedRows}`);
   assert.ok(await wrapper.evaluate(element => element.scrollHeight > element.clientHeight));
   const header = page.locator("#output-table-head th").first();
   const headerTop = await header.evaluate(element => element.getBoundingClientRect().top);
-  await wrapper.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const retained = await page.locator(rows).nth(15).elementHandle();
+  await wrapper.evaluate(element => { element.scrollTop = 12 * 36; });
   await page.waitForFunction(() => Number(document.querySelector("#output-table-body tr[data-node-id] td").textContent) > 1);
+  assert.ok(await retained.evaluate(row => row.isConnected));
+  await wrapper.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await page.waitForFunction(() => document.querySelector("#output-table-body tr:last-child td")?.textContent === "350");
   const lastPageFirstIndex = Number(await page.locator("#output-table-body tr[data-node-id]").first().locator("td").first().textContent());
   assert.ok(lastPageFirstIndex > 1);
   assert.equal(await header.evaluate(element => getComputedStyle(element).position), "sticky");
   assert.equal(await header.evaluate(element => element.getBoundingClientRect().top), headerTop);
+  await wrapper.evaluate(element => { element.scrollTop = 0; });
+  await page.waitForFunction(() => document.querySelector("#output-table-body tr:first-child td")?.textContent === "1");
+  assert.deepEqual(await page.locator(rows).evaluateAll(list => list.map(row => Number(row.cells[0].textContent))),
+    Array.from({ length: renderedRows }, (_, index) => index + 1));
+});
+
+test("test bursts only refresh changed rows and leave the final progress visible", async t => {
+  const page = await app(t);
+  await convert(page, Array.from({ length: 24 }, (_, i) =>
+    `trojan://fixture@node${i}.example.test:443#Node${i}`).join("\n"), 24);
+  await page.evaluate(() => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    window.releaseTests = [];
+    window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+      if (command === "run_node_test_group")
+        await new Promise(resolve => window.releaseTests.push(resolve));
+      return invoke(command, args);
+    };
+    window.progressWrites = 0;
+    new MutationObserver(records => { window.progressWrites += records.length; })
+      .observe(document.querySelector("#progress-copy"), { childList: true });
+  });
+  await page.click("#link-test-menu-trigger");
+  await page.click("[data-node-test-kind=tcping]");
+  const cells = page.locator('#output-table-body td[data-column-key="rtt"]');
+  await page.waitForFunction(() => window.releaseTests.length === 24 &&
+    document.querySelectorAll('#output-table-body td[data-column-key="rtt"].is-running').length === 24);
+  const pending = await page.locator(rows).last().elementHandle();
+  await page.evaluate(() => window.releaseTests.splice(0, 12).forEach(resolve => resolve()));
+  await page.waitForFunction(() => document.querySelector("#progress-copy").textContent.includes("12 / 24") &&
+    document.querySelectorAll('#output-table-body td[data-column-key="rtt"].is-done').length === 12);
+  assert.ok(await pending.evaluate(row => row.isConnected));
+  await page.evaluate(() => window.releaseTests.forEach(resolve => resolve()));
+  await page.waitForFunction(() => document.querySelectorAll('#output-table-body td[data-column-key="rtt"].is-done').length === 24);
+  assert.match(await page.locator("#progress-copy").textContent(), /完成.*24 \/ 24.*100%/);
+  assert.ok(await page.evaluate(() => window.progressWrites <= 3));
+  assert.equal(await cells.last().textContent(), "18ms");
 });
