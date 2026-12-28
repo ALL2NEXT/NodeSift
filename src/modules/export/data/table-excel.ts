@@ -1,6 +1,9 @@
 import ExcelJS from "exceljs";
 import type { Border, BorderStyle, Borders, Cell as ExcelCell, Workbook } from "exceljs";
-import type { OutputTableCellSnapshot, OutputTableSnapshot } from "./table-snapshot.ts";
+import type {
+  OutputTableCellSnapshot,
+  OutputTableSnapshot,
+} from "../../../shared/model/table-export.ts";
 
 function cssColorToArgb(value: string): string | undefined {
   const rgb = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
@@ -34,13 +37,13 @@ function excelBorderSide(cell: OutputTableCellSnapshot, side: "top" | "right" | 
 }
 
 function applyCellStyle(target: ExcelCell, source: OutputTableCellSnapshot): void {
-  const color = cssColorToArgb(source.style.color);
+  const color = cssColorToArgb(source.style.textColor ?? source.style.color);
   const fillColor = cssColorToArgb(source.style.backgroundColor);
-  const cssFontSize = Number.parseFloat(source.style.fontSize);
+  const cssFontSize = Number.parseFloat(source.style.textFontSize ?? source.style.fontSize);
   target.font = {
     name: "Segoe UI",
     size: Number.isFinite(cssFontSize) ? Math.max(8, Math.round(cssFontSize * 0.75)) : 10,
-    bold: Number.parseInt(source.style.fontWeight, 10) >= 600,
+    bold: Number.parseInt(source.style.textFontWeight ?? source.style.fontWeight, 10) >= 600,
     ...(color ? { color: { argb: color } } : {}),
   };
   target.alignment = {

@@ -237,43 +237,6 @@ export function createOutputTableView({
     scheduleOutputTableRows();
   }
 
-  function withTableForExport<T>(capture: (table: HTMLTableElement) => T): T | null {
-    if (outputTableRowsFrame !== null) {
-      cancelAnimationFrame(outputTableRowsFrame);
-      flushOutputTable();
-    }
-    const entries = getOutputEntries();
-    if (entries.length <= OUTPUT_TABLE_VIRTUALIZATION_THRESHOLD)
-      return capture(dom.outputTable);
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "output-table-wrap output-table-export-staging";
-    wrapper.setAttribute("aria-hidden", "true");
-    wrapper.style.position = "fixed";
-    wrapper.style.left = "-100000px";
-    wrapper.style.top = "0";
-    wrapper.style.visibility = "hidden";
-    wrapper.style.pointerEvents = "none";
-    wrapper.style.width = `${Math.max(dom.outputTableWrap.clientWidth, dom.outputTable.scrollWidth)}px`;
-    wrapper.style.height = `${Math.max(dom.outputTableWrap.clientHeight, (entries.length + 2) * OUTPUT_TABLE_ROW_HEIGHT_ESTIMATE + 60)}px`;
-    wrapper.style.overflow = "visible";
-
-    const table = dom.outputTable.cloneNode(true) as HTMLTableElement;
-    const body = table.tBodies[0];
-    if (!body) return null;
-    const rows = document.createDocumentFragment();
-    entries.forEach((entry, index) =>
-      rows.append(renderOutputTableRow(entry, index)),
-    );
-    body.replaceChildren(rows);
-    wrapper.append(table);
-    document.body.append(wrapper);
-    try {
-      return capture(table);
-    } finally {
-      wrapper.remove();
-    }
-  }
   return {
     getRenderedOutputColumns: () => renderedOutputColumns,
     renderOutputTableHeader,
@@ -283,6 +246,5 @@ export function createOutputTableView({
     handleOutputTableScroll,
     scheduleOutputRender,
     scheduleRowUpdate,
-    withTableForExport,
   };
 }

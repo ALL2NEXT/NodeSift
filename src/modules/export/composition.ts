@@ -1,8 +1,13 @@
 import { createOutputActions, type OutputActionsDependencies } from "./application/actions.ts";
+import { writeWorkbookInWorker } from "./data/worker-client.ts";
 import { getExportElements } from "./ui/elements.ts";
 import { mountDropdownMenu } from "../../shared/ui/menu.ts";
 
-export function mountExport(options: Omit<OutputActionsDependencies, "setExportInProgress">) {
+export function mountExport(
+  options: Omit<OutputActionsDependencies, "setExportInProgress" | "writeWorkbook"> & {
+    createWorker: () => Worker;
+  },
+) {
   const dom = getExportElements();
   mountDropdownMenu(document.getElementById("export-menu")!);
   let exporting = false;
@@ -12,8 +17,10 @@ export function mountExport(options: Omit<OutputActionsDependencies, "setExportI
     dom.exportRunLogButton.disabled = exporting;
     dom.exportLossyLogButton.disabled = exporting;
   }
+  const { createWorker, ...dependencies } = options;
   const actions = createOutputActions({
-    ...options,
+    ...dependencies,
+    writeWorkbook: snapshot => writeWorkbookInWorker(createWorker, snapshot),
     setExportInProgress(inProgress) {
       exporting = inProgress;
       refreshButtons();

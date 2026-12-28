@@ -71,6 +71,7 @@ test("typed IPC preserves request and response shapes and normalizes rejection v
       calls.push({ command, args });
       if (failures.has(command)) return Promise.reject(failures.get(command));
       if (command === "run_node_test_group") return Promise.resolve(wire.nodeTestGroupResponse);
+      if (command === "cancel_node_tests") return Promise.resolve(true);
       return Promise.resolve(wire.nodeTestResponse);
     },
   };
@@ -80,6 +81,8 @@ test("typed IPC preserves request and response shapes and normalizes rejection v
   assert.deepEqual(calls[0], { command: "run_node_test", args: { request: wire.nodeTestRequest } });
   assert.deepEqual(await invokeNative("run_node_test_group", { request: wire.nodeTestGroupRequest }), wire.nodeTestGroupResponse);
   assert.deepEqual(calls[1], { command: "run_node_test_group", args: { request: wire.nodeTestGroupRequest } });
+  assert.equal(await invokeNative("cancel_node_tests", { requestId: "test-1:row" }), true);
+  assert.deepEqual(calls[2], { command: "cancel_node_tests", args: { requestId: "test-1:row" } });
   await assert.rejects(invokeNative("fetch_subscription", { url: wire.subscription.finalUrl }), error =>
     error instanceof NativeCommandError && error.code === wire.error.code &&
     error.message === wire.error.message && error.status === 403);

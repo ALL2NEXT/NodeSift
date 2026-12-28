@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { convertText, encodeProxyNode } from "../src/modules/conversion/api.ts";
+import { convertSources, convertText, detectSubscriptionInput, encodeProxyNode } from "../src/modules/conversion/api.ts";
 import { conversionRows } from "../src/modules/conversion/application/results.ts";
+import { createConversionRunner } from "../src/modules/conversion/composition.ts";
+import { convertInWorker, detectInputInWorker } from "../src/modules/conversion/data/worker-client.ts";
 import { createNodeCollection } from "../src/modules/node/api.ts";
 import { cleaningListRowIds, cleaningRulesError, duplicateRowIds, hasFailedTestResult } from "../src/modules/node/domain/maintenance.ts";
 import { loadCleaningSettings, loadNodeCleaningRules } from "../src/modules/node/data/settings.ts";
@@ -18,7 +20,8 @@ import { loadOutputColumnVisibility, loadOutputColumnWidths } from "../src/modul
 import { OUTPUT_COLUMN_GROUPS, OUTPUT_COLUMN_GROUP_BY_KEY } from "../src/modules/output/domain/columns.ts";
 import { createSubscriptionFetcher } from "../src/modules/subscription/application/fetcher.ts";
 import { loadSubscriptionSettings } from "../src/modules/subscription/data/settings.ts";
-import { resolveFetchConcurrency } from "../src/modules/subscription/api.ts";
+import { displayUrl, resolveFetchConcurrency } from "../src/modules/subscription/api.ts";
+import { readPreference } from "../src/core/storage/preferences.ts";
 
 const rawUri = "trojan://test@example.com:443#node";
 const rowsFrom = input => conversionRows(convertText(input, "test", { deduplicate: false }));
@@ -162,6 +165,107 @@ test("test scheduler refills fixed workers and keeps unavailable separate from f
   assert.equal(scheduler.getResult("no-port", "tcping").state, "unavailable");
   assert.equal(scheduler.getResult(rows[7].id, "tcping").state, "error");
   assert.equal(scheduler.isRunning(), false);
+});
+
+test("clearing test results cancels active native requests by request ID", async () => {
+  const [entry] = rowsFrom(rawUri);
+  const waiting = Promise.withResolvers();
+  const requests = [];
+  const canceled = [];
+  const scheduler = createTestScheduler(
+    request => {
+      requests.push(request);
+      return waiting.promise;
+    },
+    requestId => {
+      canceled.push(requestId);
+      return true;
+    },
+  );
+  const run = scheduler.run("tcping", [entry], normalizeTestSettings(null), {
+    onStarted() {},
+    onProgress() {},
+  });
+  assert.match(requests[0].requestId, /^test-1:/);
+  scheduler.clearResults();
+  assert.deepEqual(canceled, [requests[0].requestId]);
+  waiting.resolve({ results: [{ kind: "tcping", response: { success: true, latencyMs: 3 } }] });
+  assert.equal(await run, undefined);
+  assert.equal(scheduler.getResult(entry.id, "tcping"), undefined);
+});
+
+test("aborting a conversion posts cooperative cancel and terminates a stalled worker", async () => {
+  const posted = [];
+  let terminated = 0;
+  const worker = {
+    onmessage: null, onerror: null, onmessageerror: null,
+    postMessage(message) { posted.push(message); },
+    terminate() { terminated++; },
+  };
+  const controller = new AbortController();
+  const conversion = convertInWorker(() => worker, [], { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(conversion, error => error.code === "cancelled");
+  assert.deepEqual(posted.map(message => message.type), ["convert", "cancel"]);
+  assert.equal(terminated, 1);
+});
+
+test("aborting input detection terminates its worker immediately", async () => {
+  let terminated = 0;
+  const worker = {
+    onmessage: null, onerror: null, onmessageerror: null,
+    postMessage() {},
+    terminate() { terminated++; },
+  };
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    detectInputInWorker(() => worker, "https://example.test/sub", controller.signal),
+    error => error.code === "cancelled",
+  );
+  assert.equal(terminated, 1);
+});
+
+test("conversion runner detects input in a worker and reuses a successful subscription probe", async () => {
+  let convertMessages = 0;
+  let detectMessages = 0;
+  class FakeWorker {
+    onmessage = null;
+    onerror = null;
+    onmessageerror = null;
+    postMessage(message) {
+      if (message.type === "cancel") return;
+      queueMicrotask(() => {
+        if (message.type === "detect") {
+          detectMessages++;
+          this.onmessage?.({ data: { id: message.id, input: detectSubscriptionInput(message.content) } });
+        } else {
+          convertMessages++;
+          this.onmessage?.({ data: { id: message.id, result: convertSources(message.sources, message.options) } });
+        }
+      });
+    }
+    terminate() {}
+  }
+  const runner = createConversionRunner(() => new FakeWorker());
+  const detected = await runner.detectInput("https://sub.example.test/secret?token=1");
+  assert.deepEqual(detected.urls, ["https://sub.example.test/secret?token=1"]);
+  assert.equal(detectMessages, 1);
+
+  const content = "trojan://secret@edge.example.test:443#probe";
+  const retry = await runner.shouldRetryContent(
+    content,
+    "remote-1",
+    "https://sub.example.test/…",
+    new AbortController().signal,
+  );
+  assert.equal(retry, false);
+  const result = await runner.convert(
+    [{ sourceId: "remote-1", sourceName: "https://sub.example.test/…", content }],
+    { deduplicate: false },
+  );
+  assert.equal(convertMessages, 1);
+  assert.equal(result.nodes[0].sources[0].sourceName, "https://sub.example.test/…");
 });
 
 test("quality groups submit one probe batch per node and keep direct IP checks independent", async () => {
@@ -718,17 +822,38 @@ test("subscription fallback uses one active request ID per attempt and aborts th
   const config = { userAgent: null, concurrency: 10, maxRedirects: 5, timeoutSeconds: 10, skipCertificateVerification: true };
   const fetcher = create(args => args.userAgent ? rawUri : "unknown");
   const controller = new AbortController();
-  const result = await fetcher.fetchSubscriptionWithFallback("https://example.com", config, "remote-1", "batch", controller.signal);
+  const result = await fetcher.fetchSubscriptionWithFallback("https://example.com", config, "remote-1", "batch", controller.signal, 1_000);
   assert.equal(result.content, rawUri);
   assert.deepEqual(calls.map(call => call.requestId), ["batch:1", "batch:2"]);
   assert.equal(calls[1].userAgent, "sing-box/1.15.0");
   assert.equal(calls[0].skipCertificateVerification, true);
+  assert.equal(calls[0].maxBytes, 1_000);
   assert.ok(!("concurrency" in calls[0]));
   let deliver;
   const waiting = create(() => new Promise(resolve => { deliver = resolve; }));
-  const processing = waiting.fetchSubscriptionWithFallback("https://example.com", { ...config, userAgent: "custom" }, "remote-2", "abort", controller.signal);
+  const processing = waiting.fetchSubscriptionWithFallback("https://example.com", { ...config, userAgent: "custom" }, "remote-2", "abort", controller.signal, 1_000);
   controller.abort();
   assert.deepEqual(aborted, ["abort:1"]);
   deliver(rawUri);
   await processing;
+});
+
+test("subscription display URLs hide path and query secrets", () => {
+  assert.equal(
+    displayUrl("https://user:pass@sub.example.test/api/v1/client/subscribe/secret-token?token=private"),
+    "https://sub.example.test/…?…",
+  );
+  assert.equal(displayUrl("https://sub.example.test/"), "https://sub.example.test/");
+});
+
+test("preference reads fail closed when browser storage is unavailable", (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() { throw new Error("storage disabled"); },
+  });
+  t.after(() => original
+    ? Object.defineProperty(globalThis, "localStorage", original)
+    : delete globalThis.localStorage);
+  assert.equal(readPreference("nodesift.missing"), null);
 });

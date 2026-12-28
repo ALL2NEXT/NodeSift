@@ -19,7 +19,8 @@ export const USER_AGENT_PRESETS: Readonly<Record<string, string>> = Object.fromE
 export function displayUrl(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
-    return `${url.protocol}//${url.host}${url.pathname}${url.search ? "?…" : ""}`;
+    const path = url.pathname === "/" || !url.pathname ? "/" : "/…";
+    return `${url.protocol}//${url.host}${path}${url.search ? "?…" : ""}`;
   } catch {
     return "无效地址";
   }

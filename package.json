@@ -4,6 +4,7 @@
   "version": "0.2.0",
   "description": "An all-in-one proxy node studio for collecting, converting, testing, filtering, renaming, and exporting proxy nodes.",
   "type": "module",
+  "sideEffects": ["**/*.css"],
   "imports": {
     "#submorph": "./submorph/index.js",
     "#submorph-bytes": {
@@ -18,13 +19,17 @@
     "icons:build": "node scripts/build-icons.mjs",
     "prebuild": "node scripts/build-icons.mjs",
     "dev": "vite --port 1420 --strictPort",
-    "build": "npm run typecheck && vite build",
+    "bundle:check": "node scripts/check-bundles.mjs",
+    "build:assets": "vite build && npm run bundle:check",
+    "build": "npm run typecheck && vite build && npm run bundle:check",
     "typecheck": "tsc --noEmit",
     "architecture": "node scripts/architecture/check.mjs",
     "architecture:test": "node --test scripts/architecture/tests/*.test.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:settings": "npm run build && node --test tests/browser/settings.test.mjs",
-    "test:ui": "npm run build && node --test tests/browser/*.test.mjs",
+    "test:settings": "npm run build && npm run test:settings:built",
+    "test:settings:built": "node --test tests/browser/settings.test.mjs",
+    "test:ui": "npm run build && npm run test:ui:built",
+    "test:ui:built": "node --test tests/browser/*.test.mjs",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },

@@ -5,14 +5,65 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     net::IpAddr,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 use tokio::task::JoinSet;
 use url::Url;
 
 #[derive(Clone, Default)]
-pub(crate) struct RegionLookupCache(Arc<Mutex<HashMap<String, String>>>);
+pub(crate) struct RegionLookupCache {
+    countries: Arc<Mutex<HashMap<String, String>>>,
+    databases: Arc<Mutex<HashMap<PathBuf, CachedGeoIp>>>,
+}
+
+struct CachedGeoIp {
+    length: u64,
+    modified: Option<SystemTime>,
+    database: Arc<GeoIpDatabase>,
+}
+
+impl RegionLookupCache {
+    pub(super) fn load_geoip(&self, path: &Path) -> Option<Arc<GeoIpDatabase>> {
+        let metadata = std::fs::metadata(path).ok()?;
+        if !metadata.is_file() || metadata.len() == 0 {
+            return None;
+        }
+        let length = metadata.len();
+        let modified = metadata.modified().ok();
+        if let Ok(databases) = self.databases.lock()
+            && let Some(cached) = databases.get(path)
+            && cached.length == length
+            && cached.modified == modified
+        {
+            return Some(cached.database.clone());
+        }
+
+        let database = Arc::new(super::geoip::load_geoip_database(path)?);
+        if let Ok(mut databases) = self.databases.lock() {
+            databases.insert(
+                path.to_path_buf(),
+                CachedGeoIp {
+                    length,
+                    modified,
+                    database: database.clone(),
+                },
+            );
+        }
+        Some(database)
+    }
+
+    fn country(&self, ip: &str) -> Option<String> {
+        self.countries.lock().ok()?.get(ip).cloned()
+    }
+
+    fn remember_country(&self, ip: &str, country: String) {
+        if let Ok(mut countries) = self.countries.lock() {
+            countries.insert(ip.to_string(), country);
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -139,7 +190,7 @@ async fn resolve_remote_country(
     cache: &RegionLookupCache,
 ) -> Option<String> {
     let ip = address.to_string();
-    if let Some(country) = cache.0.lock().ok()?.get(&ip).cloned() {
+    if let Some(country) = cache.country(&ip) {
         return Some(country);
     }
 
@@ -155,9 +206,7 @@ async fn resolve_remote_country(
         return None;
     }
     let code = normalize_country_code(value.get("country_code")?.as_str()?)?;
-    if let Ok(mut cache) = cache.0.lock() {
-        cache.insert(ip, code.clone());
-    }
+    cache.remember_country(&ip, code.clone());
     Some(code)
 }
 
@@ -256,5 +305,14 @@ mod tests {
             serde_json::to_value(results).unwrap(),
             crate::shared::wire_fixture("regions")
         );
+    }
+
+    #[test]
+    fn parsed_geoip_database_is_reused_for_the_same_file() {
+        let cache = RegionLookupCache::default();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/geoip.dat");
+        let first = cache.load_geoip(&path).expect("bundled geoip database");
+        let second = cache.load_geoip(&path).expect("cached geoip database");
+        assert!(Arc::ptr_eq(&first, &second));
     }
 }

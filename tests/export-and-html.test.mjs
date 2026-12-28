@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ExcelJS from "exceljs";
 import { writeOutputTableWorkbook } from "../src/modules/export/data/table-excel.ts";
+import { convertText } from "../src/modules/conversion/api.ts";
+import { conversionRows } from "../src/modules/conversion/application/results.ts";
+import { createOutputExportSnapshot } from "../src/modules/output/ui/export-snapshot.ts";
 import { assembleHtml } from "../scripts/html-fragments.mjs";
 
 test("Excel exports the supplied table rows, conversion status, notes and footer", async () => {
@@ -61,4 +64,36 @@ test("HTML assembly preserves control IDs and all seven test buttons", () => {
   assert.doesNotMatch(html, /data-node-test-group|data-node-test-selection|<details class="node-test-probes"/);
   assert.throws(() => assembleHtml("<!--#include src/loop.html -->\n", () => "<!--#include src/loop.html -->\n"),
     /HTML include cycle/);
+});
+
+test("table export snapshots come directly from rows without staging a DOM table", () => {
+  const [entry] = conversionRows(convertText("trojan://secret@edge.example:443#export", "test", { deduplicate: false }));
+  const columns = [
+    { key: "name", label: "节点名称", width: 200, className: "is-left" },
+    { key: "rtt", label: "TCPing 延迟", width: 100, className: "is-right" },
+  ];
+  const testing = {
+    getResult: (_id, kind) => kind === "tcping"
+      ? { state: "done", result: { success: true, latencyMs: 42 } }
+      : undefined,
+    getLinkDetectionSettings: () => ({
+      entryIpEnabled: true, entryRegionEnabled: true, entryTypeEnabled: true,
+      exitIpEnabled: true, exitRegionEnabled: true, exitTypeEnabled: true,
+    }),
+    isRunning: () => false,
+  };
+  const build = createOutputExportSnapshot({
+    getEntries: () => [entry],
+    getTesting: () => testing,
+    getRegions: () => ({ getNodeRegionSummary: () => ({ state: "not-tested", names: [], codes: [] }) }),
+    getColumns: () => columns,
+    getColumnWidths: selected => selected.map(column => column.width),
+  });
+  const snapshot = build({ maxCells: 2 });
+  assert.equal(snapshot.headers[0].text, "节点名称");
+  assert.equal(snapshot.rows[0][0].text, "export");
+  assert.equal(snapshot.rows[0][1].text, "42ms");
+  assert.equal(snapshot.rows[0][1].note, "TCPing RTT：42ms");
+  assert.doesNotMatch(snapshot.rows[0][0].text, /secret/);
+  assert.throws(() => build({ maxCells: 1 }), /安全导出上限/);
 });

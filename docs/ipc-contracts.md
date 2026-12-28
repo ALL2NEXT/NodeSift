@@ -1,13 +1,14 @@
 # Tauri IPC 契约
 
-TypeScript 命令与参数由 [native-contracts.ts](../src/shared/model/native-contracts.ts) 声明。[transport.ts](../src/core/ipc/transport.ts) 将命令名、参数和成功结果关联起来。各模块在自己的组装入口或适配器接入传输，Rust 在 [app/mod.rs](../src-tauri/src/app/mod.rs) 注册命令。Tauri 命令的命名采用 snake_case，前端参数和 Serde 载荷采用 camelCase。下表列出 11 个应用命令，不包括剪贴板和文件对话框等插件调用。
+TypeScript 命令与参数由 [native-contracts.ts](../src/shared/model/native-contracts.ts) 声明。[transport.ts](../src/core/ipc/transport.ts) 将命令名、参数和成功结果关联起来。各模块在自己的组装入口或适配器接入传输，Rust 在 [app/mod.rs](../src-tauri/src/app/mod.rs) 注册命令。Tauri 命令的命名采用 snake_case，前端参数和 Serde 载荷采用 camelCase。下表列出 12 个应用命令，不包括剪贴板和文件对话框等插件调用。
 
 | 命令 | 原生归属和前端调用 | 参数 | 成功结果 |
 | --- | --- | --- | --- |
-| `fetch_subscription` | subscription，`subscription/composition.ts` | `url`，可选 `userAgent`、`requestId`、`skipCertificateVerification`、`maxRedirects`、`timeoutSeconds` | `FetchedSubscription`，含 `content`、`finalUrl`、`bytes`、`usedUserAgent`、可空的 `contentType` 和 `subscriptionUserInfo` |
+| `fetch_subscription` | subscription，`subscription/composition.ts` | `url`，可选 `userAgent`、`requestId`、`skipCertificateVerification`、`maxRedirects`、`timeoutSeconds`、`maxBytes` | `FetchedSubscription`，含 `content`、`finalUrl`、`bytes`、`usedUserAgent`、可空的 `contentType` 和 `subscriptionUserInfo` |
 | `cancel_subscription` | subscription，`subscription/composition.ts` | `requestId` | `boolean` |
 | `run_node_test` | testing，保留的单探针入口 | `request: NodeTestRequest`，包含 `server`、`port`、`kind` 和可选的单一 `proxy` Mihomo 配置 | `NodeTestResponse`，`success` 及适用的采样、结果和错误明细 |
-| `run_node_test_group` | testing，`testing/composition.ts` | `request: NodeTestGroupRequest`，包含同一节点的 `probes: NodeTestRequest[]` | `NodeTestGroupResponse`，按原顺序返回各探针的 `kind` 和 `response` |
+| `run_node_test_group` | testing，`testing/composition.ts` | `request: NodeTestGroupRequest`，包含可选 `requestId` 和同一节点的 `probes: NodeTestRequest[]` | `NodeTestGroupResponse`，按原顺序返回各探针的 `kind` 和 `response` |
+| `cancel_node_tests` | testing，`testing/composition.ts` | `requestId` | `boolean`，并终止匹配节点组及其 Mihomo 进程 |
 | `lookup_node_regions` | location，`location/composition.ts` | `nodes: {id, server}[]`、`lookupMethod`、可空的 `geoIpDatabasePath`、`concurrency` | `{id, countryCode}[]`，`countryCode` 可为 `null` |
 | `read_text_file` | file，`import/composition.ts` | `path` | UTF-8 字符串，移除起始 BOM |
 | `capture_full_screens` | capture，`import/composition.ts` | 空 | 每个屏幕的一条 Base64 PNG |
@@ -18,13 +19,14 @@ TypeScript 命令与参数由 [native-contracts.ts](../src/shared/model/native-c
 
 ## 节点测试
 
-[桌面端入口](../src/modules/testing/composition.ts) 统一调用 `run_node_test_group`，即使工具栏只启动一个探针。每个请求只包含一个节点。批次并发由 [TypeScript 调度器](../src/modules/testing/application/scheduler.ts) 控制，行 ID 留在前端，不随探针发送。
+[桌面端入口](../src/modules/testing/composition.ts) 统一调用 `run_node_test_group`，即使工具栏只启动一个探针。每个请求只包含一个节点，`requestId` 由批次和行标识组成。批次并发由 [TypeScript 调度器](../src/modules/testing/application/scheduler.ts) 控制，行 ID 留在前端，不随探针发送；清空测试结果时会通过 `cancel_node_tests` 主动终止在途请求。
 
 下面的示例展示一次分组调用的参数和可能的返回值。数字仅用于说明字段含义。
 
 ```json
 {
   "request": {
+    "requestId": "test-1:row-id",
     "probes": [
       { "server": "node.example.test", "port": 443, "kind": "tcping", "timeoutMs": 2000 },
       { "server": "node.example.test", "port": 443, "kind": "loss", "lossAttempts": 10 }
@@ -72,7 +74,9 @@ TypeScript 命令与参数由 [native-contracts.ts](../src/shared/model/native-c
 
 ## 订阅、地区与文件
 
-订阅拉取每次接收一个 URL，`requestId` 用于匹配取消请求。`timeoutSeconds` 的单位是秒。订阅并发由前端控制，`cancel_subscription` 只针对订阅请求。桌面端按偏好显式发送 `skipCertificateVerification`，首次使用默认值为 `true`。直接调用命令且省略该字段时，[Rust 默认值](../src-tauri/src/modules/subscription/model.rs) 为 `false`。
+订阅拉取每次接收一个 URL，`requestId` 用于匹配取消请求。`timeoutSeconds` 的单位是秒，`maxBytes` 限制单次响应正文且不得超过 64 MiB。Rust 在读取 `Content-Length` 和每个响应块时检查上限，全部在途订阅共享 64 MiB 缓冲预算。订阅并发由前端控制，`cancel_subscription` 只针对订阅请求。桌面端按偏好显式发送 `skipCertificateVerification`，首次使用默认值为 `true`。直接调用命令且省略该字段时，[Rust 默认值](../src-tauri/src/modules/subscription/model.rs) 为 `false`。
+
+显示地址只保留协议、主机以及路径/查询参数是否存在，不写入用户名、路径令牌或查询值。地区的本地 GeoIP 数据库按文件路径、大小和修改时间缓存在应用状态中，首次解析在阻塞线程池执行，后续分批查询复用同一份内存索引。
 
 地区的 `NODE_NAME` 方式在前端完成。原生查询接受 `LOCAL_GEOIP` 或 `REMOTE_API`，并发由 `concurrency` 指定。桌面端传 `geoIpDatabasePath: null`，本地方式读取随包数据库。节点地区识别用行 ID，检测到的 IP 地区查询以地址作 ID，每批最多取 128 项，分方向调用。调用方按 ID 关联返回值，未识别时 `countryCode` 可为 `null`。
 

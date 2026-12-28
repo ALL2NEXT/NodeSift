@@ -4,36 +4,74 @@ const MAX_GEOIP_FILE_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_GEOIP_FIELD_BYTES: u64 = 32 * 1024 * 1024;
 
 pub(super) struct GeoIpDatabase {
-    ranges: HashMap<(Vec<u8>, u8), String>,
+    ipv4: Vec<HashMap<u32, String>>,
+    ipv6: Vec<HashMap<u128, String>>,
 }
 
 impl GeoIpDatabase {
+    fn empty() -> Self {
+        Self {
+            ipv4: (0..=32).map(|_| HashMap::new()).collect(),
+            ipv6: (0..=128).map(|_| HashMap::new()).collect(),
+        }
+    }
+
     pub(super) fn lookup(&self, address: IpAddr) -> Option<String> {
-        let raw = match address {
-            IpAddr::V4(value) => value.octets().to_vec(),
-            IpAddr::V6(value) => {
-                let bytes = value.octets();
-                if bytes[..10].iter().all(|byte| *byte == 0) && bytes[10..12] == [0xff, 0xff] {
-                    bytes[12..].to_vec()
-                } else {
-                    bytes.to_vec()
+        match address {
+            IpAddr::V4(value) => {
+                let raw = u32::from(value);
+                for prefix in (0..=32).rev() {
+                    if let Some(country) = self.ipv4[prefix].get(&mask_ipv4(raw, prefix as u8)) {
+                        return Some(country.clone());
+                    }
                 }
             }
-        };
-        for prefix in (0..=raw.len() * 8).rev() {
-            if let Some(country) = self
-                .ranges
-                .get(&(masked_address(&raw, prefix as u8), prefix as u8))
-            {
-                return Some(country.clone());
+            IpAddr::V6(value) => {
+                if let Some(ipv4) = value.to_ipv4_mapped() {
+                    return self.lookup(IpAddr::V4(ipv4));
+                }
+                let raw = u128::from(value);
+                for prefix in (0..=128).rev() {
+                    if let Some(country) = self.ipv6[prefix].get(&mask_ipv6(raw, prefix as u8)) {
+                        return Some(country.clone());
+                    }
+                }
             }
         }
         None
     }
 
     fn add_range(&mut self, address: &[u8], prefix: u8, country: String) {
-        self.ranges
-            .insert((masked_address(address, prefix), prefix), country);
+        if prefix as usize > address.len() * 8 {
+            return;
+        }
+        match address {
+            [a, b, c, d] => {
+                let raw = u32::from_be_bytes([*a, *b, *c, *d]);
+                self.ipv4[prefix as usize].insert(mask_ipv4(raw, prefix), country);
+            }
+            bytes if bytes.len() == 16 => {
+                let raw = u128::from_be_bytes(bytes.try_into().expect("validated IPv6 length"));
+                self.ipv6[prefix as usize].insert(mask_ipv6(raw, prefix), country);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn mask_ipv4(value: u32, prefix: u8) -> u32 {
+    if prefix == 0 {
+        0
+    } else {
+        value & (u32::MAX << (32 - prefix))
+    }
+}
+
+fn mask_ipv6(value: u128, prefix: u8) -> u128 {
+    if prefix == 0 {
+        0
+    } else {
+        value & (u128::MAX << (128 - prefix))
     }
 }
 
@@ -47,9 +85,7 @@ pub(super) fn load_geoip_database(path: &Path) -> Option<GeoIpDatabase> {
 }
 
 fn parse_geoip_database(bytes: &[u8]) -> Option<GeoIpDatabase> {
-    let mut database = GeoIpDatabase {
-        ranges: HashMap::new(),
-    };
+    let mut database = GeoIpDatabase::empty();
     let mut position = 0;
     while position < bytes.len() {
         let tag = read_varint(bytes, &mut position)? as u32;
@@ -179,21 +215,38 @@ fn skip_bytes(bytes: &[u8], position: &mut usize, count: usize) -> Option<()> {
     Some(())
 }
 
-fn masked_address(address: &[u8], prefix: u8) -> Vec<u8> {
-    let mut masked = address.to_vec();
-    let full_bytes = usize::from(prefix / 8);
-    let remaining_bits = prefix % 8;
-    if remaining_bits > 0 && full_bytes < masked.len() {
-        masked[full_bytes] &= 0xff << (8 - remaining_bits);
-    }
-    let zero_from = full_bytes + usize::from(remaining_bits > 0);
-    let zero_from = zero_from.min(masked.len());
-    masked[zero_from..].fill(0);
-    masked
-}
-
 pub(super) fn normalize_country_code(value: &str) -> Option<String> {
     let code = value.trim();
     (code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_alphabetic()))
         .then(|| code.to_ascii_uppercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lookup_uses_the_longest_ipv4_and_ipv6_prefix() {
+        let mut database = GeoIpDatabase::empty();
+        database.add_range(&[10, 0, 0, 0], 8, "AA".to_string());
+        database.add_range(&[10, 1, 0, 0], 16, "BB".to_string());
+        database.add_range(
+            &[0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            32,
+            "CC".to_string(),
+        );
+        assert_eq!(
+            database.lookup("10.2.3.4".parse().unwrap()),
+            Some("AA".to_string())
+        );
+        assert_eq!(
+            database.lookup("10.1.2.3".parse().unwrap()),
+            Some("BB".to_string())
+        );
+        assert_eq!(
+            database.lookup("2001:db8::1".parse().unwrap()),
+            Some("CC".to_string())
+        );
+        assert_eq!(database.lookup("192.0.2.1".parse().unwrap()), None);
+    }
 }

@@ -11,6 +11,8 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      GOCACHE: ${{ runner.temp }}/go-build
     steps:
       - uses: actions/checkout@v6
         with:
@@ -24,11 +26,31 @@ jobs:
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup override set stable
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+            submorph/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock', 'submorph/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - uses: actions/cache@v4
+        id: wasm-bindgen-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen*
+          key: ${{ runner.os }}-wasm-bindgen-0.2.130
+      - if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27.3"
           cache-dependency-path: third_party/*/go.sum
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/go-build
+          key: ${{ runner.os }}-go-build-${{ hashFiles('third_party/mihomo/go.sum') }}
+          restore-keys: ${{ runner.os }}-go-build-
       - run: npm ci
       - run: npm run typecheck
       - run: cargo fmt --manifest-path submorph/Cargo.toml --all -- --check
@@ -36,9 +58,15 @@ jobs:
       - run: npm run architecture
       - run: npm run architecture:test
       - run: npm test
-      - run: npm run test:settings
+      - run: npm run build:assets
+      - run: npm run test:ui:built
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - name: Build the Windows NSIS installer
         run: npm run tauri:build -- --ci -- --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NodeSift-windows-x64
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

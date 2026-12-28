@@ -23,6 +23,7 @@ export interface NodeTestRequest {
 }
 
 export interface NodeTestGroupRequest {
+  requestId?: string | null;
   probes: NodeTestRequest[];
 }
 
@@ -78,6 +79,7 @@ export interface SubscriptionRequest {
   skipCertificateVerification?: boolean | null;
   maxRedirects?: number | null;
   timeoutSeconds?: number | null;
+  maxBytes?: number | null;
 }
 
 export type IpRegionLookupMethod = "LOCAL_GEOIP" | "REMOTE_API";
@@ -109,4 +111,5 @@ export interface NativeCommands {
   lookup_node_regions: Command<RegionLookupRequest, RegionLookupResult[]>;
   run_node_test: Command<{ request: NodeTestRequest }, NodeTestResponse>;
   run_node_test_group: Command<{ request: NodeTestGroupRequest }, NodeTestGroupResponse>;
+  cancel_node_tests: Command<{ requestId: string }, boolean>;
 }

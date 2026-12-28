@@ -107,6 +107,7 @@ async function app(t, pageOptions = {}, seed = {}) {
             },
           })) };
         }
+        if (command === "cancel_node_tests") return true;
         if (command === "lookup_node_regions")
           return args.nodes.map(({ id }) => ({ id, countryCode: "US" }));
         if (command === "fetch_subscription") {
@@ -295,7 +296,7 @@ test("import dialog keeps native focus behavior and handles clipboard, file, QR 
   await page.locator("#convert-button").click();
   assert.equal(await dialog.evaluate(element => element.open), true);
   assert.equal(await page.locator("#subscription-urls").inputValue(), "not a node");
-  assert.equal(await page.locator("#validation-message").isVisible(), true);
+  await page.locator("#validation-message").waitFor({ state: "visible" });
   assert.ok((await page.locator("#validation-message").textContent()).trim());
 
   await page.locator("#subscription-urls").fill(node);
@@ -434,6 +435,11 @@ test("toolbar menus run each probe independently and preserve every export and l
   await page.locator("#export-menu-trigger").click();
   await page.locator("#save-button").click();
   await page.waitForFunction(() => window.savedFiles.some(file => file.command === "save_text_file" && file.args.content.includes("vless://")));
+  assert.match(
+    await page.evaluate(() => window.saveDialogs.find(dialog =>
+      dialog.filters?.[0]?.extensions?.includes("txt"))?.defaultPath ?? ""),
+    /^NodeSift-/,
+  );
 
   await page.locator("#export-menu-trigger").click();
   await page.locator("#export-table-button").click();

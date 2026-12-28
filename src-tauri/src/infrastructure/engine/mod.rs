@@ -1,4 +1,4 @@
 mod mihomo;
 mod process;
 
-pub(crate) use process::CoreProcess;
+pub(crate) use process::{CoreProcess, EmbeddedEngine};

@@ -1,4 +1,4 @@
-import { convertSourcesAsync } from "../modules/conversion/api.ts";
+import { convertSourcesAsync, detectSubscriptionInput } from "../modules/conversion/api.ts";
 import type { ConversionWorkerRequest, ConversionWorkerResponse } from "../modules/conversion/api.ts";
 
 interface WorkerScope {
@@ -13,6 +13,17 @@ scope.onmessage = async (event) => {
   const request = event.data;
   if (request.type === "cancel") {
     controllers.get(request.id)?.abort();
+    return;
+  }
+  if (request.type === "detect") {
+    try {
+      scope.postMessage({ id: request.id, input: detectSubscriptionInput(request.content) });
+    } catch (error) {
+      scope.postMessage({
+        id: request.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     return;
   }
 

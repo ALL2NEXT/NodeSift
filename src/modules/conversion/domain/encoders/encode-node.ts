@@ -4,7 +4,7 @@ import { nodeToMap, type ProxyNode } from "../../../../shared/model/proxy-node.t
 import { validateProxyNode } from "../validation.ts";
 import { collectCompatibility, type FieldCompatibilityRecord } from "./compatibility.ts";
 import { encodeNodeWithReport } from "./protocol-encoder.ts";
-import { exportSubmorph } from "../submorph.ts";
+import { exportSubmorph } from "../submorph-export.ts";
 
 export interface EncodedProxyNode {
   node: ProxyNode;

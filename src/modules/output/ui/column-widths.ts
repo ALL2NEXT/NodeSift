@@ -306,5 +306,9 @@ export function createOutputLayout({
     bindOutputTableColumnResizers,
     applyOutputColumnWidths,
     scheduleAutoFitOutputColumnWidths,
+    getColumnWidths: (columns: readonly { key: string; width: number }[]) =>
+      columns.map(column =>
+        Math.max(OUTPUT_COLUMN_MIN_WIDTH, outputColumnWidths[column.key] ?? column.width),
+      ),
   };
 }

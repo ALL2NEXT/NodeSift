@@ -4,6 +4,7 @@ use serde::Serialize;
 pub(super) const DEFAULT_MAX_REDIRECTS: usize = 5;
 const DEFAULT_REMOTE_TIMEOUT_SECONDS: u64 = 10;
 const MIN_REMOTE_TIMEOUT_SECONDS: u64 = 1;
+pub(crate) const MAX_REMOTE_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +22,7 @@ pub(super) struct RequestOptions {
     pub(super) skip_certificate_verification: bool,
     pub(super) max_redirects: usize,
     pub(super) timeout_seconds: u64,
+    pub(super) max_bytes: usize,
 }
 
 impl Default for RequestOptions {
@@ -29,6 +31,7 @@ impl Default for RequestOptions {
             skip_certificate_verification: false,
             max_redirects: DEFAULT_MAX_REDIRECTS,
             timeout_seconds: DEFAULT_REMOTE_TIMEOUT_SECONDS,
+            max_bytes: MAX_REMOTE_RESPONSE_BYTES,
         }
     }
 }
@@ -39,6 +42,12 @@ impl RequestOptions {
             return Err(CommandError::new(
                 "invalid_timeout",
                 "远程订阅超时不能小于 1 秒。",
+            ));
+        }
+        if self.max_bytes == 0 || self.max_bytes > MAX_REMOTE_RESPONSE_BYTES {
+            return Err(CommandError::new(
+                "invalid_response_limit",
+                "远程订阅响应上限必须在 1 字节到 64 MiB 之间。",
             ));
         }
         Ok(self)

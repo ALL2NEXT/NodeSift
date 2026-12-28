@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { convertSource, convertSources, convertSourcesAsync, convertText } from "../src/modules/conversion/api.ts";
+import { mergeConversionResults } from "../src/modules/conversion/application/results.ts";
 import { buildLossyConversionLog } from "../src/modules/export/domain/lossy-log.ts";
 import { parseNativeValue } from "../src/modules/conversion/domain/parsers/native-parser.ts";
 import { parseUriNode } from "../src/modules/conversion/domain/parsers/uri-parser.ts";
@@ -25,6 +26,18 @@ test("positions distinguish repeated node indexes across fragments", () => {
     "fragment[0]/uri[0]",
     "fragment[1]/uri[0]",
   ]);
+});
+
+test("probed conversion results merge in source order with complete statistics", () => {
+  const first = convertText("trojan://one@a.example:443#one", "remote-1", { deduplicate: false });
+  const second = convertText("trojan://two@b.example:443#two", "remote-2", { deduplicate: false });
+  const merged = mergeConversionResults([first, second]);
+  assert.deepEqual(merged.nodes.map(node => node.sources[0].sourceId), ["remote-1", "remote-2"]);
+  assert.deepEqual(merged.uris, [...first.uris, ...second.uris]);
+  assert.equal(merged.stats.sourceCount, 2);
+  assert.equal(merged.stats.parsedNodes, 2);
+  assert.equal(merged.stats.complete, 2);
+  assert.equal(merged.stats.outputNodes, 2);
 });
 
 test("unrecognized URI parameters are retained, reported as lossy, and emitted by default", () => {

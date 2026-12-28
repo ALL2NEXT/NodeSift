@@ -1,7 +1,7 @@
 use super::mihomo;
 use reqwest::{Client, Proxy, redirect::Policy};
 use serde_json::Value;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 use std::{
     fs,
     net::TcpListener,
@@ -10,10 +10,46 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+use tauri::Manager;
 use tempfile::TempDir;
 use tokio::net::TcpStream;
 
 static CONFIG_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Default)]
+pub(crate) struct EmbeddedEngine {
+    directory: Mutex<Option<Arc<TempDir>>>,
+}
+
+impl EmbeddedEngine {
+    pub(crate) fn load(&self) -> std::io::Result<Arc<TempDir>> {
+        let mut cached = self
+            .directory
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let Some(dir) = cached.as_ref() {
+            return Ok(dir.clone());
+        }
+        let dir = Arc::new(
+            tempfile::Builder::new()
+                .prefix("NodeSift-engine-")
+                .tempdir()?,
+        );
+        fs::write(
+            dir.path().join("mihomo.exe"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/mihomo.exe")),
+        )?;
+        *cached = Some(dir.clone());
+        Ok(dir)
+    }
+
+    pub(crate) fn clear(&self) {
+        self.directory
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take();
+    }
+}
 
 pub(crate) struct CoreProcess {
     child: Child,
@@ -40,25 +76,40 @@ fn core_config(port: u16, api_port: Option<u16>, proxy: Option<Value>) -> Result
 
 impl CoreProcess {
     pub(crate) async fn start(
-        _app: &tauri::AppHandle,
+        app: &tauri::AppHandle,
         proxy: Option<Value>,
         url204: bool,
     ) -> Result<Self, String> {
-        Self::start_binary(proxy, url204).await
+        let engine = app
+            .state::<EmbeddedEngine>()
+            .load()
+            .map_err(|error| format!("Mihomo: {error}"))?;
+        Self::spawn_binary(proxy, url204, engine)?
+            .wait_until_ready()
+            .await
     }
 
+    #[cfg(test)]
     async fn start_binary(proxy: Option<Value>, url204: bool) -> Result<Self, String> {
-        Self::spawn_binary(proxy, url204)?.wait_until_ready().await
+        let engine = EmbeddedEngine::default()
+            .load()
+            .map_err(|error| format!("Mihomo: {error}"))?;
+        Self::spawn_binary(proxy, url204, engine)?
+            .wait_until_ready()
+            .await
     }
 
-    fn spawn_binary(proxy: Option<Value>, url204: bool) -> Result<Self, String> {
+    fn spawn_binary(
+        proxy: Option<Value>,
+        url204: bool,
+        engine: Arc<TempDir>,
+    ) -> Result<Self, String> {
         let port = local_port()?;
         // 204 延迟测试复用 Mihomo 原生 Clash API，需要一个环回控制端口。
         let api_port = if url204 { Some(local_port()?) } else { None };
 
         let config = core_config(port, api_port, proxy)?;
         let contents = serde_json::to_vec_pretty(&config).map_err(|error| error.to_string())?;
-        let engine = embedded_engine().map_err(|error| format!("Mihomo: {error}"))?;
         let binary = engine.path().join("mihomo.exe");
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -151,26 +202,6 @@ impl Drop for CoreProcess {
     }
 }
 
-// Concurrent probes share one extraction. The last process releases the directory after wait().
-fn embedded_engine() -> std::io::Result<Arc<TempDir>> {
-    static MIHOMO: Mutex<Weak<TempDir>> = Mutex::new(Weak::new());
-    let mut cached = MIHOMO.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(dir) = cached.upgrade() {
-        return Ok(dir);
-    }
-    let dir = Arc::new(
-        tempfile::Builder::new()
-            .prefix("NodeSift-engine-")
-            .tempdir()?,
-    );
-    fs::write(
-        dir.path().join("mihomo.exe"),
-        include_bytes!(concat!(env!("OUT_DIR"), "/mihomo.exe")),
-    )?;
-    *cached = Arc::downgrade(&dir);
-    Ok(dir)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,6 +241,7 @@ mod tests {
                 "port": 1
             })),
             false,
+            EmbeddedEngine::default().load().unwrap(),
         )
         .unwrap();
         let directory = process.directory.clone();
@@ -283,6 +315,20 @@ mod tests {
         response.await.unwrap();
         drop(core);
         assert!(!directory.exists(), "temporary core config must be removed");
+    }
+
+    #[test]
+    fn embedded_engine_survives_individual_process_lifetimes() {
+        let engine = EmbeddedEngine::default();
+        let first = engine.load().unwrap();
+        let path = first.path().to_path_buf();
+        drop(first);
+        let second = engine.load().unwrap();
+        assert_eq!(second.path(), path);
+        assert!(path.join("mihomo.exe").is_file());
+        drop(second);
+        engine.clear();
+        assert!(!path.exists());
     }
 
     #[cfg(windows)]

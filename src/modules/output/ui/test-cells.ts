@@ -1,5 +1,11 @@
 import { formatSpeed, type NodeTestController, type NodeTestKind } from "../../testing/api.ts";
-import { latencyCellColor, lossCellColor, speedCellColor, setTableCellColor, TABLE_CELL_COLORS } from "./cell-colors.ts";
+import {
+  latencyCellColor,
+  lossCellColor,
+  speedCellColor,
+  TABLE_CELL_COLORS,
+} from "../domain/cell-colors.ts";
+import { setTableCellColor } from "./cell-colors.ts";
 import { textCell } from "./column.ts";
 
 export type TestCellStateReader = ReturnType<typeof createTestCells>["testCellState"];

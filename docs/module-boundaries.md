@@ -14,9 +14,9 @@
 | output | 由应用接入 `composition.ts` | `mountOutput` 接收节点、地区及测试结果读方法 |
 | settings | 由应用接入 `composition.ts` | `mountSettings` 连接应显示的设置面板 |
 
-模块引用关系以 `api.ts` 为边界。应用入口通过各模块 `composition.ts` 注入具体存储、IPC、对话框及跨模块操作。Worker 入口由 `src/app/main.ts` 的静态 URL 注册到 `src/workers/conversion.worker.ts`，Worker 自身只通过 conversion API 解析和编码。
+模块引用关系以 `api.ts` 为边界。应用入口通过各模块 `composition.ts` 注入具体存储、IPC、对话框及跨模块操作。Worker 入口由 `src/app/main.ts` 的静态 URL 注册到 `src/workers/conversion.worker.ts` 与 `src/workers/export.worker.ts`；转换 Worker 只通过 conversion API 完成输入识别、解析和编码，导出 Worker 只通过 export API 生成工作簿。
 
-转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM。主窗口通过注入的 `encodeProxyNode` 更新名称，优先复用可用的原生 URI。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。Worker 内的 Rust 适配器在完整 `Proxy` 存活时调用 Mihomo 原生 `proxy_map`，并生成分享链接。上游 `Proxy` 未实现 Serde，跨线程传递的是节点投影、各目标结果和不含原文的诊断，禁止把整个对象写入原生 IPC 或日志。测试只传送筛选后的单个 Mihomo `proxy` 映射。
+转换模块的 `domain/submorph.ts` 通过 `#submorph` 调用本地 WASM。Rust 适配器位于 `submorph/src/lib.rs`，只接受内存数据。桌面端仅在 Worker 实例化 WASM；主窗口重命名使用独立的纯 URI 投影模块，不加载 WASM 或 YAML 解析器。主窗口通过注入的 `encodeProxyNode` 更新名称，优先复用可用的原生 URI。应用保留来源、字段兼容性和去重逻辑，扩展格式通过解析器注册表的兼容路径处理。Worker 内的 Rust 适配器在完整 `Proxy` 存活时调用 Mihomo 原生 `proxy_map`，并生成分享链接。上游 `Proxy` 未实现 Serde，跨线程传递的是节点投影、各目标结果和不含原文的诊断，禁止把整个对象写入原生 IPC 或日志。测试只传送筛选后的单个 Mihomo `proxy` 映射。
 
 ### 转换诊断与测试配置
 
@@ -43,9 +43,9 @@
 
 ## 跨模块状态
 
-节点集合提供只读快照及显式的替换、删除、通用名称更新。批量命名由 rename 模块读取 node、testing 和 location 的公开 API，按入口、出口、整条线路分段生成名称。启用直连简化后，只对入口与出口分析均成功且出口 IP 匹配任一入口 IP 的节点使用出口段，保留已选的整条线路标签。节点测试结果按行 ID 和测试类型存放，结果清空后旧任务的写入失效。location 提供给输出表格和 rename 共用的入口/出口地区摘要及 IP 查询状态，查询代次防止旧结果覆盖生效配置。界面交互、进度和原生响应通过各模块端口连接。
+节点集合提供只读快照及显式的替换、删除、通用名称更新。批量命名由 rename 模块读取 node、testing 和 location 的公开 API，按入口、出口、整条线路分段生成名称。启用直连简化后，只对入口与出口分析均成功且出口 IP 匹配任一入口 IP 的节点使用出口段，保留已选的整条线路标签。节点测试结果按行 ID 和测试类型存放，清空结果或移除行时通过 `cancel_node_tests` 终止在途原生任务，旧任务的写入仍会失效。location 提供给输出表格和 rename 共用的入口/出口地区摘要及 IP 查询状态，查询代次防止旧结果覆盖生效配置；解析后的 GeoIP 数据库由应用状态缓存复用。界面交互、进度和原生响应通过各模块端口连接。
 
-测试面板每次从当前列表启动一个探针。调度器接收单项或多项计划，结果立即写入 `testing`。应用把变更行 ID 交给 `output.scheduleRowUpdate`，只将入口、出口结果送往 `location` 的 IP 地区队列。清洗和重命名通过 `node` 的显式操作更新集合，不能从虚拟表格的可见 DOM 反推全部节点。探针调度与进程复用范围见 [IPC 契约](ipc-contracts.md)。
+测试面板每次从当前列表启动一个探针。调度器接收单项或多项计划，结果立即写入 `testing`。应用把变更行 ID 交给 `output.scheduleRowUpdate`，只将入口、出口结果送往 `location` 的 IP 地区队列。清洗和重命名通过 `node` 的显式操作更新集合，不能从虚拟表格的可见 DOM 反推全部节点；XLSX/PNG 快照也由 output 从节点和列模型直接生成。探针调度与进程复用范围见 [IPC 契约](ipc-contracts.md)。
 
 主界面外壳由 `app` 层在 `index.html` 组装：各业务模块提供工具栏操作与弹窗片段，output 拥有表格和空状态，app 拥有底部日志与任务状态。共享菜单只处理通用 DOM 交互，不读取节点、测试、导出或设置状态。完整布局及菜单行为见[主界面布局规范](main-ui.md)。
 

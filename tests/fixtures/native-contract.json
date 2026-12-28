@@ -38,6 +38,7 @@
     "error": "sample error"
   },
   "nodeTestGroupRequest": {
+    "requestId": null,
     "probes": [
       {
         "server": "example.test", "port": 443, "kind": "tcping", "proxy": null,

@@ -12,11 +12,15 @@ import type { TestSettings } from "../domain/settings.ts";
 import { assessNodeTestReadiness } from "./readiness.ts";
 
 export type ExecuteTest = (request: NodeTestGroupRequest) => Promise<NodeTestGroupResponse>;
+export type CancelTest = (requestId: string) => Promise<boolean> | boolean | void;
 
-export function createTestScheduler(execute: ExecuteTest) {
+export function createTestScheduler(execute: ExecuteTest, cancel?: CancelTest) {
   const results = new Map<string, Map<NodeTestKind, NodeTestResultState>>();
   const running = new Set<NodeTestKind>();
+  const activeRequestIds = new Set<string>();
+  const activeRequestByEntry = new Map<string, Set<string>>();
   let generation = 0;
+  let requestSequence = 0;
 
   const runningState: NodeTestResultState = Object.freeze({ state: "running" });
 
@@ -35,6 +39,7 @@ export function createTestScheduler(execute: ExecuteTest) {
     const plan = kinds.map(kind => ({ kind, parameters: testParameters(kind, settings) }));
     for (const kind of kinds) running.add(kind);
     const runGeneration = generation;
+    const requestPrefix = `test-${++requestSequence}`;
     const counts = { succeeded: 0, failed: 0, unavailable: 0 };
     let done = 0;
     try {
@@ -76,8 +81,13 @@ export function createTestScheduler(execute: ExecuteTest) {
         }
 
         if (probes.length) {
+          const requestId = `${requestPrefix}:${entry.id}`;
+          activeRequestIds.add(requestId);
+          const entryRequests = activeRequestByEntry.get(entry.id) ?? new Set<string>();
+          entryRequests.add(requestId);
+          activeRequestByEntry.set(entry.id, entryRequests);
           try {
-            const response = await execute({ probes });
+            const response = await execute({ requestId, probes });
             for (const { kind } of probes) {
               const result = response.results.find(item => item.kind === kind)?.response;
               if (!result) {
@@ -94,6 +104,13 @@ export function createTestScheduler(execute: ExecuteTest) {
             for (const { kind } of probes) {
               nodeStates[kind] = { state: "error", error: message };
               counts.failed++;
+            }
+          } finally {
+            activeRequestIds.delete(requestId);
+            const remaining = activeRequestByEntry.get(entry.id);
+            remaining?.delete(requestId);
+            if (remaining?.size === 0) {
+              activeRequestByEntry.delete(entry.id);
             }
           }
         }
@@ -121,12 +138,25 @@ export function createTestScheduler(execute: ExecuteTest) {
     getResult: (id: string, kind: NodeTestKind) => results.get(id)?.get(kind),
     isRunning: (kind?: NodeTestKind) => kind ? running.has(kind) : running.size > 0,
     removeResults(ids: ReadonlySet<string>) {
-      for (const id of ids) results.delete(id);
+      for (const id of ids) {
+        results.delete(id);
+        const requestIds = activeRequestByEntry.get(id);
+        for (const requestId of requestIds ?? []) {
+          activeRequestIds.delete(requestId);
+          void Promise.resolve(cancel?.(requestId)).catch(() => undefined);
+        }
+        activeRequestByEntry.delete(id);
+      }
     },
     clearResults() {
       generation++;
       running.clear();
       results.clear();
+      for (const requestId of activeRequestIds) {
+        void Promise.resolve(cancel?.(requestId)).catch(() => undefined);
+      }
+      activeRequestIds.clear();
+      activeRequestByEntry.clear();
     },
   };
 

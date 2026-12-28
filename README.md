@@ -19,6 +19,7 @@ NodeSift 是一款面向 Windows x64 的代理节点处理工具。它可以合�
 - 支持粘贴剪贴板、选择单个文本文件、拖入多个文件，以及从二维码图片、摄像头或全屏截图读取内容。
 - 远程订阅支持自动识别或自定义 User-Agent；自动模式会在响应被拒绝或内容无法识别时尝试常见客户端标识。
 - 支持 Base64 订阅、Clash/mihomo YAML、sing-box JSON 与 YAML、节点 URI、Markdown 链接和混合内容。
+- 输入识别在转换 Worker 中完成，64 MiB 文本的 Base64 展开和 URI 分割不会阻塞主窗口。
 - 支持 TLS/Reality/ECH、WebSocket、gRPC、HTTPUpgrade、HTTP/2 等字段及 Shadowsocks 插件等参数的转换；能否保留取决于目标 URI 格式。
 - 列表保留已解析的节点。悬停「转换状态」可查看有损字段和编码诊断。
 
@@ -61,6 +62,8 @@ HTTP/HTTPS 顶层地址只作为远程订阅地址处理，不会转换成 HTTP 
 
 下表列出首次使用的默认值。并发指同一测试最多同时处理的节点数，实际数量不超过本批节点数。不同测试可同时运行，同一项在完成前不能重复启动。
 
+取消转换会先通知 Worker 协作停止，250 毫秒内未返回则直接终止 Worker。重新导入或清空测试结果时，前端通过 `cancel_node_tests` 终止仍在本机运行的节点测试和 Mihomo 进程。
+
 | 菜单项 | 执行方式 | 默认并发 | 默认参数 |
 | --- | --- | ---: | --- |
 | 测试 TCPing 延迟 | 直接连接服务器端口 | 30 | 超时 2 秒 |
@@ -91,11 +94,11 @@ HTTP/HTTPS 顶层地址只作为远程订阅地址处理，不会转换成 HTTP 
 | 详细运行日志 | 将日志面板当前内容保存为 TXT |
 | 有损转换日志 | JSON 汇总 URI 转换诊断，列出有损节点、来源、地址及未编码字段。对已识别的敏感字段脱敏并省略 URI 和原始载荷 |
 
-大列表导出 XLSX 或 PNG 时会临时渲染整张表，内存占用高于浏览列表。只需要分享链接时优先使用 TXT。URI 可能包含认证信息，分享日志前也请检查节点名称、服务器地址和来源。
+表格导出直接从节点和列模型生成，不再临时创建整张 DOM 表；XLSX 在独立 Worker 中生成。为避免单次导出占满内存，XLSX 最多 500,000 个单元格，PNG 最多 300,000 个单元格；超过上限时请缩小列表或改用 TXT。只需要分享链接时优先使用 TXT。URI 可能包含认证信息，分享日志前也请检查节点名称、服务器地址和来源。
 
 ## 输入与资源上限
 
-- 输入框和单个 UTF-8 文件上限为 64 MiB。本地内容和纳入转换的订阅正文共用 64 MiB 预算，剩余不足 1 MiB 时跳过远程拉取。原生层会先读取响应正文，再由应用判断是否能纳入本批。
+- 输入框和单个 UTF-8 文件上限为 64 MiB。本地内容和纳入转换的订阅正文共用 64 MiB 预算，剩余不足 1 MiB 时跳过远程拉取。原生层按块限制单个订阅响应不超过 64 MiB，所有在途响应还共享 64 MiB 缓冲预算；超限响应不会进入转换。
 - 预处理限制单个解码片段为 64 MiB、Base64 递归为 16 层，每个来源最多展开 10,000 个片段。整批最多解析 100,000 个节点。
 - TXT、XLSX、PNG 和 JSON 每个文件最多 64 MiB。PNG 还受单边 32,000 像素、总计 6,400 万像素的缩放限制。二维码图片导入最多 64 MiB。
 
@@ -107,7 +110,7 @@ HTTP/HTTPS 顶层地址只作为远程订阅地址处理，不会转换成 HTTP 
 - 订阅 URL 和每一跳的重定向目标只限制为 HTTP/HTTPS。请求不会默认阻止本机、局域网或其他特殊用途地址；每次连接仍会解析并固定该跳的地址。请只导入可信的订阅地址。
 - 本地配置在本机解析。选择「远程 API」时，地区查询会把公网 IP 发送到 `ipwho.is`。选择名称匹配或本地 GeoIP 可避免向该服务发送 IP。选择本地 GeoIP 时，域名仍需先解析为 IP。
 - 节点测试会按类型直接连接节点端口、解析入口 IP，或通过 Mihomo 代理访问测试目标。默认 204 目标为 Google，带宽目标为 Cloudflare，出口查询使用 ipify 和 icanhazip。订阅地址历史不会保存；用户主动拉取订阅时，订阅服务器会收到请求地址和 User-Agent。
-- 订阅 URL 中的用户名和密码用于 HTTP Basic Auth；跨源重定向不会转发这组认证信息。凭据会从显示地址中移除。
+- 订阅 URL 中的用户名和密码用于 HTTP Basic Auth；跨源重定向不会转发这组认证信息。显示地址只保留协议、主机和是否存在路径/查询参数，日志和表格不会写入 URL 用户名、路径令牌或查询值。
 
 ## Windows 开发与构建
 
@@ -129,11 +132,12 @@ npm run tauri:dev
 | 任务 | 命令 |
 | --- | --- |
 | 构建前端到 `dist/` | `npm run build` |
+| 校验主包不包含 Worker 专用 WASM/YAML | `npm run bundle:check` |
 | 构建 Windows NSIS 安装包 | `npm run tauri:build -- --ci -- --locked` |
 | 运行设置窗口回归 | `npm run test:settings` |
 | 运行主窗口和设置窗口回归 | `npm run test:ui` |
 
-安装包输出到 `src-tauri/target/release/bundle/nsis/`。浏览器回归在 Windows 默认使用已安装的 Edge，可用 `$env:NODESIFT_BROWSER_CHANNEL = "chrome"` 切换到 Chrome。CI 当前运行设置窗口回归，修改表格或测试交互后可在本地运行完整的 UI 回归。
+安装包输出到 `src-tauri/target/release/bundle/nsis/`。浏览器回归在 Windows 默认使用已安装的 Edge，可用 `$env:NODESIFT_BROWSER_CHANNEL = "chrome"` 切换到 Chrome。CI 运行完整的主窗口和设置窗口回归，并上传 Windows NSIS 安装包 artifact。
 
 ### 代码检查
 

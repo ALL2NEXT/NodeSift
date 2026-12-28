@@ -81,6 +81,7 @@ async function app(t, seed = {}, pageOptions = {}) {
             },
           })) };
         }
+        if (command === "cancel_node_tests") return true;
         if (command === "lookup_node_regions") {
           return args.nodes.map(({ id, server }) => ({ id, countryCode: server.startsWith("second") ? "JP" : "US" }));
         }
@@ -487,13 +488,14 @@ test("subscription settings migrate the saved fixed count and retain custom text
   const sourceColumnIndex = await sourceColumn.evaluate((column) =>
     Array.from(column.parentElement.children).indexOf(column));
   const sourceCell = page.locator(rows).first().locator("td").nth(sourceColumnIndex);
-  assert.equal(await sourceCell.textContent(), remote);
+  assert.equal(await sourceCell.textContent(), "https://first.example.test/…");
   assert.match(await sourceCell.locator(".output-table-truncate").getAttribute("title"), /remote-1/);
   const [request] = await nativeCalls(page, "fetch_subscription");
   assert.equal(request.userAgent, "UI-Test/1.0");
   assert.equal(request.maxRedirects, 123);
   assert.equal(request.timeoutSeconds, 540);
   assert.equal(request.skipCertificateVerification, false);
+  assert.equal(request.maxBytes, 64 * 1024 * 1024);
 });
 
 test("column visibility, naming and cleaning affect the output and restore their settings", async (t) => {

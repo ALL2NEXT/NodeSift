@@ -1,6 +1,6 @@
 use super::model::{FetchedSubscription, RequestOptions};
 use crate::{
-    infrastructure::network::{pinned_client, read_body, resolve_addresses},
+    infrastructure::network::{ReadBodyError, pinned_client, read_body, resolve_addresses},
     shared::CommandError,
 };
 use percent_encoding::percent_decode_str;
@@ -172,7 +172,16 @@ fn sanitized_display_url(url: &Url) -> String {
     let _ = value.set_username("");
     let _ = value.set_password(None);
     value.set_fragment(None);
-    value.to_string()
+    let has_query = value.query().is_some();
+    value.set_query(None);
+    if value.path() != "/" {
+        value.set_path("/...");
+    }
+    let mut display = value.to_string();
+    if has_query {
+        display.push_str("?...");
+    }
+    display
 }
 
 fn network_failure(error: &reqwest::Error) -> CommandError {
@@ -203,10 +212,21 @@ fn should_retry_with_next_user_agent(status: StatusCode) -> bool {
     matches!(status.as_u16(), 400 | 403 | 406 | 415)
 }
 
+#[cfg(test)]
 pub(super) async fn fetch_subscription_inner(
     raw_url: &str,
     custom_user_agent: Option<&str>,
     options: RequestOptions,
+) -> Result<FetchedSubscription, CommandError> {
+    let budget = super::SubscriptionMemoryBudget::new(super::model::MAX_REMOTE_RESPONSE_BYTES);
+    fetch_subscription_inner_with_budget(raw_url, custom_user_agent, options, &budget).await
+}
+
+pub(super) async fn fetch_subscription_inner_with_budget(
+    raw_url: &str,
+    custom_user_agent: Option<&str>,
+    options: RequestOptions,
+    budget: &super::SubscriptionMemoryBudget,
 ) -> Result<FetchedSubscription, CommandError> {
     let options = options.validate()?;
     let (url, basic_auth) = parse_target(raw_url)?;
@@ -231,9 +251,28 @@ pub(super) async fn fetch_subscription_inner(
                 .and_then(|value| value.to_str().ok())
                 .map(str::to_string);
             let final_url = sanitized_display_url(response.url());
-            let body = read_body(response)
+            let body = read_body(response, options.max_bytes, budget)
                 .await
-                .map_err(|error| network_failure(&error))?;
+                .map_err(|error| match error {
+                    ReadBodyError::Network(error) => network_failure(&error),
+                    ReadBodyError::TooLarge => CommandError::new(
+                        "response_too_large",
+                        if options.max_bytes >= 1024 * 1024
+                            && options.max_bytes % (1024 * 1024) == 0
+                        {
+                            format!(
+                                "远程订阅响应超过 {} MiB 上限。",
+                                options.max_bytes / (1024 * 1024)
+                            )
+                        } else {
+                            format!("远程订阅响应超过 {} 字节上限。", options.max_bytes)
+                        },
+                    ),
+                    ReadBodyError::BudgetUnavailable => CommandError::new(
+                        "memory_budget_unavailable",
+                        "远程订阅并发缓冲已达到内存预算，请稍后重试。",
+                    ),
+                })?;
 
             if body.is_empty() {
                 if index + 1 < agent_count {
@@ -245,7 +284,7 @@ pub(super) async fn fetch_subscription_inner(
                 ));
             }
 
-            let content = String::from_utf8_lossy(&body)
+            let content = String::from_utf8_lossy(body.bytes())
                 .trim_start_matches('\u{feff}')
                 .to_string();
             return Ok(FetchedSubscription {
@@ -272,8 +311,8 @@ pub(super) async fn fetch_subscription_inner(
 
 #[cfg(test)]
 mod tests {
-    use super::super::cancellation::{FetchCancellation, cancellable};
     use super::*;
+    use crate::shared::cancellation::{TaskCancellation, cancellable};
     use std::sync::Arc;
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
@@ -367,6 +406,18 @@ mod tests {
         assert_eq!(auth, Some(("user@name".to_string(), "p@ss".to_string())));
     }
 
+    #[test]
+    fn display_urls_hide_path_and_query_secrets() {
+        let raw = Url::parse(
+            "https://user:pass@sub.example.test/api/client/subscribe/secret-token?token=private",
+        )
+        .unwrap();
+        assert_eq!(
+            sanitized_display_url(&raw),
+            "https://sub.example.test/...?..."
+        );
+    }
+
     #[tokio::test]
     async fn cancels_an_in_flight_subscription_request() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -380,7 +431,7 @@ mod tests {
             std::future::pending::<()>().await;
         });
 
-        let cancellation = Arc::new(FetchCancellation::default());
+        let cancellation = Arc::new(TaskCancellation::default());
         let task_cancellation = cancellation.clone();
         let url = format!("http://{address}/subscription");
         let request = tokio::spawn(async move {
@@ -509,5 +560,23 @@ mod tests {
         assert_eq!(result.content, "vless://node@example.com:443");
         assert_eq!(result.used_user_agent, "TestClient/1.0");
         assert_eq!(result.bytes, 28);
+    }
+
+    #[tokio::test]
+    async fn rejects_a_response_over_the_configured_byte_limit() {
+        let url = serve_once(b"12345", "text/plain").await;
+        let budget = super::super::SubscriptionMemoryBudget::new(4);
+        let failure = fetch_subscription_inner_with_budget(
+            &url,
+            Some("TestClient/1.0"),
+            RequestOptions {
+                max_bytes: 4,
+                ..RequestOptions::default()
+            },
+            &budget,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(failure.code(), "response_too_large");
     }
 }

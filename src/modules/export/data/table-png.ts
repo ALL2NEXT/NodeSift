@@ -1,4 +1,7 @@
-import type { OutputTableCellSnapshot, OutputTableSnapshot } from "./table-snapshot.ts";
+import type {
+  OutputTableCellSnapshot,
+  OutputTableSnapshot,
+} from "../../../shared/model/table-export.ts";
 
 const MAX_IMAGE_EDGE = 32_000;
 const MAX_IMAGE_PIXELS = 64_000_000;

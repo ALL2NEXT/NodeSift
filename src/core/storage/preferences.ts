@@ -1,5 +1,9 @@
 export function readPreference(key: string): string | null {
-  return globalThis.localStorage.getItem(key);
+  try {
+    return globalThis.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 export function writePreference(key: string, value: string): void {

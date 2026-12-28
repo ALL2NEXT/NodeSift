@@ -1,3 +1,4 @@
+pub(crate) mod cancellation;
 mod command_error;
 
 pub(crate) use command_error::CommandError;

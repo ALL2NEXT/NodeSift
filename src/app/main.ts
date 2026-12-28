@@ -32,6 +32,7 @@ function mountApp() {
   });
   const input = mountImport({
     ...status, isRunning,
+    detectInput: runner.detectInput,
     additionalOpenButtons: [getElement<HTMLButtonElement>("empty-import-button")],
     onConvert: () => { void conversion.startConversion(); },
   });
@@ -89,6 +90,8 @@ function mountApp() {
   });
   const exporter = mountExport({
     ...output,
+    createWorker: () =>
+      new Worker(new URL("../workers/export.worker.ts", import.meta.url), { type: "module" }),
     showToast: status.showToast,
     getRunLogContent: status.getLogContent,
   });
@@ -100,6 +103,7 @@ function mountApp() {
     fetcher: subscriptions.fetcher,
     convert: runner.convert,
     onConversionReset() {
+      runner.clearProbeCache();
       testing.clearResults();
       nodes.replace([]);
       regions.resetLookupState();
@@ -109,6 +113,7 @@ function mountApp() {
       output.render();
       void regions.enrichOutputRegions();
     },
+    onConversionFinished: runner.clearProbeCache,
     setBusy(busy) {
       input.setDisabled(busy);
       subscriptions.preferences.setDisabled(busy);

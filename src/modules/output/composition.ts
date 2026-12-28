@@ -7,6 +7,7 @@ import { loadOutputColumnAutoFitEnabled, loadOutputColumnGroupVisibility, loadOu
 } from "./data/preferences.ts";
 import { createOutputLayout } from "./ui/column-widths.ts";
 import { createColumnProjection } from "./ui/columns-view.ts";
+import { createOutputExportSnapshot } from "./ui/export-snapshot.ts";
 import { createColumnVisibility } from "./ui/visibility.ts";
 import { createOutputTableView } from "./ui/table.ts";
 import { getOutputElements } from "./ui/elements.ts";
@@ -38,6 +39,19 @@ export function mountOutput({
     dom, outputTableColumns, getColumnVisibility: columns.getVisibility, applyColumnWidths: layout.applyOutputColumnWidths,
     getOutputEntries, renderOutput: render,
   });
+  const buildExportSnapshot = createOutputExportSnapshot({
+    getEntries: getNodes,
+    getTesting,
+    getRegions,
+    getColumns: () =>
+      table.getRenderedOutputColumns().map(({ key, label, width, className }) => ({
+        key,
+        label,
+        width,
+        ...(className ? { className } : {}),
+      })),
+    getColumnWidths: columns => layout.getColumnWidths(columns),
+  });
   function render() {
     const entries = getOutputEntries();
     dom.outputTableWrap.hidden = entries.length === 0;
@@ -51,7 +65,7 @@ export function mountOutput({
     render,
     scheduleRender: table.scheduleOutputRender,
     scheduleRowUpdate: table.scheduleRowUpdate,
-    withTableForExport: table.withTableForExport,
+    buildExportSnapshot,
     getOutputEntries: getNodes,
     getOutputUris: () => getOutputEntries()
       .map((entry) => entry.uri)

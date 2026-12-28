@@ -3,7 +3,7 @@ import { failureFrom } from "../../../shared/util/failure.ts";
 import { MAX_BATCH_INPUT_BYTES } from "../../../shared/model/limits.ts";
 
 export type DecodeQr = (source: CanvasImageSource, width: number, height: number,
-  canvas: HTMLCanvasElement, maxSide: number) => string | null;
+  canvas: HTMLCanvasElement, maxSide: number) => Promise<string | null>;
 
 export function mountQrImport({
   dom, isRunning, showToast, replaceInputContent, decodeQrFromImage, captureScreens,
@@ -19,6 +19,7 @@ export function mountQrImport({
   let qrScanFrame: number | null = null;
   let qrScanCanvas: HTMLCanvasElement | null = null;
   let qrLastScanAt = 0;
+  let qrScanBusy = false;
 
   function qrCameraErrorMessage(error: unknown): string {
     const name =
@@ -47,13 +48,13 @@ export function mountQrImport({
       let content: string | null;
       try {
         content =
-          decodeQrFromImage(
+          (await decodeQrFromImage(
             bitmap,
             bitmap.width,
             bitmap.height,
             document.createElement("canvas"),
             4096,
-          )?.trim() ?? null;
+          ))?.trim() ?? null;
       } finally {
         bitmap.close();
       }
@@ -107,34 +108,42 @@ export function mountQrImport({
     dom.qrScannerRetry.hidden = true;
   }
 
-  function scanQrVideoFrame(now: number) {
+  async function scanQrVideoFrame(now: number) {
     qrScanFrame = null;
     if (!dom.qrScannerDialog.open || !qrCaptureStream) return;
-    qrScanFrame = requestAnimationFrame(scanQrVideoFrame);
     if (
+      qrScanBusy ||
       now - qrLastScanAt < 180 ||
       dom.qrScannerVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-    )
+    ) {
+      qrScanFrame = requestAnimationFrame(scanQrVideoFrame);
       return;
+    }
     qrLastScanAt = now;
+    qrScanBusy = true;
 
     try {
       const video = dom.qrScannerVideo;
       const maxSide = 1920;
       qrScanCanvas ??= document.createElement("canvas");
-      const content = decodeQrFromImage(
+      const content = (await decodeQrFromImage(
         video,
         video.videoWidth,
         video.videoHeight,
         qrScanCanvas,
         maxSide,
-      )?.trim();
+      ))?.trim();
       if (!content) return;
 
       closeQrScanner();
       if (replaceInputContent(content)) showToast("已读取二维码内容");
     } catch {
       showQrCaptureError("读取相机画面失败，请重试。");
+    } finally {
+      qrScanBusy = false;
+      if (dom.qrScannerDialog.open && qrCaptureStream && qrScanFrame === null) {
+        qrScanFrame = requestAnimationFrame(scanQrVideoFrame);
+      }
     }
   }
 
@@ -217,13 +226,13 @@ export function mountQrImport({
         );
         try {
           content =
-            decodeQrFromImage(
+            (await decodeQrFromImage(
               bitmap,
               bitmap.width,
               bitmap.height,
               document.createElement("canvas"),
               4096,
-            )?.trim() ?? null;
+            ))?.trim() ?? null;
         } finally {
           bitmap.close();
         }

@@ -1,12 +1,15 @@
 use super::{
-    cancellation::{FetchCancellation, FetchCancellationRegistry, cancellable},
     model::{FetchedSubscription, RequestOptions},
-    service::fetch_subscription_inner,
+    service::fetch_subscription_inner_with_budget,
 };
-use crate::shared::CommandError;
+use crate::shared::{
+    CommandError,
+    cancellation::{SharedMemoryBudget, TaskCancellation, TaskCancellationRegistry, cancellable},
+};
 use std::time::Duration;
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn fetch_subscription(
     url: String,
     user_agent: Option<String>,
@@ -14,7 +17,9 @@ pub(crate) async fn fetch_subscription(
     skip_certificate_verification: Option<bool>,
     max_redirects: Option<usize>,
     timeout_seconds: Option<u64>,
-    cancellations: tauri::State<'_, FetchCancellationRegistry>,
+    max_bytes: Option<usize>,
+    cancellations: tauri::State<'_, TaskCancellationRegistry>,
+    budget: tauri::State<'_, SharedMemoryBudget>,
 ) -> Result<FetchedSubscription, CommandError> {
     let defaults = RequestOptions::default();
     let options = RequestOptions {
@@ -22,13 +27,14 @@ pub(crate) async fn fetch_subscription(
             .unwrap_or(defaults.skip_certificate_verification),
         max_redirects: max_redirects.unwrap_or(defaults.max_redirects),
         timeout_seconds: timeout_seconds.unwrap_or(defaults.timeout_seconds),
+        max_bytes: max_bytes.unwrap_or(defaults.max_bytes),
     }
     .validate()?;
     let registered = request_id
         .as_deref()
         .map(|id| cancellations.track(id))
         .transpose()?;
-    let fallback = FetchCancellation::default();
+    let fallback = TaskCancellation::default();
     let token = registered
         .as_ref()
         .map_or(&fallback, |request| request.token());
@@ -36,7 +42,7 @@ pub(crate) async fn fetch_subscription(
         token,
         tokio::time::timeout(
             Duration::from_secs(options.timeout_seconds),
-            fetch_subscription_inner(&url, user_agent.as_deref(), options),
+            fetch_subscription_inner_with_budget(&url, user_agent.as_deref(), options, &budget),
         ),
     )
     .await?
@@ -51,7 +57,7 @@ pub(crate) async fn fetch_subscription(
 #[tauri::command]
 pub(crate) fn cancel_subscription(
     request_id: String,
-    cancellations: tauri::State<'_, FetchCancellationRegistry>,
+    cancellations: tauri::State<'_, TaskCancellationRegistry>,
 ) -> bool {
     cancellations.cancel(&request_id)
 }

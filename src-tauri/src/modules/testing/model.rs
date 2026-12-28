@@ -34,6 +34,8 @@ pub(crate) struct NodeTestRequest {
 #[cfg_attr(test, derive(Serialize))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct NodeTestGroupRequest {
+    #[serde(default)]
+    pub(super) request_id: Option<String>,
     pub(super) probes: Vec<NodeTestRequest>,
 }
 

@@ -36,3 +36,39 @@ export function shouldRetryAutomaticUserAgent(result: ConversionResult): boolean
     ["unknown_format", "no_native_nodes", "no_proxy_section", "no_uri_nodes"].includes(item.code),
   );
 }
+
+export function mergeConversionResults(results: readonly ConversionResult[]): ConversionResult {
+  const stats: ConversionResult["stats"] = {
+    sourceCount: 0,
+    fragmentCount: 0,
+    parsedNodes: 0,
+    validNodes: 0,
+    outputNodes: 0,
+    complete: 0,
+    lossy: 0,
+    invalid: 0,
+    unsupported: 0,
+    duplicates: 0,
+  };
+  for (const result of results) {
+    stats.sourceCount += result.stats.sourceCount;
+    stats.fragmentCount += result.stats.fragmentCount;
+    stats.parsedNodes += result.stats.parsedNodes;
+    stats.validNodes += result.stats.validNodes;
+    stats.outputNodes += result.stats.outputNodes;
+    stats.complete += result.stats.complete;
+    stats.lossy += result.stats.lossy;
+    stats.invalid += result.stats.invalid;
+    stats.unsupported += result.stats.unsupported;
+    stats.duplicates += result.stats.duplicates;
+  }
+  return {
+    uris: results.flatMap(result => result.uris),
+    nodes: results.flatMap(result => result.nodes),
+    encoded: results.flatMap(result => result.encoded),
+    diagnostics: results.flatMap(result => result.diagnostics),
+    sourceStats: results.flatMap(result => result.sourceStats),
+    stats,
+    cancelled: results.some(result => result.cancelled),
+  };
+}

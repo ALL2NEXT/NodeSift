@@ -5,12 +5,18 @@ import { displayUrl, USER_AGENT_PRESETS, type RemoteRequestSettings } from "../d
 
 export interface SubscriptionFetcher {
   fetchSubscriptionWithFallback: (
-    url: string, settings: RemoteRequestSettings, sourceId: string, requestId: string, signal: AbortSignal,
+    url: string, settings: RemoteRequestSettings, sourceId: string, requestId: string,
+    signal: AbortSignal, maxBytes: number,
   ) => Promise<FetchedSubscription>;
   runBatch: <T>(items: readonly T[], concurrency: number, signal: AbortSignal, work: (item: T, index: number) => Promise<void>) => Promise<void>;
 }
 
-export type ProbeSubscriptionContent = (content: string, sourceId: string, signal: AbortSignal) => Promise<boolean>;
+export type ProbeSubscriptionContent = (
+  content: string,
+  sourceId: string,
+  sourceName: string,
+  signal: AbortSignal,
+) => Promise<boolean>;
 
 export function createSubscriptionFetcher({
   request, cancel, shouldRetryContent, appendLog,
@@ -26,6 +32,7 @@ export function createSubscriptionFetcher({
     sourceId: string,
     requestId: string,
     signal: AbortSignal,
+    maxBytes: number,
   ): Promise<FetchedSubscription> {
     const { userAgent, maxRedirects, timeoutSeconds, skipCertificateVerification } = settings;
     let requestAttempt = 0;
@@ -46,6 +53,7 @@ export function createSubscriptionFetcher({
           skipCertificateVerification,
           maxRedirects,
           timeoutSeconds,
+          maxBytes,
         });
       } finally {
         signal.removeEventListener("abort", cancelRequest);
@@ -54,7 +62,8 @@ export function createSubscriptionFetcher({
 
     let fetched = await fetch(userAgent);
     if (userAgent !== null) return fetched;
-    if (!(await shouldRetryContent(fetched.content, sourceId, signal))) return fetched;
+    const sourceName = displayUrl(url);
+    if (!(await shouldRetryContent(fetched.content, sourceId, sourceName, signal))) return fetched;
 
     const tried = new Set([fetched.usedUserAgent]);
     for (const agent of Object.values(USER_AGENT_PRESETS)) {
@@ -69,11 +78,13 @@ export function createSubscriptionFetcher({
         const retry = await shouldRetryContent(
           candidate.content,
           sourceId,
+          sourceName,
           signal,
         );
         fetched = candidate;
         if (!retry) return candidate;
       } catch (error) {
+        if (failureFrom(error).code === "response_too_large") throw error;
         appendLog(
           `User-Agent ${agent} 重试失败：${failureFrom(error).message}`,
         );

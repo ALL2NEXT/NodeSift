@@ -1,4 +1,4 @@
-import { detectSubscriptionInput, type DetectedImportInput } from "../../conversion/api.ts";
+import type { DetectedImportInput } from "../../conversion/api.ts";
 import { failureFrom } from "../../../shared/util/failure.ts";
 import { MAX_BATCH_INPUT_BYTES } from "../../../shared/model/limits.ts";
 import { mountQrImport, type DecodeQr } from "./qr.ts";
@@ -14,12 +14,13 @@ export interface ImportOptions {
   isValidationVisible: () => boolean;
   showToast: (message: string, isError?: boolean) => void;
   additionalOpenButtons?: readonly HTMLButtonElement[];
+  detectInput: (value: string, signal?: AbortSignal) => Promise<DetectedImportInput>;
   onConvert: () => void;
 }
 
 export function mountImportController({
   dom, isRunning, setValidation, isValidationVisible, showToast,
-  additionalOpenButtons = [], onConvert,
+  additionalOpenButtons = [], detectInput, onConvert,
   readText, pickFile, readFile, listenForDrops, captureScreens, decodeQrFromImage,
 }: ImportOptions & {
   dom: ImportElements;
@@ -30,7 +31,7 @@ export function mountImportController({
   captureScreens: () => Promise<string[]>;
   decodeQrFromImage: DecodeQr;
 }) {
-  function readImportInput(): DetectedImportInput | null {
+  async function readImportInput(signal?: AbortSignal): Promise<DetectedImportInput | null> {
     const value = dom.urls.value.trim();
     if (!value) {
       setValidation("请先输入订阅 URL、节点 URI 或配置内容。");
@@ -38,7 +39,7 @@ export function mountImportController({
       return null;
     }
 
-    const detected = detectSubscriptionInput(value);
+    const detected = await detectInput(value, signal);
     if (detected.inputTooLarge) {
       setValidation("输入内容超过 64 MiB 上限。");
       return null;

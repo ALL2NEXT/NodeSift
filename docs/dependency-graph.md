@@ -8,7 +8,8 @@
 
 ```mermaid
 flowchart LR
-    app["app"] --> worker["workers"]
+    app["app"] --> conversion_worker["conversion worker"]
+    app --> export_worker["export worker"]
     app --> conversion["conversion"]
     app --> subscription["subscription"]
     app --> node["node"]
@@ -19,7 +20,8 @@ flowchart LR
     app --> exporter["export"]
     app --> output["output"]
     app --> settings["settings"]
-    worker --> conversion
+    conversion_worker --> conversion
+    export_worker --> exporter
     ingest --> conversion
     conversion --> node
     conversion --> subscription
@@ -35,7 +37,7 @@ flowchart LR
     output --> location
 ```
 
-订阅响应的 Worker 探测和重命名后的 URI 编码由 `app/main.ts` 注入。两条运行时调用通过参数建立，静态模块没有反向引用。
+输入识别、订阅内容探测在转换 Worker 中执行，XLSX 生成在导出 Worker 中执行；重命名后的 URI 编码仍由 `app/main.ts` 注入。运行时调用通过参数和静态 Worker URL 建立，静态模块没有反向引用。
 
 ## Rust 桌面端
 
@@ -64,6 +66,8 @@ flowchart LR
     worker["conversion.worker.ts"] --> conv["conversion API"]
     conv --> wasm["#submorph / WASM"]
     wasm --> lib["third_party/submorph"]
+    export_worker["export.worker.ts"] --> export_api["export API"]
+    export_api --> exceljs["ExcelJS"]
     testing["testing/composition.ts"] --> ipc["core/ipc/transport.ts"]
     ipc -->|run_node_test_group| coordinator["Rust testing/coordinator.rs"]
     coordinator -->|代理探针| engine["CoreProcess"]
@@ -81,7 +85,7 @@ npm run --silent architecture -- --graph files --json
 npm run --silent architecture -- --graph modules --json
 ```
 
-默认输出 Graphviz DOT。JSON 中的文件边带有原始导入路径、行号和引用类型。在 `b1c4712` 上，检查器报告 150 个文件、14 个组、470 条内部引用，模块图包含 46 条组间引用。文件和业务组均无环。切换版本后以 `npm run architecture` 和导出的图为准。
+默认输出 Graphviz DOT。JSON 中的文件边带有原始导入路径、行号和引用类型。当前检查器报告 158 个文件、14 个组、498 条内部引用，文件和业务组均无环。切换版本后以 `npm run architecture` 和导出的图为准。
 
 ## 历史基线
 

@@ -22,12 +22,13 @@ interface SourceResult {
 }
 
 export interface ConversionSessionOptions {
-  readImportInput: () => DetectedImportInput | null;
+  readImportInput: (signal: AbortSignal) => Promise<DetectedImportInput | null>;
   readRemoteSettings: () => RemoteRequestSettings;
   fetcher: SubscriptionFetcher;
   convert: ConversionRunner;
   onConversionReset: () => void;
   onConversionResult: (rows: readonly NodeRow[]) => void;
+  onConversionFinished: () => void;
   onRunningChange: () => void;
   onCancelling: () => void;
   setBusy: (busy: boolean) => void;
@@ -41,12 +42,13 @@ export interface ConversionSessionOptions {
 
 export function createConversionSession({
   readImportInput, readRemoteSettings, fetcher, convert, onConversionReset,
-  onConversionResult, onRunningChange, onCancelling, setBusy, showToast, appendLog,
+  onConversionResult, onConversionFinished, onRunningChange, onCancelling, setBusy, showToast, appendLog,
   clearLog, setProcessingStatus, updateProgress, setProgressSummary,
 }: ConversionSessionOptions) {
   let sourceResults: SourceResult[] = [];
   let conversionAbort: AbortController | null = null;
   let cancelRequested = false;
+  let starting = false;
   let running = false;
   let completedSources = 0;
   let fetchRunId = 0;
@@ -104,7 +106,7 @@ export function createConversionSession({
   }
 
   function cancelConversion() {
-    if (!running) return;
+    if (!running && !starting) return;
     cancelRequested = true;
     conversionAbort?.abort();
     onCancelling();
@@ -112,10 +114,38 @@ export function createConversionSession({
   }
 
   async function startConversion() {
-    if (running) return;
+    if (running || starting) return;
 
-    const input = readImportInput();
-    if (!input) return;
+    starting = true;
+    cancelRequested = false;
+    const runController = new AbortController();
+    conversionAbort = runController;
+    fetchRunId++;
+    setBusy(true);
+    setProcessingStatus("正在识别输入", "running");
+    let input: DetectedImportInput | null;
+    try {
+      input = await readImportInput(runController.signal);
+    } catch (error) {
+      starting = false;
+      conversionAbort = null;
+      if (cancelRequested) {
+        setBusy(false);
+        setProcessingStatus("已取消", "warning");
+      } else {
+        setBusy(false);
+        setProcessingStatus("", "idle");
+        showToast(failureFrom(error).message, true);
+      }
+      return;
+    }
+    if (!input) {
+      starting = false;
+      conversionAbort = null;
+      setBusy(false);
+      setProcessingStatus("", "idle");
+      return;
+    }
     const remoteUrls = input.urls;
 
     let remoteSettings: RemoteRequestSettings | null = null;
@@ -123,16 +153,15 @@ export function createConversionSession({
       try {
         remoteSettings = readRemoteSettings();
       } catch (error) {
+        starting = false;
+        conversionAbort = null;
+        setBusy(false);
+        setProcessingStatus("", "idle");
         showToast(failureFrom(error).message, true);
         return;
       }
     }
     const fetchConcurrency = remoteSettings ? resolveFetchConcurrency(remoteSettings.concurrency, remoteUrls.length) : 0;
-
-    cancelRequested = false;
-    const runController = new AbortController();
-    conversionAbort = runController;
-    fetchRunId++;
 
     // 本地内容与每个远程订阅分别保留来源 ID，统一进入转换管线。
     const hasLocal = input.local.length > 0;
@@ -238,6 +267,7 @@ export function createConversionSession({
       (source) => source.state === "error",
     ).length;
 
+    starting = false;
     running = true;
     setBusy(true);
     onRunningChange();
@@ -253,12 +283,25 @@ export function createConversionSession({
           const source = sourceResults[sourceIndex];
           appendLog(`远程订阅 ${displayUrl(url)}：开始拉取`);
           try {
+            const maxBytes = Math.max(0, MAX_BATCH_INPUT_BYTES - accumulatedContentBytes);
+            if (maxBytes < MIN_REMOTE_BATCH_BYTES) {
+              sourceResults[sourceIndex] = {
+                ...source,
+                state: "error",
+              };
+              appendLog(
+                `远程订阅 ${displayUrl(url)}：剩余批次空间不足 1 MiB，未发起请求`,
+                true,
+              );
+              return;
+            }
             const fetched = await fetcher.fetchSubscriptionWithFallback(
               url,
               remoteSettings,
               source.sourceId,
               `${fetchRunId}:${source.sourceId}`,
               runController.signal,
+              maxBytes,
             );
             if (cancelRequested) {
               sourceResults[sourceIndex] = {
@@ -266,6 +309,7 @@ export function createConversionSession({
                 state: "error",
               };
             } else if (
+              fetched.bytes > maxBytes ||
               accumulatedContentBytes + fetched.bytes >
               MAX_BATCH_INPUT_BYTES
             ) {
@@ -335,7 +379,9 @@ export function createConversionSession({
           aggregateResults(result);
           if (result.cancelled) cancelRequested = true;
         } catch (error) {
-          appendLog(`统一转换失败：${failureFrom(error).message}`, true);
+          if (!cancelRequested) {
+            appendLog(`统一转换失败：${failureFrom(error).message}`, true);
+          }
         }
       }
     } catch (error) {
@@ -344,6 +390,7 @@ export function createConversionSession({
       conversionAbort = null;
       running = false;
       setBusy(false);
+      onConversionFinished();
     }
     completedSources = totalSources;
     updateProgress(totalSources, totalSources);
@@ -378,5 +425,5 @@ export function createConversionSession({
   }
 
 
-  return { cancelConversion, isRunning: () => running, startConversion };
+  return { cancelConversion, isRunning: () => running || starting, startConversion };
 }

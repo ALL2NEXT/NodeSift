@@ -7,29 +7,29 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-use tokio::sync::Notify;
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore};
 
 const MAX_COMPLETED_REQUEST_IDS: usize = 2048;
 const MAX_PENDING_REQUEST_IDS: usize = 4096;
 
 #[derive(Default)]
-pub(super) struct FetchCancellation {
+pub(crate) struct TaskCancellation {
     cancelled: AtomicBool,
     notify: Notify,
 }
 
-impl FetchCancellation {
-    pub(super) fn cancel(&self) {
+impl TaskCancellation {
+    pub(crate) fn cancel(&self) {
         if !self.cancelled.swap(true, Ordering::AcqRel) {
             self.notify.notify_one();
         }
     }
 
-    fn is_cancelled(&self) -> bool {
+    pub(crate) fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }
 
-    async fn cancelled(&self) {
+    pub(crate) async fn cancelled(&self) {
         loop {
             let notified = self.notify.notified();
             if self.is_cancelled() {
@@ -41,20 +41,20 @@ impl FetchCancellation {
 }
 
 #[derive(Default)]
-pub(crate) struct FetchCancellationRegistry {
-    state: Mutex<FetchCancellationState>,
+pub(crate) struct TaskCancellationRegistry {
+    state: Mutex<TaskCancellationState>,
 }
 
 #[derive(Default)]
-struct FetchCancellationState {
-    active: HashMap<String, Arc<FetchCancellation>>,
+struct TaskCancellationState {
+    active: HashMap<String, Arc<TaskCancellation>>,
     pending: HashSet<String>,
     completed: HashSet<String>,
     completed_order: VecDeque<String>,
 }
 
-impl FetchCancellationRegistry {
-    fn register(&self, request_id: &str) -> Result<Arc<FetchCancellation>, CommandError> {
+impl TaskCancellationRegistry {
+    fn register(&self, request_id: &str) -> Result<Arc<TaskCancellation>, CommandError> {
         if request_id.trim().is_empty() {
             return Err(CommandError::new(
                 "invalid_request_id",
@@ -70,7 +70,7 @@ impl FetchCancellationRegistry {
                 "请求 ID 已在使用中。",
             ));
         }
-        let cancellation = Arc::new(FetchCancellation::default());
+        let cancellation = Arc::new(TaskCancellation::default());
         let was_cancelled = state.pending.remove(request_id);
         if was_cancelled {
             cancellation.cancel();
@@ -83,7 +83,7 @@ impl FetchCancellationRegistry {
         Ok(cancellation)
     }
 
-    pub(super) fn cancel(&self, request_id: &str) -> bool {
+    pub(crate) fn cancel(&self, request_id: &str) -> bool {
         let Ok(mut state) = self.state.lock() else {
             return false;
         };
@@ -98,7 +98,7 @@ impl FetchCancellationRegistry {
         state.pending.insert(request_id.to_string())
     }
 
-    fn unregister(&self, request_id: &str, cancellation: &Arc<FetchCancellation>) {
+    fn unregister(&self, request_id: &str, cancellation: &Arc<TaskCancellation>) {
         if let Ok(mut state) = self.state.lock() {
             if state
                 .active
@@ -118,31 +118,12 @@ impl FetchCancellationRegistry {
             }
         }
     }
-}
 
-pub(super) async fn cancellable<T>(
-    cancellation: &FetchCancellation,
-    future: impl Future<Output = T>,
-) -> Result<T, CommandError> {
-    tokio::select! {
-        biased;
-        _ = cancellation.cancelled() => Err(CommandError::new("cancelled", "订阅请求已取消。")),
-        value = future => Ok(value),
-    }
-}
-
-pub(super) struct RegisteredFetch<'a> {
-    registry: &'a FetchCancellationRegistry,
-    request_id: &'a str,
-    token: Arc<FetchCancellation>,
-}
-
-impl FetchCancellationRegistry {
-    pub(super) fn track<'a>(
+    pub(crate) fn track<'a>(
         &'a self,
         request_id: &'a str,
-    ) -> Result<RegisteredFetch<'a>, CommandError> {
-        Ok(RegisteredFetch {
+    ) -> Result<RegisteredTask<'a>, CommandError> {
+        Ok(RegisteredTask {
             registry: self,
             request_id,
             token: self.register(request_id)?,
@@ -150,15 +131,53 @@ impl FetchCancellationRegistry {
     }
 }
 
-impl RegisteredFetch<'_> {
-    pub(super) fn token(&self) -> &FetchCancellation {
+pub(crate) async fn cancellable<T>(
+    cancellation: &TaskCancellation,
+    future: impl Future<Output = T>,
+) -> Result<T, CommandError> {
+    tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => Err(CommandError::new("cancelled", "请求已取消。")),
+        value = future => Ok(value),
+    }
+}
+
+pub(crate) struct RegisteredTask<'a> {
+    registry: &'a TaskCancellationRegistry,
+    request_id: &'a str,
+    token: Arc<TaskCancellation>,
+}
+
+impl RegisteredTask<'_> {
+    pub(crate) fn token(&self) -> &TaskCancellation {
         &self.token
     }
 }
 
-impl Drop for RegisteredFetch<'_> {
+impl Drop for RegisteredTask<'_> {
     fn drop(&mut self) {
         self.registry.unregister(self.request_id, &self.token);
+    }
+}
+
+pub(crate) struct SharedMemoryBudget {
+    permits: Arc<Semaphore>,
+}
+
+impl SharedMemoryBudget {
+    pub(crate) fn new(max_bytes: usize) -> Self {
+        Self {
+            permits: Arc::new(Semaphore::new(max_bytes)),
+        }
+    }
+
+    pub(crate) async fn acquire(&self, bytes: usize) -> Result<OwnedSemaphorePermit, ()> {
+        let bytes = u32::try_from(bytes.max(1)).map_err(|_| ())?;
+        self.permits
+            .clone()
+            .acquire_many_owned(bytes)
+            .await
+            .map_err(|_| ())
     }
 }
 
@@ -168,42 +187,51 @@ mod tests {
 
     #[test]
     fn cancellation_registry_handles_early_and_late_cancel_messages() {
-        let registry = FetchCancellationRegistry::default();
+        let registry = TaskCancellationRegistry::default();
         assert!(registry.cancel("request-1"));
-        let token = registry.register("request-1").unwrap();
-        assert!(token.is_cancelled());
-        registry.unregister("request-1", &token);
+        let task = registry.track("request-1").unwrap();
+        assert!(task.token().is_cancelled());
+        drop(task);
         assert!(!registry.cancel("request-1"));
     }
 
     #[test]
     fn cancellation_registry_resolves_register_race() {
         for _ in 0..100 {
-            let registry = Arc::new(FetchCancellationRegistry::default());
+            let registry = Arc::new(TaskCancellationRegistry::default());
             let barrier = Arc::new(std::sync::Barrier::new(3));
+            let completed = Arc::new(std::sync::Barrier::new(3));
+            let (registered_tx, registered_rx) = std::sync::mpsc::channel();
             let register_registry = registry.clone();
             let register_barrier = barrier.clone();
+            let register_completed = completed.clone();
             let register = std::thread::spawn(move || {
                 register_barrier.wait();
-                register_registry.register("racing-request").unwrap()
+                let task = register_registry.track("racing-request").unwrap();
+                registered_tx.send(()).unwrap();
+                register_completed.wait();
+                assert!(task.token().is_cancelled());
             });
             let cancel_registry = registry.clone();
             let cancel_barrier = barrier.clone();
+            let cancel_completed = completed.clone();
             let cancel = std::thread::spawn(move || {
                 cancel_barrier.wait();
-                cancel_registry.cancel("racing-request")
+                let result = cancel_registry.cancel("racing-request");
+                cancel_completed.wait();
+                result
             });
             barrier.wait();
-            let token = register.join().unwrap();
+            registered_rx.recv().unwrap();
+            completed.wait();
             assert!(cancel.join().unwrap());
-            assert!(token.is_cancelled());
-            registry.unregister("racing-request", &token);
+            register.join().unwrap();
         }
     }
 
     #[test]
     fn registration_is_released_when_its_owner_is_dropped() {
-        let registry = FetchCancellationRegistry::default();
+        let registry = TaskCancellationRegistry::default();
         {
             let request = registry.track("dropped").unwrap();
             assert!(registry.track("dropped").is_err());
