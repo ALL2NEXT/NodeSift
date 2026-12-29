@@ -177,12 +177,8 @@ function nativeCalls(page, command) {
 
 async function convert(page, input, count) {
   await page.evaluate((value) => { window.clipboardText = value; }, input);
-  if (await page.locator("#output-empty-state").isVisible()) {
-    await page.locator("#empty-import-clipboard-button").click();
-  } else {
-    await page.locator("#open-import-button").click();
-    await page.locator("#import-clipboard-button").click();
-  }
+  await page.locator("#open-import-button").click();
+  await page.locator("#import-clipboard-button").click();
   await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows, count }) => document.querySelectorAll(rows).length === count &&
     document.querySelector("#cancel-conversion-button").hidden &&

@@ -108,19 +108,16 @@ export function mountImportController({
   function setInputDropTarget(active: boolean) {
     const isActive = active && !isRunning();
     dom.openButton.classList.toggle("is-drop-target", isActive);
-    dom.emptyImportActions.classList.toggle("is-drop-target", isActive);
   }
 
   function isInputDropPosition(position: { x: number; y: number }): boolean {
     const scaleFactor = window.devicePixelRatio || 1;
     const x = position.x / scaleFactor;
     const y = position.y / scaleFactor;
-    return [dom.openButton, dom.emptyImportActions].some((target) => {
-      const bounds = target.getBoundingClientRect();
-      if (bounds.width === 0 || bounds.height === 0) return false;
-      return x >= bounds.left && x <= bounds.right &&
-        y >= bounds.top && y <= bounds.bottom;
-    });
+    const bounds = dom.openButton.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0) return false;
+    return x >= bounds.left && x <= bounds.right &&
+      y >= bounds.top && y <= bounds.bottom;
   }
 
   async function importDroppedFiles(paths: string[]) {
@@ -170,8 +167,6 @@ export function mountImportController({
 
   dom.importActions.clipboard.addEventListener("click", () => void importClipboard());
   dom.importActions.file.addEventListener("click", () => void importFile());
-  dom.emptyImportClipboardButton.addEventListener("click", () => void importClipboard());
-  dom.emptyImportFileButton.addEventListener("click", () => void importFile());
 
   document.addEventListener("keydown", (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
@@ -206,9 +201,6 @@ export function mountImportController({
         dom.importActions.clipboard,
         dom.importActions.file,
         dom.importActions.qr,
-        dom.emptyImportClipboardButton,
-        dom.emptyImportFileButton,
-        dom.emptyImportQrButton,
       ]) {
         button.disabled = busy;
       }

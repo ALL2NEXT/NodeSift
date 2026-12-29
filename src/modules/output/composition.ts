@@ -53,9 +53,6 @@ export function mountOutput({
     getColumnWidths: columns => layout.getColumnWidths(columns),
   });
   function render() {
-    const entries = getOutputEntries();
-    dom.outputTableWrap.hidden = entries.length === 0;
-    dom.outputEmptyState.hidden = entries.length > 0;
     table.renderOutputTableHeader();
     table.renderOutputTableRows(true);
     if (!getTesting()?.isRunning()) layout.scheduleAutoFitOutputColumnWidths();

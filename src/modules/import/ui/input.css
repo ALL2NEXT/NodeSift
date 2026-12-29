@@ -1,26 +1,5 @@
-.empty-import-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  margin-top: 8px;
-  border: 2px dashed transparent;
-  border-radius: 3px;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.empty-import-actions .secondary-button {
-  margin-top: 0;
-}
-
 .import-drop-target {
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
-}
-
-.empty-import-actions.is-drop-target {
-  padding: 8px;
-  background: var(--accent-soft);
-  border-color: var(--accent);
 }
 
 #open-import-button.is-drop-target {

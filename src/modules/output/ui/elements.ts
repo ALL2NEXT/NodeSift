@@ -11,7 +11,6 @@ export function getOutputElements() {
     outputColumnSummaries: Array.from(
       document.querySelectorAll<HTMLOutputElement>("[data-output-column-summary]"),
     ),
-    outputEmptyState: getElement<HTMLDivElement>("output-empty-state"),
     outputTableWrap: getElement<HTMLDivElement>("output-table-wrap"),
     outputTable: getElement<HTMLTableElement>("output-table"),
     outputTableColumns: getElement<HTMLElement>("output-table-columns"),

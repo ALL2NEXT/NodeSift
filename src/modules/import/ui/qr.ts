@@ -277,7 +277,6 @@ export function mountQrImport({
 
 
   dom.importActions.qr.addEventListener("click", () => void importQrCode());
-  dom.emptyImportQrButton.addEventListener("click", () => void importQrCode());
   dom.qrScannerClose.addEventListener("click", closeQrScanner);
   dom.qrScannerCancel.addEventListener("click", closeQrScanner);
   dom.qrScanScreenButton.addEventListener("click", () => void scanFullScreens());

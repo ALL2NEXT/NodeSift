@@ -59,6 +59,34 @@ export function createColumnProjection(
         "is-left",
       ),
       makeColumn(
+        "conversionStatus",
+        "转换状态",
+        OUTPUT_COLUMN_DEFAULT_WIDTHS.conversionStatus,
+        (entry) => {
+          const labels = {
+            complete: "完整",
+            lossy: "有损",
+            invalid: "配置无效",
+            unsupported: "暂不支持编码",
+          } as const;
+          const diagnosticDetails = entry.conversionDiagnostics
+            .map((item) => `${item.field ? `${item.field}：` : ""}${item.message}`)
+          const details = diagnosticDetails.slice(0, 8);
+          if (diagnosticDetails.length > details.length)
+            details.push(`另有 ${diagnosticDetails.length - details.length} 条诊断，请查看转换日志`);
+          const title = [
+            `${labels[entry.conversionStatus]} · ${entry.uri ? "可导出 URI" : "无可导出 URI"}`,
+            ...details,
+          ].join("\n");
+          return textCell(
+            labels[entry.conversionStatus],
+            `output-table-conversion-status is-${entry.conversionStatus}`,
+            title,
+          );
+        },
+        "is-centered",
+      ),
+      makeColumn(
         "name",
         "节点名称",
         OUTPUT_COLUMN_DEFAULT_WIDTHS.name,
@@ -96,34 +124,6 @@ export function createColumnProjection(
         "传输方式",
         OUTPUT_COLUMN_DEFAULT_WIDTHS.transport,
         (entry) => textCell(getProtocolLayers(entry.node).transport ?? "—", "is-centered"),
-        "is-centered",
-      ),
-      makeColumn(
-        "conversionStatus",
-        "转换状态",
-        OUTPUT_COLUMN_DEFAULT_WIDTHS.conversionStatus,
-        (entry) => {
-          const labels = {
-            complete: "完整",
-            lossy: "有损",
-            invalid: "配置无效",
-            unsupported: "暂不支持编码",
-          } as const;
-          const diagnosticDetails = entry.conversionDiagnostics
-            .map((item) => `${item.field ? `${item.field}：` : ""}${item.message}`)
-          const details = diagnosticDetails.slice(0, 8);
-          if (diagnosticDetails.length > details.length)
-            details.push(`另有 ${diagnosticDetails.length - details.length} 条诊断，请查看转换日志`);
-          const title = [
-            `${labels[entry.conversionStatus]} · ${entry.uri ? "可导出 URI" : "无可导出 URI"}`,
-            ...details,
-          ].join("\n");
-          return textCell(
-            labels[entry.conversionStatus],
-            `output-table-conversion-status is-${entry.conversionStatus}`,
-            title,
-          );
-        },
         "is-centered",
       ),
     ];

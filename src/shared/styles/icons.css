@@ -12,7 +12,6 @@
 /* 主工具栏、下拉菜单与首页操作使用加粗纯黑图标；设置等次级界面保持默认描边。 */
 .main-toolbar .ui-icon,
 .toolbar-menu .ui-icon,
-.output-empty-state .ui-icon,
 .import-dialog .ui-icon,
 .qr-scanner .ui-icon,
 .log-panel .ui-icon {

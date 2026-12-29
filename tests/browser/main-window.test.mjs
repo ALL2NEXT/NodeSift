@@ -145,10 +145,6 @@ function nativeCalls(page, command) {
 }
 
 async function chooseImport(page, source) {
-  if (await page.locator("#output-empty-state").isVisible()) {
-    await page.locator(`#empty-import-${source}-button`).click();
-    return;
-  }
   await page.locator("#open-import-button").click();
   await page.locator(`#import-${source}-button`).click();
 }
@@ -166,14 +162,16 @@ async function convert(page, value, count = 1) {
 test("main layout uses the full workspace at narrow sizes and high DPI", async t => {
   const page = await app(t, { deviceScaleFactor: 2 });
   assert.equal(await page.evaluate(() => window.devicePixelRatio), 2);
-  assert.equal(await page.locator("#output-empty-state").isVisible(), true);
-  assert.equal(await page.locator("#output-table-wrap").isVisible(), false);
+  assert.equal(await page.locator("#output-empty-state").count(), 0);
+  assert.equal(await page.locator("#output-table-wrap").isVisible(), true);
+  assert.equal(await page.locator("#output-table-head th[data-column-key]").count(), 23);
+  assert.equal(await page.locator("#output-table-body tr[data-node-id]").count(), 0);
   assert.equal(await page.locator("#log-panel").evaluate(details => details.open), false);
   assert.equal(await page.locator("#operation-panel").count(), 0);
   assert.equal(await page.locator("#main-toolbar #progress-bar").count(), 1);
   assert.equal(await page.locator(".app-footer #progress-bar").count(), 0);
   assert.equal(await page.locator("#import-dialog").count(), 0);
-  assert.equal(await page.locator("#empty-import-actions button").count(), 3);
+  assert.equal(await page.locator('[id^="empty-import-"]').count(), 0);
   await page.locator("#open-import-button").click();
   assert.equal(await page.locator("#import-menu-items").isVisible(), true);
   await page.keyboard.press("Escape");
@@ -226,7 +224,6 @@ test("main layout uses the full workspace at narrow sizes and high DPI", async t
 
   await page.setViewportSize({ width: 640, height: 480 });
   await convert(page, node);
-  assert.equal(await page.locator("#output-empty-state").isVisible(), false);
   assert.equal(await page.locator("#output-table-wrap").isVisible(), true);
   assert.equal(await page.locator("#output-table tfoot, #output-table-foot").count(), 0);
   assert.equal(await page.locator("#output-table").getByText("节点统计").count(), 0);
@@ -268,7 +265,7 @@ test("direct import actions handle clipboard, file, QR and invalid input", async
   assert.equal(await page.locator("#convert-button").count(), 0);
 
   await page.evaluate(value => { window.clipboardText = value; }, node);
-  await page.locator("#empty-import-clipboard-button").click();
+  await chooseImport(page, "clipboard");
   await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows }) =>
     document.querySelector("#cancel-conversion-button").hidden &&
@@ -333,6 +330,12 @@ test("direct import actions handle clipboard, file, QR and invalid input", async
 test("table default widths, keyboard resizing and automatic width adjustment remain available", async t => {
   const page = await app(t, {}, { "nodesift.output-table-auto-fit-enabled.v1": "false" });
   await convert(page, node);
+  assert.deepEqual(
+    await page.locator("#output-table-head th[data-column-key]").evaluateAll(
+      cells => cells.slice(0, 4).map(cell => cell.textContent.trim()),
+    ),
+    ["序号", "来源", "转换状态", "节点名称"],
+  );
   const nameColumn = page.locator('col[data-column-key="name"]');
   const addressColumn = page.locator('col[data-column-key="server"]');
   assert.equal(await page.locator("#output-table-body td.is-left").first().evaluate(cell => getComputedStyle(cell).textAlign), "left");
@@ -497,14 +500,16 @@ test("remote conversion exposes a toolbar cancel action and stops cleanly", asyn
   const page = await app(t);
   await page.evaluate(() => { window.holdNextFetch = true; });
   await page.evaluate(() => { window.clipboardText = "https://example.test/slow"; });
-  await page.locator("#empty-import-clipboard-button").click();
+  await chooseImport(page, "clipboard");
   await page.waitForFunction(() => window.nativeCalls.some(entry => entry.command === "fetch_subscription"));
   assert.equal(await page.locator("#cancel-conversion-button .button-label").textContent(), "取消处理");
   await page.locator("#cancel-conversion-button").click();
   await page.waitForFunction(() => document.querySelector("#processing-status").textContent === "已取消" &&
     window.nativeCalls.some(entry => entry.command === "cancel_subscription"));
   assert.equal(await page.locator("#cancel-conversion-button").isHidden(), true);
-  assert.equal(await page.locator("#output-empty-state").isVisible(), true);
+  assert.equal(await page.locator("#output-empty-state").count(), 0);
+  assert.equal(await page.locator("#output-table-wrap").isVisible(), true);
+  assert.equal(await page.locator("#output-table-body tr[data-node-id]").count(), 0);
 });
 
 test("large node lists stay virtualized and scroll inside the table with a fixed header", async t => {
@@ -521,7 +526,7 @@ test("large node lists stay virtualized and scroll inside the table with a fixed
     `trojan://fixture@node${index}.example.test:443#Node${index + 1}`);
   entries[127] += "LongName".repeat(12);
   await page.evaluate(value => { window.clipboardText = value; }, entries.join("\n"));
-  await page.locator("#empty-import-clipboard-button").click();
+  await chooseImport(page, "clipboard");
   await page.waitForFunction(() => document.querySelector("#node-count").textContent === "350 个节点" &&
     document.querySelector("#cancel-conversion-button").hidden &&
     document.querySelectorAll("#output-table-body tr[data-node-id]").length > 0);

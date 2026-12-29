@@ -9,15 +9,10 @@ function importActionButtons(prefix: string) {
 }
 
 export function getImportElements() {
-  const emptyActions = importActionButtons("empty-import");
   return {
     openButton: getElement<HTMLButtonElement>("open-import-button"),
     importMenu: getElement<HTMLElement>("import-menu"),
     importActions: importActionButtons("import"),
-    emptyImportActions: getElement<HTMLDivElement>("empty-import-actions"),
-    emptyImportClipboardButton: emptyActions.clipboard,
-    emptyImportFileButton: emptyActions.file,
-    emptyImportQrButton: emptyActions.qr,
     qrScannerDialog: getElement<HTMLDialogElement>("qr-scanner-dialog"),
     qrScannerSourceOptions: getElement<HTMLElement>("qr-scanner-source-options"),
     qrScanScreenButton: getElement<HTMLButtonElement>("qr-scan-screen-button"),
