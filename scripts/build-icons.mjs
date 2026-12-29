@@ -43,7 +43,6 @@ const ICONS = {
   clipboard: "clipboard",
   folder: "folder-open",
   qr: "qr-code",
-  convert: "arrow-left-right",
   screen: "monitor",
   camera: "camera",
   close: "x",

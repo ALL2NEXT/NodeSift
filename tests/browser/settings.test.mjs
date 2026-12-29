@@ -45,12 +45,14 @@ async function app(t, seed = {}, pageOptions = {}) {
       return set.call(this, key, value);
     };
     window.nativeCalls = [];
+    window.clipboardText = node;
     window.__TAURI_INTERNALS__ = {
       metadata: { currentWebview: { label: "main" }, currentWindow: { label: "main" } },
       transformCallback: () => 0,
       async invoke(command, args) {
         window.nativeCalls.push({ command, args });
         if (command === "plugin:event|listen") return 0;
+        if (command === "plugin:clipboard-manager|read_text") return window.clipboardText;
         const ipFields = (kind) => kind === "entry"
           ? {
               ipv4: ["203.0.113.8", "203.0.113.9"], ipv6: ["2001:db8::8"],
@@ -174,13 +176,17 @@ function nativeCalls(page, command) {
 }
 
 async function convert(page, input, count) {
-  if (!await page.locator("#import-dialog").evaluate((dialog) => dialog.open))
+  await page.evaluate((value) => { window.clipboardText = value; }, input);
+  if (await page.locator("#output-empty-state").isVisible()) {
+    await page.locator("#empty-import-clipboard-button").click();
+  } else {
     await page.locator("#open-import-button").click();
-  await page.locator("#subscription-urls").fill(input);
-  await page.locator("#convert-button").click();
+    await page.locator("#import-clipboard-button").click();
+  }
+  await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows, count }) => document.querySelectorAll(rows).length === count &&
-    !document.querySelector("#convert-button").disabled &&
-    !document.querySelector("#import-dialog").open, { rows, count });
+    document.querySelector("#cancel-conversion-button").hidden &&
+    ["done", "warning"].includes(document.querySelector("#processing-status").dataset.state), { rows, count });
 }
 
 async function probe(page, kind) {
@@ -910,9 +916,9 @@ test("concurrency settings and subscription dispatch use fixed counts and dedupl
   assert.equal(await page.locator("#node-test-tcping-concurrency-number").inputValue(), "3");
   await closeSettings(page);
 
-  await page.locator("#open-import-button").click();
-  await page.locator("#subscription-urls").fill("https://example.test/one\nhttps://example.test/one\nhttps://example.test/two");
-  await page.locator("#import-dialog-close").click();
+  await page.evaluate(() => {
+    window.clipboardText = "https://example.test/one\nhttps://example.test/one\nhttps://example.test/two";
+  });
   await openSettings(page, "remote-fetch");
   assert.equal(await page.locator("#fetch-concurrency-estimate").count(), 0);
   await number(page, "fetch-concurrency", 1);
@@ -931,14 +937,14 @@ test("concurrency settings and subscription dispatch use fixed counts and dedupl
     };
   });
   await page.locator("#open-import-button").click();
-  await page.locator("#convert-button").click();
+  await page.locator("#import-clipboard-button").click();
   for (const expectedRequests of [1, 2]) {
     await page.waitForFunction((expected) => window.pendingFetches.length === 1 &&
       window.nativeCalls.filter(({ command }) => command === "fetch_subscription").length === expected, expectedRequests);
     await page.evaluate(() => window.pendingFetches.shift()());
   }
-  await page.waitForFunction(() => !document.querySelector("#convert-button").disabled &&
-    !document.querySelector("#import-dialog").open);
+  await page.waitForFunction(() => document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#processing-status").dataset.state === "done");
   assert.deepEqual((await nativeCalls(page, "fetch_subscription")).map(request => request.url), [
     "https://example.test/one", "https://example.test/two",
   ]);

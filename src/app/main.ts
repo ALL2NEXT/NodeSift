@@ -13,7 +13,6 @@ import { mountOutput } from "../modules/output/composition.ts";
 import { mountSettings } from "../modules/settings/composition.ts";
 import { mountSubscription } from "../modules/subscription/composition.ts";
 import { mountTesting } from "../modules/testing/composition.ts";
-import { getElement } from "../shared/ui/element.ts";
 import { createStatusUi } from "./ui/status.ts";
 
 function mountApp() {
@@ -33,7 +32,6 @@ function mountApp() {
   const input = mountImport({
     ...status, isRunning,
     detectInput: runner.detectInput,
-    additionalOpenButtons: [getElement<HTMLButtonElement>("empty-import-button")],
     onConvert: () => { void conversion.startConversion(); },
   });
   const regionOptions = REGION_CODES.map((code) => ({
@@ -125,8 +123,6 @@ function mountApp() {
     },
     setProcessingStatus(label, state) {
       status.setProcessingStatus(label, state);
-      if ((label === "全部完成" || label === "部分完成") && output.getOutputEntries().length > 0)
-        input.closeDialog();
     },
     onRunningChange: output.render,
   });

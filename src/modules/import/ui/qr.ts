@@ -20,6 +20,7 @@ export function mountQrImport({
   let qrScanCanvas: HTMLCanvasElement | null = null;
   let qrLastScanAt = 0;
   let qrScanBusy = false;
+  let qrReturnFocus: HTMLElement | null = null;
 
   function qrCameraErrorMessage(error: unknown): string {
     const name =
@@ -85,6 +86,9 @@ export function mountQrImport({
   function closeQrScanner() {
     releaseQrCapture();
     if (dom.qrScannerDialog.open) dom.qrScannerDialog.close();
+    const focusTarget = qrReturnFocus;
+    qrReturnFocus = null;
+    focusTarget?.focus({ preventScroll: true });
   }
 
   function showQrCaptureError(message: string, retryable = true) {
@@ -256,6 +260,10 @@ export function mountQrImport({
 
   async function importQrCode() {
     if (isRunning() || dom.qrScannerDialog.open) return;
+    const active = document.activeElement;
+    qrReturnFocus = active instanceof HTMLElement
+      ? (dom.importMenu.contains(active) ? dom.openButton : active)
+      : dom.openButton;
     returnToQrSourceOptions();
     dom.qrScannerRetry.hidden = true;
     dom.qrScannerDialog.showModal();
@@ -268,7 +276,8 @@ export function mountQrImport({
   }
 
 
-  dom.importQrButton.addEventListener("click", () => void importQrCode());
+  dom.importActions.qr.addEventListener("click", () => void importQrCode());
+  dom.emptyImportQrButton.addEventListener("click", () => void importQrCode());
   dom.qrScannerClose.addEventListener("click", closeQrScanner);
   dom.qrScannerCancel.addEventListener("click", closeQrScanner);
   dom.qrScanScreenButton.addEventListener("click", () => void scanFullScreens());

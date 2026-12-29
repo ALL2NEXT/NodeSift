@@ -9,12 +9,6 @@ export function createStatusUi(
   let toastTimer: number | undefined;
   let followLogTail = true;
 
-  function setValidation(message = "", warning = false) {
-    dom.validation.textContent = message;
-    dom.validation.hidden = !message;
-    dom.validation.classList.toggle("warning", warning);
-  }
-
   function showToast(message: string, error = false) {
     window.clearTimeout(toastTimer);
     dom.toast.textContent = message;
@@ -79,12 +73,10 @@ export function createStatusUi(
   dom.clearLogButton.addEventListener("click", clearLog);
 
   return {
-    isValidationVisible: () => !dom.validation.hidden,
     setProgressSummary: (message: string) => {
       dom.progressCopy.dataset.state = "done";
       dom.progressCopy.textContent = message;
     },
-    setValidation,
     showToast,
     appendLog,
     clearLog,

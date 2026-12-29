@@ -11,7 +11,7 @@ NodeSift 是 Windows x64 上的 Tauri 2 应用。WebView2 运行 TypeScript、�
 | `modules/rename` | 重命名设置迁移、数据聚合、入口/出口/线路标签生成、三段名称组合和当前节点列表的重命名 | 重命名字段设置；节点集合仍由 node 持有 |
 | `modules/testing` | 六类测试计划和可用性、并行任务、结果读接口、测试设置 | 各节点各测试的状态与结果 |
 | `modules/location` | 按名称识别地区、入口及出口的查询方式、GeoIP/API 调用和 IP 查询队列 | 节点地区码、两侧 IP 缓存及地区设置 |
-| `modules/import` | 剪贴板、文本传入和拖放、二维码图像、摄像头与截图 | 输入文本及扫码会话 |
+| `modules/import` | 剪贴板、文件和拖放直导、二维码图像、摄像头与截图 | 待转换内容及扫码会话 |
 | `modules/export` | 表格快照、URI 复制、TXT、Worker Excel、PNG、运行日志和有损转换 JSON | 当前导出任务状态 |
 | `modules/output` | 列配置、列宽、列投影、虚拟行、表头和直接导出快照 | 节点列表投影和表格显示配置 |
 | `modules/settings` | 设置窗口、分类导航和搜索 | 窗口导航选择 |

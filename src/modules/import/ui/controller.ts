@@ -1,6 +1,7 @@
 import type { DetectedImportInput } from "../../conversion/api.ts";
 import { failureFrom } from "../../../shared/util/failure.ts";
 import { MAX_BATCH_INPUT_BYTES } from "../../../shared/model/limits.ts";
+import { mountDropdownMenu } from "../../../shared/ui/menu.ts";
 import { mountQrImport, type DecodeQr } from "./qr.ts";
 import type { ImportElements } from "./elements.ts";
 
@@ -10,17 +11,13 @@ type DropEvent = { type: "leave" } | {
 
 export interface ImportOptions {
   isRunning: () => boolean;
-  setValidation: (message?: string) => void;
-  isValidationVisible: () => boolean;
   showToast: (message: string, isError?: boolean) => void;
-  additionalOpenButtons?: readonly HTMLButtonElement[];
   detectInput: (value: string, signal?: AbortSignal) => Promise<DetectedImportInput>;
   onConvert: () => void;
 }
 
 export function mountImportController({
-  dom, isRunning, setValidation, isValidationVisible, showToast,
-  additionalOpenButtons = [], detectInput, onConvert,
+  dom, isRunning, showToast, detectInput, onConvert,
   readText, pickFile, readFile, listenForDrops, captureScreens, decodeQrFromImage,
 }: ImportOptions & {
   dom: ImportElements;
@@ -31,46 +28,50 @@ export function mountImportController({
   captureScreens: () => Promise<string[]>;
   decodeQrFromImage: DecodeQr;
 }) {
+  const menu = mountDropdownMenu(dom.importMenu);
+  let pendingContent: string | null = null;
+
   async function readImportInput(signal?: AbortSignal): Promise<DetectedImportInput | null> {
-    const value = dom.urls.value.trim();
-    if (!value) {
-      setValidation("请先输入订阅 URL、节点 URI 或配置内容。");
-      dom.urls.focus();
+    const value = pendingContent?.trim() ?? "";
+    pendingContent = null;
+    if (!value) return null;
+    if (new Blob([value]).size > MAX_BATCH_INPUT_BYTES) {
+      showToast("导入内容超过 64 MiB 上限", true);
       return null;
     }
 
-    const detected = await detectInput(value, signal);
+    let detected: DetectedImportInput;
+    try {
+      detected = await detectInput(value, signal);
+    } catch (error) {
+      const failure = failureFrom(error);
+      if (failure.code !== "cancelled") showToast(failure.message, true);
+      return null;
+    }
     if (detected.inputTooLarge) {
-      setValidation("输入内容超过 64 MiB 上限。");
+      showToast("输入内容超过 64 MiB 上限", true);
       return null;
     }
     if (detected.urls.length === 0 && detected.local.length === 0) {
-      setValidation("未检测到有效的订阅 URL、节点 URI 或配置内容。");
-      dom.urls.focus();
+      showToast("未检测到有效的订阅 URL、节点 URI 或配置内容", true);
       return null;
     }
-
-    setValidation();
     return detected;
   }
 
-  function openDialog() {
-    if (!dom.importDialog.open) dom.importDialog.showModal();
-    dom.urls.focus();
-  }
-
-  function closeDialog() {
-    if (dom.importDialog.open) dom.importDialog.close();
-  }
-
-  function replaceInputContent(content: string): boolean {
-    if (!content.trim()) return false;
-    if (new Blob([content]).size > MAX_BATCH_INPUT_BYTES) {
+  function acceptImportedContent(content: string): boolean {
+    if (isRunning()) return false;
+    const value = content.trim();
+    if (!value) {
+      showToast("导入内容为空", true);
+      return false;
+    }
+    if (new Blob([value]).size > MAX_BATCH_INPUT_BYTES) {
       showToast("导入内容超过 64 MiB 上限", true);
       return false;
     }
-    dom.urls.value = content;
-    setValidation();
+    pendingContent = value;
+    onConvert();
     return true;
   }
 
@@ -82,13 +83,12 @@ export function mountImportController({
         showToast("剪贴板为空", true);
         return;
       }
-      if (replaceInputContent(content)) showToast("已读取剪贴板内容");
+      if (acceptImportedContent(content)) showToast("已读取剪贴板");
     } catch {
       showToast("读取剪贴板失败，请检查剪贴板权限", true);
     }
   }
 
-  // Android 智能识别窗口一次导入一个文本文件，并用文件内容替换输入框。
   async function importFile() {
     if (isRunning()) return;
     try {
@@ -99,7 +99,7 @@ export function mountImportController({
         showToast("文件内容为空", true);
         return;
       }
-      if (replaceInputContent(content)) showToast("已读取文件内容");
+      if (acceptImportedContent(content)) showToast("已读取文件");
     } catch (error) {
       showToast(failureFrom(error).message || "读取文件失败", true);
     }
@@ -107,22 +107,20 @@ export function mountImportController({
 
   function setInputDropTarget(active: boolean) {
     const isActive = active && !isRunning();
-    dom.inputDropZone.classList.toggle("is-drop-target", isActive);
-    dom.inputDropHint.hidden = !isActive;
+    dom.openButton.classList.toggle("is-drop-target", isActive);
+    dom.emptyImportActions.classList.toggle("is-drop-target", isActive);
   }
 
   function isInputDropPosition(position: { x: number; y: number }): boolean {
-    // Tauri 返回物理像素坐标，需换算成 WebView 的 CSS 像素再判断是否落在输入框内。
-    const bounds = dom.urls.getBoundingClientRect();
     const scaleFactor = window.devicePixelRatio || 1;
     const x = position.x / scaleFactor;
     const y = position.y / scaleFactor;
-    return (
-      x >= bounds.left &&
-      x <= bounds.right &&
-      y >= bounds.top &&
-      y <= bounds.bottom
-    );
+    return [dom.openButton, dom.emptyImportActions].some((target) => {
+      const bounds = target.getBoundingClientRect();
+      if (bounds.width === 0 || bounds.height === 0) return false;
+      return x >= bounds.left && x <= bounds.right &&
+        y >= bounds.top && y <= bounds.bottom;
+    });
   }
 
   async function importDroppedFiles(paths: string[]) {
@@ -142,19 +140,12 @@ export function mountImportController({
           contents.push(content);
         }
       }
-
       if (contents.length === 0) {
         showToast("拖入的文件内容为空", true);
         return;
       }
-
-      const combinedContent = contents.join("\n");
-      if (replaceInputContent(combinedContent)) {
-        showToast(
-          contents.length === 1
-            ? "已读取拖入文件"
-            : `已读取 ${contents.length} 个拖入文件`,
-        );
+      if (acceptImportedContent(contents.join("\n"))) {
+        showToast(contents.length === 1 ? "已读取拖入文件" : `已读取 ${contents.length} 个拖入文件`);
       }
     } catch (error) {
       showToast(failureFrom(error).message || "读取拖入文件失败", true);
@@ -163,65 +154,64 @@ export function mountImportController({
 
   function bindInputFileDrop() {
     void listenForDrops((payload) => {
-        if (payload.type === "leave") {
-          setInputDropTarget(false);
-          return;
-        }
-
-        const isOverInput = isInputDropPosition(payload.position);
-        setInputDropTarget(isOverInput);
-        if (payload.type !== "drop") return;
-
+      if (payload.type === "leave") {
         setInputDropTarget(false);
-        // 仅处理释放在输入框上的文件，内容沿用现有文本文件读取与大小校验逻辑。
-        if (isOverInput) void importDroppedFiles(payload.paths);
-      })
-      .catch((error) => {
-        console.error("无法监听文件拖放事件", error);
-      });
+        return;
+      }
+      const isOverInput = isInputDropPosition(payload.position);
+      setInputDropTarget(isOverInput);
+      if (payload.type !== "drop") return;
+      setInputDropTarget(false);
+      if (isOverInput) void importDroppedFiles(payload.paths);
+    }).catch((error) => {
+      console.error("无法监听文件拖放事件", error);
+    });
   }
 
+  dom.importActions.clipboard.addEventListener("click", () => void importClipboard());
+  dom.importActions.file.addEventListener("click", () => void importFile());
+  dom.emptyImportClipboardButton.addEventListener("click", () => void importClipboard());
+  dom.emptyImportFileButton.addEventListener("click", () => void importFile());
 
-  dom.importClipboardButton.addEventListener("click", () => void importClipboard());
-  dom.importFileButton.addEventListener("click", () => void importFile());
-  dom.openButton.addEventListener("click", openDialog);
-  additionalOpenButtons.forEach((button) => button.addEventListener("click", openDialog));
-  dom.importDialogClose.addEventListener("click", closeDialog);
-  dom.importDialog.addEventListener("click", (event) => {
-    if (event.target === dom.importDialog) closeDialog();
-  });
   document.addEventListener("keydown", (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
-        event.key.toLowerCase() !== "v" || dom.importDialog.open || isRunning()) return;
+        event.key.toLowerCase() !== "v" || isRunning()) return;
     const target = event.target;
     if (target instanceof Element && target.closest(
       'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
     )) return;
-    if (document.querySelector('dialog[open]:not(#import-dialog)')) return;
+    if (document.querySelector("dialog[open]")) return;
     event.preventDefault();
-    openDialog();
     void importClipboard();
   });
-  dom.urls.addEventListener("keydown", event => {
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      event.preventDefault();
-      onConvert();
-    }
-  });
-  dom.urls.addEventListener("input", () => { if (isValidationVisible()) setValidation(); });
   bindInputFileDrop();
-  mountQrImport({ dom, isRunning, showToast, replaceInputContent, captureScreens, decodeQrFromImage });
+  mountQrImport({
+    dom,
+    isRunning,
+    showToast,
+    replaceInputContent: acceptImportedContent,
+    captureScreens,
+    decodeQrFromImage,
+  });
 
   return {
-    openDialog,
-    closeDialog,
     readImportInput,
     setDisabled(busy: boolean) {
-      if (busy) setInputDropTarget(false);
-      dom.urls.disabled = busy;
-      dom.importClipboardButton.disabled = busy;
-      dom.importFileButton.disabled = busy;
-      dom.importQrButton.disabled = busy;
+      if (busy) {
+        setInputDropTarget(false);
+        menu.close();
+      }
+      dom.openButton.disabled = busy;
+      for (const button of [
+        dom.importActions.clipboard,
+        dom.importActions.file,
+        dom.importActions.qr,
+        dom.emptyImportClipboardButton,
+        dom.emptyImportFileButton,
+        dom.emptyImportQrButton,
+      ]) {
+        button.disabled = busy;
+      }
     },
   };
 }

@@ -5,12 +5,10 @@ import { getSubscriptionElements } from "./ui/elements.ts";
 import { mountSubscriptionPreferences } from "./ui/preferences.ts";
 
 export function mountSubscription({
-  shouldRetryContent, appendLog, setValidation, isValidationVisible,
+  shouldRetryContent, appendLog,
 }: {
   shouldRetryContent: ProbeSubscriptionContent;
   appendLog: (message: string) => void;
-  setValidation: (message?: string) => void;
-  isValidationVisible: () => boolean;
 }) {
   return {
     fetcher: createSubscriptionFetcher({
@@ -18,7 +16,10 @@ export function mountSubscription({
       cancel: requestId => invokeNative("cancel_subscription", { requestId }),
       shouldRetryContent, appendLog,
     }),
-    preferences: mountSubscriptionPreferences(getSubscriptionElements(), loadSubscriptionSettings(), saveSubscriptionSettings,
-      setValidation, isValidationVisible),
+    preferences: mountSubscriptionPreferences(
+      getSubscriptionElements(),
+      loadSubscriptionSettings(),
+      saveSubscriptionSettings,
+    ),
   };
 }

@@ -1,7 +1,6 @@
 
 import { bindSettingSwitch, bindSettingText } from "../../../shared/ui/settings-controls.ts";
 import { mountNumberSetting } from "../../../shared/ui/settings-number.ts";
-import { failureFrom } from "../../../shared/util/failure.ts";
 import { FETCH_CONCURRENCY_RULE, REDIRECT_LIMIT, REMOTE_TIMEOUT_SECONDS } from "../domain/policy.ts";
 import { remoteRequestSettings, type SubscriptionSettings } from "../domain/preferences.ts";
 import type { SubscriptionElements } from "./elements.ts";
@@ -10,15 +9,12 @@ export function mountSubscriptionPreferences(
   dom: SubscriptionElements,
   initial: SubscriptionSettings,
   save: (settings: SubscriptionSettings) => void,
-  setValidation: (message?: string) => void,
-  isValidationVisible: () => boolean,
 ) {
   let settings = initial;
 
   function update(patch: Partial<SubscriptionSettings>) {
     settings = { ...settings, ...patch };
     save(settings);
-    if (isValidationVisible()) setValidation();
   }
 
   bindSettingSwitch(dom.skipCertificateVerification, settings.skipCertificateVerification,
@@ -43,12 +39,7 @@ export function mountSubscriptionPreferences(
 
   return {
     read() {
-      try {
-        return remoteRequestSettings(settings);
-      } catch (error) {
-        setValidation(failureFrom(error).message);
-        throw error;
-      }
+      return remoteRequestSettings(settings);
     },
     setDisabled(disabled: boolean) {
       dom.remoteFetchOptions.disabled = disabled;

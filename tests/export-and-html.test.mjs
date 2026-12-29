@@ -39,9 +39,10 @@ test("HTML assembly preserves control IDs and all seven test buttons", () => {
   assert.doesNotMatch(html, /实时预览（示例）|id="rename-preview-button"/);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
   assert.equal(ids.length, new Set(ids).size);
-  for (const id of ["open-import-button", "import-dialog", "convert-button", "qr-image-input", "output-table", "output-empty-state", "app-settings-dialog", "progress-bar", "export-run-log-button", "export-lossy-log-button", "batch-rename-button", "rename-preview", "rename-simplify-direct", "link-test-menu-trigger", "ip-test-menu-trigger", "export-menu-trigger"]) {
+  for (const id of ["open-import-button", "import-menu-items", "import-clipboard-button", "import-file-button", "import-qr-button", "empty-import-clipboard-button", "empty-import-file-button", "empty-import-qr-button", "cancel-conversion-button", "qr-image-input", "output-table", "output-empty-state", "app-settings-dialog", "progress-bar", "export-run-log-button", "export-lossy-log-button", "batch-rename-button", "rename-preview", "rename-simplify-direct", "link-test-menu-trigger", "ip-test-menu-trigger", "export-menu-trigger"]) {
     assert.ok(ids.includes(id), id);
   }
+  assert.doesNotMatch(html, /id="import-dialog"|id="subscription-urls"|id="convert-button"|id="empty-import-button"/);
   assert.doesNotMatch(html, /id="operation-panel"|class="panel-resizer"|operation-panel-groups/);
   assert.match(html, /role="toolbar"[^>]+aria-label="主要操作"/);
   assert.match(html, /<summary class="log-summary"[^>]*>[\s\S]*?运行日志<\/summary>/);

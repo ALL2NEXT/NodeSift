@@ -50,20 +50,18 @@ export function mountConversion(options: Omit<ConversionSessionOptions, "onCance
   const session = createConversionSession({
     ...options,
     onCancelling() {
-      dom.convertButton.disabled = true;
-      dom.convertLabel.textContent = "正在取消…";
+      dom.cancelButton.disabled = true;
+      dom.cancelLabel.textContent = "正在取消…";
     },
   });
-  dom.convertButton.addEventListener("click", () => {
-    if (session.isRunning()) session.cancelConversion();
-    else void session.startConversion();
-  });
+  dom.cancelButton.addEventListener("click", () => session.cancelConversion());
   return {
     ...session,
     refreshButton(busy: boolean) {
-      dom.convertButton.disabled = false;
-      dom.convertButton.classList.toggle("busy", busy);
-      dom.convertLabel.textContent = busy ? "取消处理" : "开始转换";
+      dom.cancelButton.hidden = !busy;
+      dom.cancelButton.disabled = false;
+      dom.cancelButton.classList.toggle("busy", busy);
+      dom.cancelLabel.textContent = "取消处理";
     },
   };
 }

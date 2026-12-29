@@ -1,18 +1,23 @@
 import { getElement } from "../../../shared/ui/element.ts";
 
+function importActionButtons(prefix: string) {
+  return {
+    clipboard: getElement<HTMLButtonElement>(`${prefix}-clipboard-button`),
+    file: getElement<HTMLButtonElement>(`${prefix}-file-button`),
+    qr: getElement<HTMLButtonElement>(`${prefix}-qr-button`),
+  };
+}
+
 export function getImportElements() {
+  const emptyActions = importActionButtons("empty-import");
   return {
     openButton: getElement<HTMLButtonElement>("open-import-button"),
-    importDialog: getElement<HTMLDialogElement>("import-dialog"),
-    importDialogClose: getElement<HTMLButtonElement>("import-dialog-close"),
-    urls: getElement<HTMLTextAreaElement>("subscription-urls"),
-    inputDropZone: getElement<HTMLDivElement>("input-drop-zone"),
-    inputDropHint: getElement<HTMLDivElement>("input-drop-hint"),
-    importClipboardButton: getElement<HTMLButtonElement>(
-      "import-clipboard-button",
-    ),
-    importFileButton: getElement<HTMLButtonElement>("import-file-button"),
-    importQrButton: getElement<HTMLButtonElement>("import-qr-button"),
+    importMenu: getElement<HTMLElement>("import-menu"),
+    importActions: importActionButtons("import"),
+    emptyImportActions: getElement<HTMLDivElement>("empty-import-actions"),
+    emptyImportClipboardButton: emptyActions.clipboard,
+    emptyImportFileButton: emptyActions.file,
+    emptyImportQrButton: emptyActions.qr,
     qrScannerDialog: getElement<HTMLDialogElement>("qr-scanner-dialog"),
     qrScannerSourceOptions: getElement<HTMLElement>("qr-scanner-source-options"),
     qrScanScreenButton: getElement<HTMLButtonElement>("qr-scan-screen-button"),
@@ -26,7 +31,8 @@ export function getImportElements() {
     qrScannerCancel: getElement<HTMLButtonElement>("qr-scanner-cancel"),
     qrScannerSourceBack: getElement<HTMLButtonElement>("qr-scanner-source-back"),
     qrScannerRetry: getElement<HTMLButtonElement>("qr-scanner-retry"),
-    qrScannerRetryLabel: getElement<HTMLButtonElement>("qr-scanner-retry").querySelector<HTMLSpanElement>(".button-label")!,
+    qrScannerRetryLabel: getElement<HTMLButtonElement>("qr-scanner-retry")
+      .querySelector<HTMLSpanElement>(".button-label")!,
   };
 }
 

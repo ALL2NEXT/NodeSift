@@ -204,12 +204,6 @@
     <path d="M21 12v.01" />
     <path d="M12 21v-1" />
   </symbol>
-  <symbol id="icon-convert" viewBox="0 0 24 24">
-    <path d="M8 3 4 7l4 4" />
-    <path d="M4 7h16" />
-    <path d="m16 21 4-4-4-4" />
-    <path d="M20 17H4" />
-  </symbol>
   <symbol id="icon-screen" viewBox="0 0 24 24">
     <rect width="20" height="14" x="2" y="3" rx="2" />
     <line x1="8" x2="16" y1="21" y2="21" />

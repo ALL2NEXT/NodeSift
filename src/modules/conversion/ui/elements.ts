@@ -2,11 +2,9 @@ import { getElement } from "../../../shared/ui/element.ts";
 
 export function getConversionElements() {
   return {
-    convertButton: getElement<HTMLButtonElement>("convert-button"),
-    convertLabel:
-      getElement<HTMLSpanElement>(
-        "convert-button",
-      ).querySelector<HTMLSpanElement>(".button-label")!,
+    cancelButton: getElement<HTMLButtonElement>("cancel-conversion-button"),
+    cancelLabel: getElement<HTMLButtonElement>("cancel-conversion-button")
+      .querySelector<HTMLSpanElement>(".button-label")!,
   };
 }
 
