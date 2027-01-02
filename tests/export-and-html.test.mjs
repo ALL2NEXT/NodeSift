@@ -39,10 +39,10 @@ test("HTML assembly preserves control IDs and all seven test buttons", () => {
   assert.doesNotMatch(html, /实时预览（示例）|id="rename-preview-button"/);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
   assert.equal(ids.length, new Set(ids).size);
-  for (const id of ["open-import-button", "import-menu-items", "import-clipboard-button", "import-file-button", "import-qr-button", "cancel-conversion-button", "qr-image-input", "output-table", "app-settings-dialog", "progress-bar", "export-run-log-button", "export-lossy-log-button", "batch-rename-button", "rename-preview", "rename-simplify-direct", "link-test-menu-trigger", "ip-test-menu-trigger", "export-menu-trigger"]) {
+  for (const id of ["open-import-button", "import-menu-items", "import-clipboard-button", "import-file-button", "import-qr-button", "task-progress", "progress-track", "task-pause-button", "task-stop-button", "qr-image-input", "output-table", "app-settings-dialog", "progress-bar", "export-run-log-button", "export-lossy-log-button", "batch-rename-button", "rename-preview", "rename-simplify-direct", "link-test-menu-trigger", "ip-test-menu-trigger", "export-menu-trigger"]) {
     assert.ok(ids.includes(id), id);
   }
-  assert.doesNotMatch(html, /id="import-dialog"|id="subscription-urls"|id="convert-button"|id="empty-import-|id="output-empty-state"|暂无节点|选择导入来源/);
+  assert.doesNotMatch(html, /id="import-dialog"|id="subscription-urls"|id="convert-button"|id="empty-import-|id="output-empty-state"|id="cancel-conversion-button"|暂无节点|选择导入来源/);
   assert.doesNotMatch(html, /id="operation-panel"|class="panel-resizer"|operation-panel-groups/);
   assert.match(html, /role="toolbar"[^>]+aria-label="主要操作"/);
   assert.match(html, /<button class="secondary-button toolbar-menu-trigger import-drop-target" id="open-import-button"[^>]*>[\s\S]*?<\/svg>导入<\/button>/);
@@ -97,5 +97,17 @@ test("table export snapshots come directly from rows without staging a DOM table
   assert.equal(snapshot.rows[0][1].text, "42ms");
   assert.equal(snapshot.rows[0][1].note, "TCPing RTT：42ms");
   assert.doesNotMatch(snapshot.rows[0][0].text, /secret/);
+  const cancelled = createOutputExportSnapshot({
+    getEntries: () => [entry],
+    getTesting: () => ({
+      ...testing,
+      getResult: () => ({ state: "cancelled", error: "测试已终止" }),
+    }),
+    getRegions: () => ({ getNodeRegionSummary: () => ({ state: "not-tested", names: [], codes: [] }) }),
+    getColumns: () => columns,
+    getColumnWidths: selected => selected.map(column => column.width),
+  })({ maxCells: 2 });
+  assert.equal(cancelled.rows[0][1].text, "已终止");
+  assert.equal(cancelled.rows[0][1].note, "测试已终止");
   assert.throws(() => build({ maxCells: 1 }), /安全导出上限/);
 });

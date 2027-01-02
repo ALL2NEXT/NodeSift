@@ -30,24 +30,28 @@ export interface ConversionSessionOptions {
   onConversionResult: (rows: readonly NodeRow[]) => void;
   onConversionFinished: () => void;
   onRunningChange: () => void;
-  onCancelling: () => void;
   setBusy: (busy: boolean) => void;
   showToast: (message: string, isError?: boolean) => void;
   appendLog: (message: string, isError?: boolean) => void;
   clearLog: () => void;
   setProcessingStatus: (label: string, state: ProcessingState) => void;
+  resetProgress: () => void;
   updateProgress: (done: number, total: number) => void;
-  setProgressSummary: (message: string) => void;
+  setProgressSummary: (message: string, state?: "done" | "warning" | "error") => void;
 }
 
 export function createConversionSession({
   readImportInput, readRemoteSettings, fetcher, convert, onConversionReset,
-  onConversionResult, onConversionFinished, onRunningChange, onCancelling, setBusy, showToast, appendLog,
-  clearLog, setProcessingStatus, updateProgress, setProgressSummary,
+  onConversionResult, onConversionFinished, onRunningChange, setBusy, showToast, appendLog,
+  clearLog, setProcessingStatus, resetProgress, updateProgress, setProgressSummary,
 }: ConversionSessionOptions) {
   let sourceResults: SourceResult[] = [];
   let conversionAbort: AbortController | null = null;
+  let convertAbort: AbortController | null = null;
   let cancelRequested = false;
+  let paused = false;
+  let conversionStage: "idle" | "detect" | "fetch" | "convert" | "finalize" = "idle";
+  const pauseWaiters = new Set<() => void>();
   let starting = false;
   let running = false;
   let completedSources = 0;
@@ -86,6 +90,46 @@ export function createConversionSession({
     }
   }
 
+  function releasePausedWork() {
+    for (const resume of pauseWaiters) resume();
+    pauseWaiters.clear();
+  }
+
+  function waitForResume(signal: AbortSignal): Promise<void> {
+    if (!paused) return Promise.resolve();
+    return new Promise((resolve) => {
+      const finish = () => {
+        signal.removeEventListener("abort", finish);
+        pauseWaiters.delete(finish);
+        resolve();
+      };
+      pauseWaiters.add(finish);
+      signal.addEventListener("abort", finish, { once: true });
+      if (signal.aborted) finish();
+    });
+  }
+
+  function pauseConversion() {
+    if ((!running && !starting) || paused || cancelRequested) return;
+    paused = true;
+    if (conversionStage === "convert") convertAbort?.abort();
+    setProcessingStatus("已暂停", "warning");
+    appendLog("已暂停处理");
+  }
+
+  function resumeConversion() {
+    if (!paused || cancelRequested) return;
+    paused = false;
+    releasePausedWork();
+    setProcessingStatus("继续处理", "running");
+    appendLog("继续处理");
+  }
+
+  function togglePause() {
+    if (paused) resumeConversion();
+    else pauseConversion();
+  }
+
   function aggregateResults(result: ConversionResult) {
     const rows = conversionRows(result);
     onConversionResult(rows);
@@ -106,10 +150,13 @@ export function createConversionSession({
   }
 
   function cancelConversion() {
-    if (!running && !starting) return;
+    if ((!running && !starting) || cancelRequested) return;
     cancelRequested = true;
+    paused = false;
+    releasePausedWork();
     conversionAbort?.abort();
-    onCancelling();
+    convertAbort?.abort();
+    setProcessingStatus("正在终止", "warning");
     appendLog("正在取消后续处理…");
   }
 
@@ -118,21 +165,29 @@ export function createConversionSession({
 
     starting = true;
     cancelRequested = false;
+    paused = false;
+    conversionStage = "detect";
     const runController = new AbortController();
     conversionAbort = runController;
     fetchRunId++;
     setBusy(true);
     setProcessingStatus("正在识别输入", "running");
+    updateProgress(0, 0);
     let input: DetectedImportInput | null;
     try {
       input = await readImportInput(runController.signal);
     } catch (error) {
       starting = false;
       conversionAbort = null;
+      paused = false;
+      releasePausedWork();
+      conversionStage = "idle";
       if (cancelRequested) {
+        setProgressSummary("处理已取消", "warning");
         setBusy(false);
         setProcessingStatus("已取消", "warning");
       } else {
+        resetProgress();
         setBusy(false);
         setProcessingStatus("", "idle");
         showToast(failureFrom(error).message, true);
@@ -142,8 +197,30 @@ export function createConversionSession({
     if (!input) {
       starting = false;
       conversionAbort = null;
+      paused = false;
+      releasePausedWork();
+      conversionStage = "idle";
+      if (cancelRequested) {
+        setProgressSummary("处理已取消", "warning");
+        setBusy(false);
+        setProcessingStatus("已取消", "warning");
+        return;
+      }
+      resetProgress();
       setBusy(false);
       setProcessingStatus("", "idle");
+      return;
+    }
+    await waitForResume(runController.signal);
+    if (cancelRequested) {
+      starting = false;
+      conversionAbort = null;
+      paused = false;
+      releasePausedWork();
+      conversionStage = "idle";
+      setProgressSummary("处理已取消", "warning");
+      setBusy(false);
+      setProcessingStatus("已取消", "warning");
       return;
     }
     const remoteUrls = input.urls;
@@ -155,6 +232,10 @@ export function createConversionSession({
       } catch (error) {
         starting = false;
         conversionAbort = null;
+        paused = false;
+        releasePausedWork();
+        conversionStage = "idle";
+        resetProgress();
         setBusy(false);
         setProcessingStatus("", "idle");
         showToast(failureFrom(error).message, true);
@@ -271,6 +352,7 @@ export function createConversionSession({
     running = true;
     setBusy(true);
     onRunningChange();
+    conversionStage = "fetch";
     updateProgress(completedSources, totalSources);
 
     try {
@@ -279,6 +361,8 @@ export function createConversionSession({
         fetchConcurrency,
         runController.signal,
         async (url, index) => {
+          await waitForResume(runController.signal);
+          if (cancelRequested) return;
           const sourceIndex = remoteOffset + index;
           const source = sourceResults[sourceIndex];
           appendLog(`远程订阅 ${displayUrl(url)}：开始拉取`);
@@ -343,8 +427,10 @@ export function createConversionSession({
               true,
             );
           } finally {
-            completedSources++;
-            updateProgress(completedSources, totalSources);
+            if (!cancelRequested) {
+              completedSources++;
+              updateProgress(completedSources, totalSources);
+            }
           }
         },
       );
@@ -355,6 +441,7 @@ export function createConversionSession({
           completedSources++;
         }
       }
+      await waitForResume(runController.signal);
 
       const sourceDocuments: SourceDocument[] = sourceResults
         .filter(
@@ -371,16 +458,29 @@ export function createConversionSession({
         }));
 
       if (sourceDocuments.length > 0 && !cancelRequested) {
-        try {
-          const result = await convert(sourceDocuments, {
-            deduplicate: false,
-            signal: runController.signal,
-          });
-          aggregateResults(result);
-          if (result.cancelled) cancelRequested = true;
-        } catch (error) {
-          if (!cancelRequested) {
-            appendLog(`统一转换失败：${failureFrom(error).message}`, true);
+        conversionStage = "convert";
+        while (!cancelRequested) {
+          await waitForResume(runController.signal);
+          if (cancelRequested) break;
+          const controller = new AbortController();
+          convertAbort = controller;
+          try {
+            const result = await convert(sourceDocuments, {
+              deduplicate: false,
+              signal: controller.signal,
+            });
+            if (result.cancelled && paused && controller.signal.aborted) continue;
+            aggregateResults(result);
+            if (result.cancelled) cancelRequested = true;
+            break;
+          } catch (error) {
+            if (paused && controller.signal.aborted) continue;
+            if (!cancelRequested) {
+              appendLog(`统一转换失败：${failureFrom(error).message}`, true);
+            }
+            break;
+          } finally {
+            if (convertAbort === controller) convertAbort = null;
           }
         }
       }
@@ -388,12 +488,18 @@ export function createConversionSession({
       appendLog(failureFrom(error).message, true);
     } finally {
       conversionAbort = null;
+      convertAbort = null;
+      paused = false;
+      releasePausedWork();
+      conversionStage = "idle";
       running = false;
       setBusy(false);
       onConversionFinished();
     }
-    completedSources = totalSources;
-    updateProgress(totalSources, totalSources);
+    if (!cancelRequested) {
+      completedSources = totalSources;
+      updateProgress(totalSources, totalSources);
+    }
 
     const successful = sourceResults.filter(
       (source) => source.state === "success",
@@ -414,7 +520,8 @@ export function createConversionSession({
     } else {
       setProgressSummary(cancelRequested
         ? "处理已取消"
-        : "转换结束，没有解析出受支持的节点");
+        : "转换结束，没有解析出受支持的节点",
+        cancelRequested ? "warning" : "error");
       appendLog(
         `处理结束：成功 ${successful}/${totalSources} 个来源，没有解析出受支持的节点`,
         true,
@@ -425,5 +532,13 @@ export function createConversionSession({
   }
 
 
-  return { cancelConversion, isRunning: () => running || starting, startConversion };
+  return {
+    cancelConversion,
+    pauseConversion,
+    resumeConversion,
+    togglePause,
+    isPaused: () => paused,
+    isRunning: () => running || starting,
+    startConversion,
+  };
 }

@@ -2,7 +2,7 @@ import type { NodeTestKind, NodeTestResponse } from "../../../shared/model/nativ
 import type { ProxyNode } from "../../../shared/model/proxy-node.ts";
 
 export interface NodeTestResultState {
-  readonly state: "running" | "done" | "error" | "unavailable";
+  readonly state: "running" | "done" | "error" | "unavailable" | "cancelled";
   readonly result?: NodeTestResponse;
   readonly error?: string;
 }

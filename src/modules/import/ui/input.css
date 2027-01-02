@@ -6,21 +6,6 @@
   box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent);
 }
 
-.conversion-cancel-button {
-  gap: 6px;
-  color: var(--danger);
-  border-color: rgba(196, 43, 28, 0.35);
-}
-
-.conversion-cancel-button:hover:not(:disabled) {
-  background: var(--danger-soft);
-  border-color: var(--danger);
-}
-
-.conversion-cancel-button[hidden] {
-  display: none;
-}
-
 .output-textarea,
 .text-input,
 .select-input {

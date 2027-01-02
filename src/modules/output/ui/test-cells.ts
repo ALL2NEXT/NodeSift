@@ -25,6 +25,8 @@ export function createTestCells(getNodeTestController: () => NodeTestController 
       return { state: "running", title: `${kind === "loss" ? "丢包率" : kind}测试中` };
     if (value.state === "error")
       return { state: "error", title: value.error ?? "测试失败" };
+    if (value.state === "cancelled")
+      return { state: "cancelled", title: value.error ?? "测试已终止" };
     if (value.state === "unavailable")
       return { state: "unavailable", title: value.error ?? "不具备该项测试条件" };
     const result = value.result;
@@ -43,6 +45,7 @@ export function createTestCells(getNodeTestController: () => NodeTestController 
     if (state.title) cell.title = state.title;
     if (state.state === "running") cell.textContent = "测试中";
     else if (state.state === "error") cell.textContent = "失败";
+    else if (state.state === "cancelled") cell.textContent = "已终止";
     else if (state.state === "unavailable") cell.textContent = "不具备条件";
     else if (state.result?.[valueKey] !== undefined) {
       const latency = state.result[valueKey]!;
@@ -64,6 +67,7 @@ export function createTestCells(getNodeTestController: () => NodeTestController 
     if (state.title) cell.title = state.title;
     if (state.state === "running") cell.textContent = "测试中";
     else if (state.state === "error") cell.textContent = "失败";
+    else if (state.state === "cancelled") cell.textContent = "已终止";
     else if (state.state === "unavailable") cell.textContent = "不具备条件";
     else if (typeof state.result?.lossRate === "number" && Number.isFinite(state.result.lossRate)) {
       const rate = Math.max(0, Math.min(100, state.result.lossRate));
@@ -91,6 +95,7 @@ export function createTestCells(getNodeTestController: () => NodeTestController 
     if (state.title) cell.title = state.title;
     if (state.state === "running") cell.textContent = "测速中";
     else if (state.state === "error") cell.textContent = "失败";
+    else if (state.state === "cancelled") cell.textContent = "已终止";
     else if (state.state === "unavailable") cell.textContent = "不具备条件";
     else if (state.result) {
       const value =
@@ -125,6 +130,11 @@ export function createTestCells(getNodeTestController: () => NodeTestController 
     }
     if (state.state === "error") {
       cell.textContent = "失败";
+      cell.title = state.title;
+      return cell;
+    }
+    if (state.state === "cancelled") {
+      cell.textContent = "已终止";
       cell.title = state.title;
       return cell;
     }

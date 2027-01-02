@@ -60,6 +60,7 @@ function mountApp() {
     onTestStarted: (label) => {
       output.scheduleRender();
       status.setProcessingStatus(`正在执行${label}`, "running");
+      syncTaskControls();
     },
     onTestProgress: (done, total, label) => {
       status.updateNodeTestProgress(done, total, label);
@@ -68,6 +69,11 @@ function mountApp() {
         label.startsWith("正在执行") ? "running" : "done",
       );
     },
+    onTestCancelled: (label) => {
+      status.setProcessingStatus(`${label}已终止`, "warning");
+      status.setProgressSummary(`${label}已终止`, "warning");
+    },
+    onTaskStateChanged: syncTaskControls,
   });
   const regions = mountLocation({
     getOutputEntries: nodes.list,
@@ -115,11 +121,11 @@ function mountApp() {
     setBusy(busy) {
       input.setDisabled(busy);
       subscriptions.preferences.setDisabled(busy);
-      conversion.refreshButton(busy);
       regions.refreshInputs(busy);
       maintenance.refreshButtons();
       rename.refresh();
       status.setProcessingStatus(busy ? "处理中" : "", busy ? "running" : "idle");
+      syncTaskControls();
     },
     setProcessingStatus(label, state) {
       status.setProcessingStatus(label, state);
@@ -141,6 +147,42 @@ function mountApp() {
 
   function isRunning(): boolean {
     return conversion.isRunning();
+  }
+
+  function syncTaskControls() {
+    if (conversion.isRunning()) {
+      status.setTaskActions({
+        paused: conversion.isPaused(),
+        toggle() {
+          conversion.togglePause();
+          syncTaskControls();
+        },
+        terminate() {
+          conversion.cancelConversion();
+        },
+      });
+      return;
+    }
+    if (testing.isRunning()) {
+      status.setTaskActions({
+        paused: testing.isPaused(),
+        toggle() {
+          if (testing.isPaused()) {
+            testing.resume();
+            status.setProcessingStatus("正在执行测试", "running");
+          } else {
+            testing.pause();
+            status.setProcessingStatus("已暂停", "warning");
+          }
+          syncTaskControls();
+        },
+        terminate() {
+          testing.terminate();
+        },
+      });
+      return;
+    }
+    status.setTaskActions(null);
   }
 
   function refreshResultControls() {

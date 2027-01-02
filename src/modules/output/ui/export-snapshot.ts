@@ -74,6 +74,7 @@ const RESULT_COLORS = {
   idle: { backgroundColor: "#f1f5f9", color: "#64748b" },
   running: { backgroundColor: "#fef3c7", color: "#92400e" },
   error: { backgroundColor: "#fee2e2", color: "#b91c1c" },
+  cancelled: { backgroundColor: "#ffedd5", color: "#9a3412" },
   unavailable: { backgroundColor: "#f8fafc", color: "#64748b" },
 } as const;
 
@@ -155,6 +156,9 @@ function testState(
   const value = testing?.getResult(entryId, kind);
   if (!value) return { state: "idle", title: "尚未测试" };
   if (value.state === "running") return { state: "running", title: "测试中" };
+  if (value.state === "cancelled") {
+    return { state: "cancelled", title: value.error ?? "测试已终止" };
+  }
   if (value.state === "unavailable") {
     return { state: "unavailable", title: value.error ?? "不具备该项测试条件" };
   }
@@ -170,6 +174,7 @@ function testState(
 function failedStateText(state: string): string | null {
   if (state === "running") return "测试中";
   if (state === "error") return "失败";
+  if (state === "cancelled") return "已终止";
   if (state === "unavailable") return "不具备条件";
   return null;
 }

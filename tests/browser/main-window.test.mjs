@@ -152,10 +152,10 @@ async function chooseImport(page, source) {
 async function convert(page, value, count = 1) {
   await page.evaluate(value => { window.clipboardText = value; }, value);
   await chooseImport(page, "clipboard");
-  await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
+  await page.locator("#task-stop-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows, count }) =>
     document.querySelectorAll(rows).length === count &&
-    document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#task-controls").hidden &&
     ["done", "warning"].includes(document.querySelector("#processing-status").dataset.state), { rows, count });
 }
 
@@ -170,6 +170,9 @@ test("main layout uses the full workspace at narrow sizes and high DPI", async t
   assert.equal(await page.locator("#operation-panel").count(), 0);
   assert.equal(await page.locator("#main-toolbar #progress-bar").count(), 1);
   assert.equal(await page.locator(".app-footer #progress-bar").count(), 0);
+  assert.equal(await page.locator("#task-controls").isHidden(), true);
+  assert.equal(await page.locator("#progress-track").getAttribute("role"), "progressbar");
+  assert.equal(await page.locator("#progress-track").getAttribute("aria-valuenow"), "0");
   assert.equal(await page.locator("#import-dialog").count(), 0);
   assert.equal(await page.locator('[id^="empty-import-"]').count(), 0);
   await page.locator("#open-import-button").click();
@@ -266,9 +269,9 @@ test("direct import actions handle clipboard, file, QR and invalid input", async
 
   await page.evaluate(value => { window.clipboardText = value; }, node);
   await chooseImport(page, "clipboard");
-  await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
+  await page.locator("#task-stop-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows }) =>
-    document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#task-controls").hidden &&
     document.querySelectorAll(rows).length === 1 &&
     document.querySelector("#output-table").textContent.includes("测试节点"), { rows });
   assert.equal((await nativeCalls(page, "plugin:clipboard-manager|read_text")).length, 1);
@@ -277,9 +280,9 @@ test("direct import actions handle clipboard, file, QR and invalid input", async
   await page.evaluate(value => { window.fileContents = value; }, fileNode);
   await opener.click();
   await page.locator("#import-file-button").click();
-  await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
+  await page.locator("#task-stop-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows }) =>
-    document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#task-controls").hidden &&
     document.querySelectorAll(rows).length === 1 &&
     document.querySelector("#output-table").textContent.includes("文件节点"), { rows });
   assert.equal((await nativeCalls(page, "read_text_file")).at(-1).path, "D:/fixtures/import.yaml");
@@ -297,9 +300,9 @@ test("direct import actions handle clipboard, file, QR and invalid input", async
     new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true, cancelable: true }),
   ));
   assert.equal(quickPastePrevented, false);
-  await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
+  await page.locator("#task-stop-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows }) =>
-    document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#task-controls").hidden &&
     document.querySelector("#output-table").textContent.includes("测试节点"), { rows });
   assert.equal((await nativeCalls(page, "plugin:clipboard-manager|read_text")).length, 2);
 
@@ -323,8 +326,11 @@ test("direct import actions handle clipboard, file, QR and invalid input", async
     const toast = document.querySelector("#toast");
     return toast.classList.contains("visible") && toast.textContent.includes("未检测到有效");
   });
-  assert.equal(await page.locator("#cancel-conversion-button").isHidden(), true);
+  assert.equal(await page.locator("#task-controls").isHidden(), true);
   assert.equal(await page.locator(rows).count(), rowsBefore);
+  assert.equal(await page.locator("#task-progress").getAttribute("data-state"), "idle");
+  assert.equal(await page.locator("#progress-copy").textContent(), "准备就绪");
+  assert.equal(await page.locator("#progress-track").getAttribute("aria-valuenow"), "0");
 });
 
 test("table default widths, keyboard resizing and automatic width adjustment remain available", async t => {
@@ -496,20 +502,78 @@ test("toolbar menus run each probe independently and preserve every export and l
   await page.locator("#settings-dialog-close").click();
 });
 
-test("remote conversion exposes a toolbar cancel action and stops cleanly", async t => {
+test("remote conversion can be terminated from the progress controls", async t => {
   const page = await app(t);
   await page.evaluate(() => { window.holdNextFetch = true; });
   await page.evaluate(() => { window.clipboardText = "https://example.test/slow"; });
   await chooseImport(page, "clipboard");
   await page.waitForFunction(() => window.nativeCalls.some(entry => entry.command === "fetch_subscription"));
-  assert.equal(await page.locator("#cancel-conversion-button .button-label").textContent(), "取消处理");
-  await page.locator("#cancel-conversion-button").click();
+  assert.equal(await page.locator("#task-pause-button").getAttribute("title"), "暂停");
+  assert.equal(await page.locator("#task-stop-button").getAttribute("title"), "终止");
+  await page.locator("#task-stop-button").click();
   await page.waitForFunction(() => document.querySelector("#processing-status").textContent === "已取消" &&
     window.nativeCalls.some(entry => entry.command === "cancel_subscription"));
-  assert.equal(await page.locator("#cancel-conversion-button").isHidden(), true);
+  assert.equal(await page.locator("#task-controls").isHidden(), true);
+  assert.equal(await page.locator("#task-progress").getAttribute("data-state"), "warning");
+  assert.equal(await page.locator("#progress-track").getAttribute("aria-valuenow"), "0");
   assert.equal(await page.locator("#output-empty-state").count(), 0);
   assert.equal(await page.locator("#output-table-wrap").isVisible(), true);
   assert.equal(await page.locator("#output-table-body tr[data-node-id]").count(), 0);
+});
+
+test("progress controls pause and resume queued conversion sources", async t => {
+  const page = await app(t, {}, {
+    "nodesift.subscription-settings": JSON.stringify({ concurrency: 1 }),
+  });
+  await page.evaluate(() => {
+    window.holdNextFetch = true;
+    window.clipboardText = "https://example.test/one\nhttps://example.test/two";
+  });
+  await chooseImport(page, "clipboard");
+  await page.waitForFunction(() =>
+    window.nativeCalls.filter(({ command }) => command === "fetch_subscription").length === 1 &&
+    window.pendingFetchResolvers.length === 1);
+
+  await page.locator("#task-pause-button").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#task-progress").dataset.state === "paused" &&
+    document.querySelector("#progress-copy").textContent.includes("已暂停"));
+  assert.equal(await page.locator("#task-pause-button").getAttribute("title"), "继续");
+
+  await page.evaluate(() => {
+    const content = "trojan://one@one.example.test:443#One";
+    window.pendingFetchResolvers.shift()({
+      content,
+      bytes: new TextEncoder().encode(content).length,
+      finalUrl: "https://example.test/one",
+      usedUserAgent: null,
+    });
+  });
+  await page.waitForTimeout(150);
+  assert.equal(
+    (await nativeCalls(page, "fetch_subscription")).length,
+    1,
+    "paused conversion must not dispatch the queued source",
+  );
+
+  await page.locator("#task-pause-button").click();
+  await page.waitForFunction(() =>
+    window.nativeCalls.filter(({ command }) => command === "fetch_subscription").length === 2 &&
+    window.pendingFetchResolvers.length === 1 &&
+    document.querySelector("#task-progress").dataset.state === "running");
+  await page.evaluate(() => {
+    const content = "trojan://two@two.example.test:443#Two";
+    window.pendingFetchResolvers.shift()({
+      content,
+      bytes: new TextEncoder().encode(content).length,
+      finalUrl: "https://example.test/two",
+      usedUserAgent: null,
+    });
+  });
+  await page.waitForFunction(() =>
+    document.querySelector("#task-controls").hidden &&
+    document.querySelector("#node-count").textContent === "2 个节点");
+  assert.match(await page.locator("#progress-copy").textContent(), /转换完成/);
 });
 
 test("large node lists stay virtualized and scroll inside the table with a fixed header", async t => {
@@ -528,7 +592,7 @@ test("large node lists stay virtualized and scroll inside the table with a fixed
   await page.evaluate(value => { window.clipboardText = value; }, entries.join("\n"));
   await chooseImport(page, "clipboard");
   await page.waitForFunction(() => document.querySelector("#node-count").textContent === "350 个节点" &&
-    document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#task-controls").hidden &&
     document.querySelectorAll("#output-table-body tr[data-node-id]").length > 0);
 
   const wrapper = page.locator("#output-table-wrap");
@@ -579,7 +643,7 @@ test("test bursts only refresh changed rows and leave the final progress visible
     document.querySelectorAll('#output-table-body td[data-column-key="rtt"].is-running').length === 24);
   const pending = await page.locator(rows).last().elementHandle();
   await page.evaluate(() => window.releaseTests.splice(0, 12).forEach(resolve => resolve()));
-  await page.waitForFunction(() => document.querySelector("#progress-copy").textContent.includes("12 / 24") &&
+  await page.waitForFunction(() => document.querySelector("#progress-copy").textContent.includes("12/24") &&
     document.querySelectorAll('#output-table-body td[data-column-key="rtt"].is-done').length === 12);
   assert.ok(await pending.evaluate(row => row.isConnected));
   await page.evaluate(() => window.releaseTests.forEach(resolve => resolve()));
@@ -587,4 +651,51 @@ test("test bursts only refresh changed rows and leave the final progress visible
   assert.match(await page.locator("#progress-copy").textContent(), /完成.*24 \/ 24.*100%/);
   assert.ok(await page.evaluate(() => window.progressWrites <= 3));
   assert.equal(await cells.last().textContent(), "18ms");
+});
+
+test("node test progress controls pause, resume and terminate active tests", async t => {
+  const page = await app(t);
+  await convert(page, [
+    "trojan://fixture@one.example.test:443#One",
+    "trojan://fixture@two.example.test:443#Two",
+  ].join("\n"), 2);
+  await page.evaluate(() => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    window.pendingTestRequests = [];
+    window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+      if (command === "run_node_test_group") {
+        return await new Promise(resolve => window.pendingTestRequests.push(resolve));
+      }
+      return invoke(command, args);
+    };
+  });
+  await page.locator("#link-test-menu-trigger").click();
+  await page.locator("[data-node-test-kind=tcping]").click();
+  await page.waitForFunction(() =>
+    window.pendingTestRequests.length > 0 &&
+    !document.querySelector("#task-controls").hidden);
+
+  await page.locator("#task-pause-button").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#task-progress").dataset.state === "paused" &&
+    document.querySelector("#progress-copy").textContent.includes("已暂停"));
+  assert.equal(await page.locator("#task-pause-button").getAttribute("title"), "继续");
+
+  await page.locator("#task-pause-button").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#task-progress").dataset.state === "running" &&
+    document.querySelector("#task-pause-button").title === "暂停");
+  await page.locator("#task-stop-button").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#task-controls").hidden &&
+    document.querySelector("#processing-status").textContent === "测试已终止" &&
+    document.querySelectorAll('#output-table-body td[data-column-key="rtt"].is-cancelled').length === 2);
+  assert.equal(
+    await page.locator('#output-table-body td[data-column-key="rtt"]').first().textContent(),
+    "已终止",
+  );
+  assert.ok((await nativeCalls(page, "cancel_node_tests")).length > 0);
+  await page.evaluate(() => {
+    for (const resolve of window.pendingTestRequests) resolve({ results: [] });
+  });
 });

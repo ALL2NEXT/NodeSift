@@ -179,9 +179,9 @@ async function convert(page, input, count) {
   await page.evaluate((value) => { window.clipboardText = value; }, input);
   await page.locator("#open-import-button").click();
   await page.locator("#import-clipboard-button").click();
-  await page.locator("#cancel-conversion-button").waitFor({ state: "visible" });
+  await page.locator("#task-stop-button").waitFor({ state: "visible" });
   await page.waitForFunction(({ rows, count }) => document.querySelectorAll(rows).length === count &&
-    document.querySelector("#cancel-conversion-button").hidden &&
+    document.querySelector("#task-controls").hidden &&
     ["done", "warning"].includes(document.querySelector("#processing-status").dataset.state), { rows, count });
 }
 
@@ -939,7 +939,7 @@ test("concurrency settings and subscription dispatch use fixed counts and dedupl
       window.nativeCalls.filter(({ command }) => command === "fetch_subscription").length === expected, expectedRequests);
     await page.evaluate(() => window.pendingFetches.shift()());
   }
-  await page.waitForFunction(() => document.querySelector("#cancel-conversion-button").hidden &&
+  await page.waitForFunction(() => document.querySelector("#task-controls").hidden &&
     document.querySelector("#processing-status").dataset.state === "done");
   assert.deepEqual((await nativeCalls(page, "fetch_subscription")).map(request => request.url), [
     "https://example.test/one", "https://example.test/two",

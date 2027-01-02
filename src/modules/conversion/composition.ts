@@ -6,7 +6,6 @@ import {
 import { convertInWorker, detectInputInWorker } from "./data/worker-client.ts";
 import type { DetectedImportInput } from "./domain/input/split-input.ts";
 import type { ConversionRunner } from "./domain/pipeline.ts";
-import { getConversionElements } from "./ui/elements.ts";
 
 export function createConversionRunner(createWorker: () => Worker) {
   const probeCache = new Map<string, { content: string; result: Awaited<ReturnType<ConversionRunner>> }>();
@@ -45,23 +44,6 @@ export function createConversionRunner(createWorker: () => Worker) {
   };
 }
 
-export function mountConversion(options: Omit<ConversionSessionOptions, "onCancelling">) {
-  const dom = getConversionElements();
-  const session = createConversionSession({
-    ...options,
-    onCancelling() {
-      dom.cancelButton.disabled = true;
-      dom.cancelLabel.textContent = "正在取消…";
-    },
-  });
-  dom.cancelButton.addEventListener("click", () => session.cancelConversion());
-  return {
-    ...session,
-    refreshButton(busy: boolean) {
-      dom.cancelButton.hidden = !busy;
-      dom.cancelButton.disabled = false;
-      dom.cancelButton.classList.toggle("busy", busy);
-      dom.cancelLabel.textContent = "取消处理";
-    },
-  };
+export function mountConversion(options: ConversionSessionOptions) {
+  return createConversionSession(options);
 }

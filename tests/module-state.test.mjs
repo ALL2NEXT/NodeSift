@@ -431,6 +431,81 @@ test("different test kinds run independently and duplicate starts are ignored", 
   assert.equal(scheduler.isRunning(), false);
 });
 
+test("paused test scheduling holds queued entries until resumed", async () => {
+  const [entry] = rowsFrom(rawUri);
+  const entries = [entry, { ...entry, id: "second", server: "second.example.test" }];
+  const firstStarted = Promise.withResolvers();
+  const firstResult = Promise.withResolvers();
+  const calls = [];
+  const scheduler = createTestScheduler(async () => {
+    calls.push(1);
+    firstStarted.resolve();
+    await firstResult.promise;
+    return { results: [{ kind: "tcping", response: { success: true, latencyMs: 20 } }] };
+  });
+  const run = scheduler.run("tcping", entries, normalizeTestSettings({ tcpingConcurrency: 1 }), {
+    onStarted() {},
+    onProgress() {},
+  });
+  await firstStarted.promise;
+  scheduler.pause();
+  firstResult.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(scheduler.isPaused(), true);
+  assert.equal(calls.length, 1);
+  scheduler.resume();
+  await run;
+  assert.equal(calls.length, 2);
+  assert.equal(scheduler.isRunning(), false);
+});
+
+test("paused test scheduling does not leak into the next completed run", async () => {
+  const [entry] = rowsFrom(rawUri);
+  const started = Promise.withResolvers();
+  const pending = Promise.withResolvers();
+  const scheduler = createTestScheduler(async () => {
+    started.resolve();
+    await pending.promise;
+    return { results: [{ kind: "tcping", response: { success: true, latencyMs: 20 } }] };
+  });
+  const run = scheduler.run("tcping", [entry], normalizeTestSettings({ tcpingConcurrency: 1 }), {
+    onStarted() {},
+    onProgress() {},
+  });
+  await started.promise;
+  scheduler.pause();
+  pending.resolve();
+  await run;
+  assert.equal(scheduler.isRunning(), false);
+  assert.equal(scheduler.isPaused(), false);
+});
+
+test("stopping a test run cancels active requests and marks unfinished entries cancelled", async () => {
+  const [entry] = rowsFrom(rawUri);
+  const entries = [entry, { ...entry, id: "second", server: "second.example.test" }];
+  const started = Promise.withResolvers();
+  const pending = Promise.withResolvers();
+  const cancelled = [];
+  const scheduler = createTestScheduler(async () => {
+    started.resolve();
+    return pending.promise;
+  }, requestId => {
+    cancelled.push(requestId);
+  });
+  const run = scheduler.run("tcping", entries, normalizeTestSettings({ tcpingConcurrency: 1 }), {
+    onStarted() {},
+    onProgress() {},
+  });
+  await started.promise;
+  assert.equal(scheduler.stop(), true);
+  assert.equal(scheduler.isRunning(), false);
+  assert.equal(cancelled.length, 1);
+  assert.equal(scheduler.getResult(entry.id, "tcping").state, "cancelled");
+  assert.equal(scheduler.getResult("second", "tcping").state, "cancelled");
+  pending.resolve({ results: [] });
+  assert.equal(await run, undefined);
+});
+
 test("cleaning drops pending results and skips removed queued rows", async () => {
   const [entry] = rowsFrom(rawUri);
   const wait = Promise.withResolvers();

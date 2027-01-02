@@ -31,10 +31,14 @@
         <div class="toolbar-cluster" aria-label="表格显示">
 <!--#include src/modules/output/ui/toolbar.html -->
         </div>
-        <div class="toolbar-progress task-progress" role="group" aria-label="任务进度">
+        <div class="toolbar-progress task-progress" id="task-progress" role="group" aria-label="任务进度" data-state="idle">
           <div class="progress-copy" id="progress-copy" data-state="idle" aria-live="polite">准备就绪</div>
-          <div class="progress-track" aria-hidden="true">
+          <div class="progress-track" id="progress-track" role="progressbar" aria-label="任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <span id="progress-bar"></span>
+          </div>
+          <div class="progress-actions" id="task-controls" hidden>
+            <button class="progress-action-button" id="task-pause-button" type="button" title="暂停" aria-label="暂停任务"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-pause" /></svg></button>
+            <button class="progress-action-button is-danger" id="task-stop-button" type="button" title="终止" aria-label="终止任务"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-stop" /></svg></button>
           </div>
         </div>
         <button class="secondary-button toolbar-settings" id="settings-button" type="button" aria-haspopup="dialog" aria-controls="app-settings-dialog"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons/ui.svg#icon-settings" /></svg>设置</button>

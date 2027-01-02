@@ -19,10 +19,33 @@ export function createTestScheduler(execute: ExecuteTest, cancel?: CancelTest) {
   const running = new Set<NodeTestKind>();
   const activeRequestIds = new Set<string>();
   const activeRequestByEntry = new Map<string, Set<string>>();
+  const pauseWaiters = new Set<() => void>();
   let generation = 0;
   let requestSequence = 0;
+  let paused = false;
 
   const runningState: NodeTestResultState = Object.freeze({ state: "running" });
+
+  function resumeWaitingWorkers() {
+    paused = false;
+    for (const resume of pauseWaiters) resume();
+    pauseWaiters.clear();
+  }
+
+  function waitWhilePaused(): Promise<void> {
+    if (!paused) return Promise.resolve();
+    return new Promise((resolve) => {
+      pauseWaiters.add(resolve);
+    });
+  }
+
+  function cancelActiveRequests() {
+    for (const requestId of activeRequestIds) {
+      void Promise.resolve(cancel?.(requestId)).catch(() => undefined);
+    }
+    activeRequestIds.clear();
+    activeRequestByEntry.clear();
+  }
 
   async function run(
     requestedKinds: NodeTestKind | readonly NodeTestKind[],
@@ -54,6 +77,8 @@ export function createTestScheduler(execute: ExecuteTest, cancel?: CancelTest) {
       }
       events.onProgress(0, undefined, kinds);
       await runWithConcurrency(entries, testGroupConcurrency(kinds, settings, entries.length), async (entry) => {
+        if (paused) await waitWhilePaused();
+        if (runGeneration !== generation) return;
         const states = results.get(entry.id);
         if (!states) {
           events.onProgress(++done, undefined, kinds);
@@ -128,13 +153,41 @@ export function createTestScheduler(execute: ExecuteTest, cancel?: CancelTest) {
         }
       }, () => runGeneration !== generation);
     } finally {
-      if (runGeneration === generation) for (const kind of kinds) running.delete(kind);
+      if (runGeneration === generation) {
+        for (const kind of kinds) running.delete(kind);
+        if (!running.size) resumeWaitingWorkers();
+      }
     }
     return runGeneration === generation ? counts : undefined;
   }
 
   return {
     run,
+    pause() {
+      if (running.size) paused = true;
+    },
+    resume() {
+      resumeWaitingWorkers();
+    },
+    isPaused: () => paused,
+    stop() {
+      if (!running.size) return false;
+      const kinds = [...running];
+      generation++;
+      running.clear();
+      resumeWaitingWorkers();
+      cancelActiveRequests();
+      const cancelledState: NodeTestResultState = Object.freeze({
+        state: "cancelled",
+        error: "测试已终止",
+      });
+      for (const states of results.values()) {
+        for (const kind of kinds) {
+          if (states.get(kind)?.state === "running") states.set(kind, cancelledState);
+        }
+      }
+      return true;
+    },
     getResult: (id: string, kind: NodeTestKind) => results.get(id)?.get(kind),
     isRunning: (kind?: NodeTestKind) => kind ? running.has(kind) : running.size > 0,
     removeResults(ids: ReadonlySet<string>) {
@@ -151,12 +204,9 @@ export function createTestScheduler(execute: ExecuteTest, cancel?: CancelTest) {
     clearResults() {
       generation++;
       running.clear();
+      resumeWaitingWorkers();
       results.clear();
-      for (const requestId of activeRequestIds) {
-        void Promise.resolve(cancel?.(requestId)).catch(() => undefined);
-      }
-      activeRequestIds.clear();
-      activeRequestByEntry.clear();
+      cancelActiveRequests();
     },
   };
 

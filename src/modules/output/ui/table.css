@@ -262,6 +262,11 @@ body.resizing-output-columns * {
   background: #fee2e2;
 }
 
+.output-table-result-cell.is-cancelled {
+  color: #9a3412;
+  background: #ffedd5;
+}
+
 .output-table-result-cell.is-unavailable {
   color: #64748b;
   background: #f8fafc;
